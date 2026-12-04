@@ -5891,7 +5891,7 @@ function sheetRankTable() {
 }
 function sheetMsRate(sh) {
   const v = msVisit(sh.visitID); if (!v) return '';
-  const st = bondState(v.maidID, v.memberID), left = pendingRatings(v.maidID).length;
+  const st = bondState(v.maidID, v.memberID), left = pendingRatings(v.maidID).filter(x => !U.rateFlowDay || x.day === U.rateFlowDay).length;
   const body = card(`<div class="row"><span class="grow stack" style="gap:2px"><b style="font-size:20px">${esc(guestName(v.memberID))}</b><span class="cap soft">#${esc(memberNoText(v.memberID))}・${esc(clockText(v.closedAt))} 結帳・${esc(money(v.total))}</span></span>${heartPill(st.score)}</div>`
     + (st.next ? `<div class="gate"><div class="row"><span class="grow">累積消費門檻</span>${okMark(st.spendOk)}</div><div class="row"><span class="grow">我的給分 ${st.score}／${st.next.score}</span>${okMark(st.scoreOk)}</div><div class="cap soft">下一階段：${esc(st.next.unlock)}</div></div>` : ''))
     + `<div class="rate-grid">${RATE_OPTIONS.map(p => `<button class="btn primary" id="rate-sheet-${p}"${act('maidRate', v.id, p)}${busyAttr()}><span>+${p}</span></button>`).join('')}</div>`
@@ -7010,7 +7010,7 @@ function liveBar() {
 
 const A = {
   noop() { return 'skip'; },
-  closeSheet() { stopSeatRedeemScan(); U.sheet = null; },
+  closeSheet() { stopSeatRedeemScan(); U.rateFlowDay = null; U.sheet = null; },
   // 店鋪座位（2026-11-02）
   tapSeat(id) {
     if (seatSession(id)) { U.sheet = { type: 'seat', id, step: 'menu', pay: null }; return; }
@@ -7101,7 +7101,7 @@ const A = {
   },
   shiftConfirmNow(id) { perform(() => shiftConfirm(id, U.user), '已確認出勤'); },
   shiftCheckInNow(id) { perform(() => shiftCheckIn(id, U.user), x => `已報到 ${clockText(x.checkInAt)}`); },
-  shiftCheckOutNow(id) { perform(() => shiftCheckOut(id, U.user), x => `已下班 ${clockText(x.checkOutAt)}，辛苦了`); },
+  shiftCheckOutNow(id) { const r = perform(() => shiftCheckOut(id, U.user), x => `已下班 ${clockText(x.checkOutAt)}，辛苦了`); if (r) checkoutRatingPrompt(); },
   openLeave(id) { U.sheet = { type: 'leave', id, reason: '' }; },
   leaveSubmit() { const sh = U.sheet; const r = perform(() => ({ e: shiftLeave(sh.id, sh.reason, U.user) }), x => x.e ? `已請假，信用分 ${x.e.points}` : '已請假'); if (r) U.sheet = null; },
   schedMonth(n) { U.schedMonth = shiftMonth(U.schedMonth || fillMonth(), +n); },
@@ -7407,14 +7407,14 @@ Object.assign(A, {
   maidSchedTab(t) { U.maidSchedTab = t; },
   maidSchedMonth(n) { U.maidSchedMonth = shiftMonth(U.maidSchedMonth || today().slice(0, 7), +n); },
   maidMsgTab(t) { U.maidMsgTab = t; if (t === 'messages') { const m = myMaid(); if (m) markMessagesRead(m.id); } },
-  maidRateNext() { const m = myMaid(); const v = m && pendingRatings(m.id)[0]; if (v) U.sheet = { type: 'maidRate', visitID: v.id }; },
-  maidRateOpen(id) { U.sheet = { type: 'maidRate', visitID: id }; },
+  maidRateNext() { const m = myMaid(); const v = m && pendingRatings(m.id)[0]; U.rateFlowDay = null; if (v) U.sheet = { type: 'maidRate', visitID: v.id }; },
+  maidRateOpen(id) { U.rateFlowDay = null; U.sheet = { type: 'maidRate', visitID: id }; },
   maidMsgTabJump() { U.maidMsgTab = 'messages'; goSection('mMsg'); },
-  maidRateLater() { if (U.sheet?.visitID) (U.rateSnooze ||= []).push(U.sheet.visitID); U.sheet = null; },
+  maidRateLater() { if (U.sheet?.visitID) (U.rateSnooze ||= []).push(U.sheet.visitID); U.rateFlowDay = null; U.sheet = null; },
   maidRate(visitID, p) {
     const r = perform(() => rateVisit(visitID, +p, U.user), x => x.points ? `已給 ${guestName(x.memberID)} +${x.points}` : `${guestName(x.memberID)}：這次暫不給分`);
     if (!r) return;
-    if (U.sheet?.type === 'maidRate') { const m = myMaid(); const next = pendingRatings(m.id).find(v => !(U.rateSnooze || []).includes(v.id)); U.sheet = next ? { type: 'maidRate', visitID: next.id } : null; }
+    if (U.sheet?.type === 'maidRate') { const m = myMaid(); const next = pendingRatings(m.id).find(v => !(U.rateSnooze || []).includes(v.id) && (!U.rateFlowDay || v.day === U.rateFlowDay)); if (!next) U.rateFlowDay = null; U.sheet = next ? { type: 'maidRate', visitID: next.id } : null; }
   },
   maidReport(memberID) {
     const name = guestName(memberID);
@@ -7459,7 +7459,7 @@ const LIVE_MAID_ACTIONS = {
   maidRate(visitID, p) {
     const name = guestName(msVisit(visitID)?.memberID);
     liveMaidCall('/link/maid/rate', { seatRecordId: visitID, points: +p }, +p ? `已給 ${name} +${+p}` : `${name}：這次暫不給分`, () => {
-      if (U.sheet?.type === 'maidRate') { const next = pendingRatings(myMaid()?.id).find(v => !(U.rateSnooze || []).includes(v.id)); U.sheet = next ? { type: 'maidRate', visitID: next.id } : null; }
+      if (U.sheet?.type === 'maidRate') { const next = pendingRatings(myMaid()?.id).find(v => !(U.rateSnooze || []).includes(v.id) && (!U.rateFlowDay || v.day === U.rateFlowDay)); if (!next) U.rateFlowDay = null; U.sheet = next ? { type: 'maidRate', visitID: next.id } : null; }
     });
   },
   maidReport(memberID) {
@@ -7486,12 +7486,18 @@ const LIVE_MAID_ACTIONS = {
 };
 for (const [k, fn] of Object.entries(LIVE_MAID_ACTIONS)) { const local = A[k]; A[k] = (...args) => (LIVE ? fn(...args) : local ? local(...args) : undefined); }
 
-/** 客人結帳後自動跳出給分（女僕帳號登入著時；按「稍後」這次登入先不再跳） */
-function maidAutoPrompt() {
+/** 給分提醒改制（2026-12-04 定案）：不再登入／重整就跳出給分視窗；
+    改成女僕打卡下班後才跳今天的（見 checkoutRatingPrompt）。平常待給分留在女僕首頁待辦，隨時補評 */
+function maidAutoPrompt() { }
+
+/** 下班後一次評分（2026-12-04 定案）：本人打卡下班成功後，今天還有客人沒給分才跳出流程，
+    一次評完今天的；沒有就不打擾，下班照常完成。「稍後」可跳過，待給分留在女僕首頁待辦補評 */
+function checkoutRatingPrompt() {
   if (!isMaidUser() || U.sheet || U.confirm) return;
-  const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return; // 正在輸入時不打斷
-  const m = myMaid(), v = pendingRatings(m.id).find(x => !(U.rateSnooze || []).includes(x.id));
-  if (v) U.sheet = { type: 'maidRate', visitID: v.id };
+  const m = myMaid(); if (!m) return;
+  const t = today();
+  const v = pendingRatings(m.id).filter(x => x.day === t).find(x => !(U.rateSnooze || []).includes(x.id));
+  if (v) { U.rateFlowDay = t; U.sheet = { type: 'maidRate', visitID: v.id }; }
 }
 function maidBadge(s) {
   if (!isMaidUser()) return 0;
