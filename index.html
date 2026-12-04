@@ -213,6 +213,13 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .lv-low,.lv-overtime{--sf:var(--danger-pale);--sb:var(--danger);--si:#9E2F2F}
 .seat[class*=lv-]{background:var(--sf);border:2.5px solid var(--sb);color:var(--si)}
 .seat.lv-overtime{animation:seatBlink 1s steps(1) infinite}
+.seat.seat-drag{touch-action:none;cursor:grab}
+.seat.seat-src{opacity:.45}
+.seat.drop-hot{outline:3px solid var(--pink-deep);outline-offset:2px}
+.seat.seat-clone{box-shadow:0 14px 30px rgba(0,0,0,.28);opacity:.95;transform:scale(1.04)}
+.seat.lv-left{background:var(--gray-pale);border:1.5px dashed color-mix(in srgb,var(--gray) 60%,transparent);color:var(--ink-soft)}
+.seat-door{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 14px;border:1.5px dashed color-mix(in srgb,var(--gray) 60%,transparent);border-radius:14px;color:var(--ink-soft);background:var(--gray-pale)}
+.seat-door.hot{border:2px solid var(--pink-deep);color:var(--pink-deep);background:var(--danger-pale,#FBE7E7)}
 @keyframes seatBlink{50%{background:var(--danger);color:#fff}}
 @media (prefers-reduced-motion:reduce){.seat.lv-overtime{animation:none}}
 .seat-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;font-weight:800;color:var(--ink-soft)}
@@ -3247,7 +3254,7 @@ function shopFromNotion(T) {
       memberID: normalizeMemberNo(r['會員編號']) || null });
   }
   history.sort((a, b) => a.closedAt - b.closedAt);
-  return { sessions, history, cashBoxes, maids, items, serial: 0 };
+  return { sessions, history, leaving: {}, cashBoxes, maids, items, serial: 0 };
 }
 /** 女僕店排班 → Notion 3 個資料庫（照 ScheduleMapping.swift） */
 function scheduleToNotion() {
@@ -4079,12 +4086,14 @@ const SHOP_TEST_PRICE = { performance: 300, polaroid: 200, deluxePhotoSet: 800 }
 // 2026-11-13：ここあ（cocoa）預設同時是 Coser 和女僕
 const SHOP_MAIDS = [{ id: 'yuki', name: '小雪（測試）', colorHex: '79B0DC', coserID: 'momo', studentNo: '07' }, { id: 'maid-cocoa', name: 'ここあ', colorHex: 'E8477F', coserID: 'cocoa', studentNo: '01' }, { id: 'aoi', name: '小葵（測試）', colorHex: 'F3A23F', coserID: 'aoi-test' }, { id: 'suzu', name: '小鈴（測試）', colorHex: 'B4A7E6', coserID: 'suzu-test' }];
 const shopTestItems = () => SHOP_MAIDS.flatMap(m => SHOP_KINDS.map(([k, label]) => ({ id: `${m.id}-${k}`, maidID: m.id, kind: k, name: label, price: SHOP_TEST_PRICE[k], active: true })));
-const freshSeats = () => ({ sessions: {}, history: [], cashBoxes: {}, maids: SHOP_MAIDS.map(m => ({ ...m, active: true })), items: shopTestItems(), serial: 0 });
+const freshSeats = () => ({ sessions: {}, history: [], leaving: {}, cashBoxes: {}, maids: SHOP_MAIDS.map(m => ({ ...m, active: true })), items: shopTestItems(), serial: 0 });
 /** 加購畫面的女僕資料夾：照女僕順序，品項照「表演、拍立得、豪華照片組」；停售的不列，沒有品項的女僕不列 */
 const maidFolders = () => seatBoard().maids.filter(m => m.active !== false).map(m => ({ maid: m, items: SHOP_KINDS.map(([k]) => seatBoard().items.find(i => i.maidID === m.id && i.kind === k && i.active)).filter(Boolean) })).filter(f => f.items.length);
 const seatQty = (ss, itemID) => ss.addOns.filter(a => a.itemID === itemID).reduce((n, a) => n + a.quantity, 0);
 const seatBoard = () => (S.seats ||= freshSeats());
 const seatSession = id => seatBoard().sessions[id] || null;
+/** 已結帳、還沒離店的客人（2026-12-04）：結帳後先留在座位圖，拖到門口才清除 */
+const seatLeaving = id => (seatBoard().leaving || {})[id] || null;
 const seatRemain = (ss, now = nowMs()) => ss.endsAt - now;
 const seatAddOnTotal = ss => ss.addOns.reduce((n, a) => n + a.unitPrice * a.quantity, 0);
 /** 座位費：開桌＋每次續座（舊資料沒有價格的算 0） */
@@ -4117,6 +4126,7 @@ function seatOpen(id, user, now = nowMs(), member = '') {
   // 2026-11-11：開桌時可以帶店鋪會員（選填）。客人 App 照會員編號找「使用中」的座位紀錄
   const memberID = checkMemberNo(member);
   if (memberID) { const other = Object.values(seatBoard().sessions).find(x => x.memberID === memberID); if (other) fail(`這位會員已經在 ${other.seatID} 入座了。`); }
+  if (seatBoard().leaving) delete seatBoard().leaving[id]; // 上一桌已結帳還留著的客人：新客人入座就清掉（2026-12-04）
   return (seatBoard().sessions[id] = { id: seatNext('SEAT'), seatID: id, startedAt: now, endsAt: now + SEAT_LEN, openFee: SEAT_FEE_OPEN, extensions: [], addOns: [], openedBy: user.id, memberID: memberID || null });
 }
 function seatExtend(id, minutes, user, now = nowMs()) {
@@ -4235,9 +4245,28 @@ function seatCheckout(id, payment, user, debtor = '', now = nowMs(), member = ''
   // 結帳沿用入座編號：Notion「座位紀錄」一次入座一筆（2026-11-05）
   const rec = { id: ss.id, seatID: id, startedAt: ss.startedAt, endsAt: ss.endsAt, closedAt: now, openFee: ss.openFee ?? 0, extensions: ss.extensions, addOns: ss.addOns, seatFee: seatFee(ss), total, openedBy: ss.openedBy ?? null, payment: total > 0 ? payment : null, debtor: total > 0 && payment === 'credit' ? name : null, overtimeSeconds: Math.max(0, Math.round((now - ss.endsAt) / 1000)), closedBy: user.id, memberID };
   seatBoard().history.push(rec); delete seatBoard().sessions[id];
+  (seatBoard().leaving ||= {})[id] = rec; // 結帳後人還在店裡：座位圖先留著，拖到門口離店才清除（2026-12-04）
   // 女僕端（2026-11-12）：300 方案、有指名、有帶會員 → 女僕端跳出給分（方案、指名之後由客人 App 帶過來）
   if (ss.plan || ss.nominatedMaidID) { rec.plan = ss.plan || null; rec.nominatedMaidID = ss.nominatedMaidID || null; recordNominatedVisit(rec, rec.plan, rec.nominatedMaidID); }
   return rec;
+}
+/** 換座位（2026-12-04，座位圖拖動）：整筆入座跟著人走（入座時間、方案、加購、合計都不變），只有座位號改。
+ *  目標是空位＝移動；目標有人＝兩筆交換；目標有還沒離店的客人＝不行，要先請他離店（照 SeatBoard.moveSeat） */
+function seatMove(from, to, user) {
+  seatCheck(from, user); seatCheck(to, user);
+  const b = seatBoard(), ss = b.sessions[from]; if (!ss) fail('這個座位目前是空位。');
+  if (from === to) return ss;
+  if (seatLeaving(to)) fail('這個座位有已結帳的客人還沒離店，先請他離店再換座位。');
+  delete b.sessions[from];
+  const other = b.sessions[to];
+  if (other) { other.seatID = from; b.sessions[from] = other; }
+  ss.seatID = to; b.sessions[to] = ss;
+  return ss;
+}
+/** 離店清除（2026-12-04，拖到門口）：把已結帳的客人從座位圖拿掉。結帳紀錄已經在 history（寫回去了），這裡只清畫面狀態 */
+function seatLeave(id, user) {
+  seatCheck(id, user);
+  if (seatBoard().leaving) delete seatBoard().leaving[id];
 }
 // ===== 女僕店排班、信用分（照 MaidSchedule.swift，2026-11-06 第一階段） =====
 // 營業時間 13:00–22:00：早班 13:00–17:30、晚班 17:30–22:00；每班最多 2 人（2026-11-09 改，原本 13:00–20:00、每班 4 人）。有女僕排班的日子是營業日，沒有的是公休日。
@@ -5312,20 +5341,93 @@ function viewStaffHome() {
 /** 店鋪座位圖：每排 4 個，共 3 排，合計 12 個座位（A1～C4）；點空位入座、點已入座的座位加購／續座／結帳 */
 function seatTile(id, now) {
   const ss = seatSession(id);
-  if (!ss) return `<button class="seat" id="seat-${id}"${act('tapSeat', id)} aria-label="座位 ${id}，空位"><span class="row g4">${icon('armchair', 18)}<b>${id}</b></span><span class="st soft">空位</span></button>`;
+  if (!ss) {
+    // 已結帳、還沒離店（2026-12-04）：灰色虛線磚，可以拖到門口清除
+    const lv = seatLeaving(id);
+    if (lv) return `<button class="seat lv-left seat-drag" id="seat-${id}"${act('tapSeat', id)} aria-label="座位 ${id}，已結帳，還沒離店"><span class="row g4">${icon('circle-check', 18)}<b>${id}</b></span><span class="st">已結帳</span><span class="tm num">${money(lv.total)}</span></button>`;
+    return `<button class="seat" id="seat-${id}"${act('tapSeat', id)} aria-label="座位 ${id}，空位"><span class="row g4">${icon('armchair', 18)}<b>${id}</b></span><span class="st soft">空位</span></button>`;
+  }
   const r = seatRemain(ss, now), lv = seatLevel(r);
   const time = seatClock(r); // 超時是「+MM:SS」，下面一行寫「超時」
-  return `<button class="seat lv-${lv}" id="seat-${id}"${act('tapSeat', id)} aria-label="座位 ${id}，${lv === 'overtime' ? `超時 ${time}` : `${SEAT_LEVEL[lv]}，剩 ${time}`}"><span class="row g4">${icon('armchair', 18)}<b>${id}</b></span><span class="tm num">${time}</span><span class="st">${SEAT_LEVEL[lv]}${ss.openedBy === 'guest-app' ? '・App' : ''}</span></button>`;
+  return `<button class="seat lv-${lv} seat-drag" id="seat-${id}"${act('tapSeat', id)} aria-label="座位 ${id}，${lv === 'overtime' ? `超時 ${time}` : `${SEAT_LEVEL[lv]}，剩 ${time}`}"><span class="row g4">${icon('armchair', 18)}<b>${id}</b></span><span class="tm num">${time}</span><span class="st">${SEAT_LEVEL[lv]}${ss.openedBy === 'guest-app' ? '・App' : ''}</span></button>`;
 }
 /** 現在畫面是座位圖嗎（店鋪管理自動更新用） */
 const seatMapOpen = () => { const top = U.stack[U.stack.length - 1]; return top ? top.type === 'section' && top.section === 'seats' : U.section === 'seats'; };
 function viewSeats() {
-  const now = nowMs(), used = seatsOccupied(), all = SEAT_LAYOUT.flat().length;
+  const now = nowMs(), used = seatsOccupied(), leavingN = Object.keys(seatBoard().leaving || {}).length, all = SEAT_LAYOUT.flat().length;
   const rows = SEAT_LAYOUT.map((row, i) => `<div class="seat-row"><span class="seat-lbl">${SEAT_ROWS[i]} 排</span>${row.map(id => seatTile(id, now)).join('')}</div>`).join('');
   const legend = `<div class="seat-legend">${[['empty', '空位'], ['plenty', '30 分鐘以上'], ['half', '30 分鐘內'], ['low', '5 分鐘內／超時']].map(([k, t]) => `<span><i class="lv-${k}"></i>${t}</span>`).join('')}</div>`;
-  const html = card(`<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}・空位 ${all - used}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}</div><div class="seat-map">${rows}</div>${legend}<div class="cap bold soft row g8">${icon('info', 14)}點空位入座，點已入座的座位可以加購、續座、結帳。${LIVE?.token ? '客人打卡後，按「核銷打卡」輸入核銷碼（或掃 QR）才會入座開始計時。' : ''}</div>`);
+  // 門口投放區（2026-12-04）：平常低調，拖東西靠近時亮起來（.hot 由拖放程式切換）
+  const door = `<div class="seat-door" id="seat-door">${icon('log-out', 20)}<div class="grow" style="text-align:left"><b>門口</b><div class="cap">結帳後把客人拖到這裡離店</div></div></div>`;
+  const html = card(`<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}</div><div class="seat-map">${rows}</div>${door}${legend}<div class="cap bold soft row g8">${icon('info', 14)}點空位入座，點已入座的座位可以加購、續座、結帳。拖動客人可以換座位（拖到有人座位＝交換）；結帳後把客人拖到門口離店。${LIVE?.token ? '客人打卡後，按「核銷打卡」輸入核銷碼（或掃 QR）才會入座開始計時。' : ''}</div>`);
   return { title: '座位圖', cls: 'narrowcol', html };
 }
+
+// ================= 座位圖拖動（2026-12-04）：Pointer Events，滑鼠＋觸控都可拖 =================
+// 按住有人的座位、移動超過 10px 才開始拖：被拖的客人浮起（clone 跟著手指／滑鼠）、目標座位或門口高亮，放開才生效；
+// 放到無效位置就彈回（原格子從頭到尾沒動）。拖完緊接著的 click 要吞掉，不然放開會順手把座位視窗打開。
+let seatDrag = null, seatDragMovedAt = 0;
+function seatDragTargetAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (el?.closest?.('#seat-door')) return { door: true };
+  const seat = el?.closest?.('.seat');
+  return seat?.id?.startsWith('seat-') ? { seat: seat.id.slice(5) } : {};
+}
+function seatDragClearHot() {
+  document.querySelectorAll('.seat.drop-hot').forEach(e => e.classList.remove('drop-hot'));
+  document.getElementById('seat-door')?.classList.remove('hot');
+}
+function seatDropSeat(from, to) {
+  if (LIVE?.token) { // 接後端：走專用端點（交換要兩筆一起改），成功後刷新座位圖
+    const ss = seatSession(from); if (!ss) return;
+    liveFetch('/link/shop/seat-move', { recordId: ss.id, toSeat: to })
+      .then(async r => { show('success', r.swapped ? `${from} 和 ${to} 已交換座位` : `已換到 ${to}`); await liveRefresh(true); })
+      .catch(e => show('failure', liveMessage(e)));
+    return;
+  }
+  const swapped = !!seatSession(to);
+  perform(() => seatMove(from, to, U.user), swapped ? `${from} 和 ${to} 已交換座位` : `已換到 ${to}`);
+}
+function seatDropDoor(src) {
+  if (seatLeaving(src)) { perform(() => seatLeave(src, U.user), '已離店'); return; }
+  if (seatSession(src)) show('failure', `${src} 還沒結帳，請先結帳，結完帳再拖到門口離店。`); // 不讓拖放繞過結帳
+}
+function seatDragFinish(commit, x, y) {
+  const d = seatDrag; seatDrag = null; if (!d) return;
+  seatDragClearHot(); d.clone?.remove(); d.tile?.classList.remove('seat-src');
+  if (!commit || !d.active) return;
+  seatDragMovedAt = Date.now();
+  const t = seatDragTargetAt(x, y);
+  if (t.door) seatDropDoor(d.src);
+  else if (t.seat && t.seat !== d.src) seatDropSeat(d.src, t.seat);
+  render();
+}
+document.addEventListener('pointerdown', e => {
+  if (seatDrag || e.button > 0) return;
+  const tile = e.target.closest?.('.seat.seat-drag');
+  if (!tile || !seatMapOpen() || U.sheet || U.confirm) return;
+  seatDrag = { src: tile.id.slice(5), x: e.clientX, y: e.clientY, active: false, clone: null, tile };
+});
+document.addEventListener('pointermove', e => {
+  const d = seatDrag; if (!d) return;
+  if (!d.active) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) return;
+    d.active = true;
+    const r = d.tile.getBoundingClientRect(), c = d.tile.cloneNode(true);
+    c.removeAttribute('id'); c.classList.add('seat-clone');
+    c.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:999;pointer-events:none;margin:0`;
+    document.body.appendChild(c); d.clone = c; d.tile.classList.add('seat-src');
+  }
+  d.clone.style.left = `${e.clientX - d.clone.offsetWidth / 2}px`;
+  d.clone.style.top = `${e.clientY - d.clone.offsetHeight / 2}px`;
+  seatDragClearHot();
+  const t = seatDragTargetAt(e.clientX, e.clientY);
+  if (t.door) document.getElementById('seat-door')?.classList.add('hot');
+  else if (t.seat && t.seat !== d.src) document.getElementById(`seat-${t.seat}`)?.classList.add('drop-hot');
+});
+document.addEventListener('pointerup', e => seatDragFinish(true, e.clientX, e.clientY));
+document.addEventListener('pointercancel', () => seatDragFinish(false, 0, 0));
+document.addEventListener('click', e => { if (Date.now() - seatDragMovedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 // ================= 女僕管理帳號：營業額、收銀對帳、女僕名冊（2026-11-05） =================
 const scPayText = r => !r.payment ? '不用收錢' : r.payment === 'credit' ? (r.settledPayment ? `賒帳（已收：${PAY[r.settledPayment].label}）` : '賒帳（未收）') : PAY[r.payment].label;
@@ -7114,6 +7216,9 @@ const A = {
   // 店鋪座位（2026-11-02）
   tapSeat(id) {
     if (seatSession(id)) { U.sheet = { type: 'seat', id, step: 'menu', pay: null }; return; }
+    // 已結帳、還沒離店（2026-12-04）：點了問要不要離店清除（也可以直接拖到門口）
+    const lv = seatLeaving(id);
+    if (lv) { ask(`${id} 已結帳（${money(lv.total)}）`, '客人離店後，把他從座位圖清掉。也可以直接把他拖到門口。', [{ label: '離店（從座位圖清除）', run: () => perform(() => seatLeave(id, U.user), '已離店') }], '取消'); return; }
     U.sheet = { type: 'seatOpen', id, member: '', memberPick: null };
   },
   // 2026-11-11：開桌（90 分鐘）＋客人的會員（選填）
@@ -7881,7 +7986,7 @@ window.matchMedia('(min-width: 768px)').addEventListener('change', render);
 // 跨日、時段過期：每分鐘重畫一次（沒有開彈出畫面時）
 setInterval(() => { if (!U.sheet && !document.activeElement?.dataset?.bind) render(); }, 60000);
 // 座位倒數：在座位圖時每秒重畫（懸浮視窗開著也更新）
-setInterval(() => { if (U.user?.role === 'shopManager' && U.section === 'seats' && !U.confirm && !document.activeElement?.dataset?.bind) render(); }, 1000);
+setInterval(() => { if (U.user?.role === 'shopManager' && U.section === 'seats' && !U.confirm && !seatDrag && !document.activeElement?.dataset?.bind) render(); }, 1000);
 
 if (HOST_MODE) bootHost();
 else {
