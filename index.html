@@ -3206,10 +3206,10 @@ function shopToNotion() {
   out['店鋪每日錢箱'] = Object.values(b.cashBoxes || {}).sort((x, y) => cmp(x.day, y.day)).map(c => ({ '日期文字': c.day, '日期': c.day, '起始現金': c.opening ?? null, '收攤實點現金': c.actual ?? null }));
   const sessions = Object.values(b.sessions).sort((x, y) => x.startedAt - y.startedAt);
   out['座位紀錄'] = sessions.map(ss => ({ '座位紀錄編號': ss.id, '座位': ss.seatID, '狀態': '使用中', '入座時間': isoTime(ss.startedAt), '到期時間': isoTime(ss.endsAt), '續座紀錄': ext(ss.extensions),
-    '結帳時間': null, '營業日': null, '座位費': seatFee(ss), '合計': seatTotal(ss), '收款方式': null, '賒帳客人': null, '已收時間': null, '收回方式': null, '超時秒數': null, '入座帳號': ss.openedBy, '結帳帳號': null, '登記已收帳號': null, '會員編號': ss.memberID || null }))
+    '結帳時間': null, '營業日': null, '座位費': seatFee(ss), '合計': seatTotal(ss), '收款方式': null, '賒帳客人': null, '已收時間': null, '收回方式': null, '超時秒數': null, '入座帳號': ss.openedBy, '結帳帳號': null, '登記已收帳號': null, '會員編號': ss.memberID || null, '載具': null }))
     .concat(b.history.map(r => ({ '座位紀錄編號': r.id, '座位': r.seatID, '狀態': '已結帳', '入座時間': isoTime(r.startedAt), '到期時間': isoTime(r.endsAt), '續座紀錄': ext(r.extensions),
       '結帳時間': isoTime(r.closedAt), '營業日': scDay(r), '座位費': r.seatFee ?? 0, '合計': r.total, '收款方式': pay(r.payment), '賒帳客人': r.debtor || null, '已收時間': isoTime(r.settledAt ?? null), '收回方式': pay(r.settledPayment),
-      '超時秒數': r.overtimeSeconds, '入座帳號': r.openedBy ?? null, '結帳帳號': r.closedBy, '登記已收帳號': r.settledBy || null, '會員編號': r.memberID || null })));
+      '超時秒數': r.overtimeSeconds, '入座帳號': r.openedBy ?? null, '結帳帳號': r.closedBy, '登記已收帳號': r.settledBy || null, '會員編號': r.memberID || null, '載具': r.carrier || null })));
   const line = (a, recordID) => ({ '明細': `${a.maidName}・${a.name}`, '座位紀錄': [recordID], '女僕': [a.maidID], '明細ID': a.id, '女僕ID': a.maidID, '女僕名字': a.maidName,
     '品項': kindLabel(a.kind), '單價': a.unitPrice, '數量': a.quantity, '加購時間': isoTime(a.addedAt) });
   out['座位加購明細'] = sessions.flatMap(ss => ss.addOns.map(a => line(a, ss.id))).concat(b.history.flatMap(r => r.addOns.map(a => line(a, r.id))));
@@ -3251,7 +3251,7 @@ function shopFromNotion(T) {
     const addTotal = addOns.reduce((n, a) => n + a.unitPrice * a.quantity, 0);
     history.push({ ...base, closedAt: parseTime(r['結帳時間']) ?? base.endsAt, seatFee: fee, total: r['合計'] ?? fee + addTotal, payment: payKey(r['收款方式']), debtor: trimOrNull(r['賒帳客人']),
       overtimeSeconds: r['超時秒數'] ?? 0, closedBy: r['結帳帳號'] || null, settledAt: parseTime(r['已收時間']), settledPayment: payKey(r['收回方式']), settledBy: r['登記已收帳號'] || null,
-      memberID: normalizeMemberNo(r['會員編號']) || null });
+      memberID: normalizeMemberNo(r['會員編號']) || null, carrier: trimOrNull(r['載具']) });
   }
   history.sort((a, b) => a.closedAt - b.closedAt);
   return { sessions, history, leaving: {}, cashBoxes, maids, items, serial: 0 };
@@ -4067,6 +4067,10 @@ const SEAT_FEE_OPEN = 200, SEAT_FEE_EXT = { 30: 100, 60: 200 };
 // 開桌套餐（2026-12-04 定案，照後端 PLAN_SEAT_FEE）：200 一般座位／520 女僕套餐；開桌當下選、座位費照套餐記。300 是已取消的暢飲，只剩舊紀錄
 const SEAT_PLANS = [{ id: '200', fee: 200, label: '一般座位', detail: '入場費 NT$200' }, { id: '520', fee: 520, label: '女僕套餐', detail: '入場費 NT$200＋拍立得 NT$200＋畫盤 NT$150＋施魔法 NT$50' }];
 const seatPlanOf = fee => (fee >= 520 ? SEAT_PLANS[1] : SEAT_PLANS[0]);
+// 手機條碼載具（2026-12-04，只記錄）：「/」開頭＋7 碼（數字、大寫英文字母與 . + -），照財政部手機條碼慣例
+const CARRIER_RE = /^\/[0-9A-Z.+\-]{7}$/;
+const carrierNorm = v => (v || '').trim().toUpperCase();
+const carrierValid = v => { const c = carrierNorm(v); return !c || CARRIER_RE.test(c); };
 const SEAT_PRICE_TEXT = `開桌 90 分鐘 ${'NT$'}200・續座 1 小時 ${'NT$'}200・續座 30 分鐘 ${'NT$'}100`;
 const extLabel = m => m === 60 ? '1 小時' : `${m} 分鐘`;
 const SEAT_PAY = ['cash', 'transfer', 'linePay', 'credit']; // 跟 Coser 收款一樣四種（2026-11-03）；賒帳要填客人名字
@@ -4253,14 +4257,17 @@ function maidUpdate(id, name, colorHex, prices, active, user) {
   }
   return m;
 }
-function seatCheckout(id, payment, user, debtor = '', now = nowMs(), member = '') {
+function seatCheckout(id, payment, user, debtor = '', now = nowMs(), member = '', carrier = '') {
   seatCheck(id, user);
   const ss = seatSession(id); if (!ss) fail('這個座位目前是空位。');
   const memberID = checkMemberNo(member) || ss.memberID || null; // 2026-11-10：店鋪會員（選填）；開桌時帶了就沿用（2026-11-11）
+  // 載具（2026-12-04，只記錄）：有給就要符合手機條碼格式；沒給（空白）就是略過
+  const carrierCode = carrierNorm(carrier);
+  if (carrierCode && !CARRIER_RE.test(carrierCode)) fail('載具格式不對：要是「/」開頭加 7 碼（數字、大寫英文字母或 . + -）。');
   const total = seatTotal(ss), name = (debtor || '').trim();
   if (total > 0) { if (!payment) fail('請選收款方式。'); if (!SEAT_PAY.includes(payment)) fail('找不到這個收款方式。'); if (payment === 'credit' && !name) fail('賒帳要填客人名字或聯絡方式。'); }
   // 結帳沿用入座編號：Notion「座位紀錄」一次入座一筆（2026-11-05）
-  const rec = { id: ss.id, seatID: id, startedAt: ss.startedAt, endsAt: ss.endsAt, closedAt: now, openFee: ss.openFee ?? 0, extensions: ss.extensions, addOns: ss.addOns, seatFee: seatFee(ss), total, openedBy: ss.openedBy ?? null, payment: total > 0 ? payment : null, debtor: total > 0 && payment === 'credit' ? name : null, overtimeSeconds: Math.max(0, Math.round((now - ss.endsAt) / 1000)), closedBy: user.id, memberID };
+  const rec = { id: ss.id, seatID: id, startedAt: ss.startedAt, endsAt: ss.endsAt, closedAt: now, openFee: ss.openFee ?? 0, extensions: ss.extensions, addOns: ss.addOns, seatFee: seatFee(ss), total, openedBy: ss.openedBy ?? null, payment: total > 0 ? payment : null, debtor: total > 0 && payment === 'credit' ? name : null, overtimeSeconds: Math.max(0, Math.round((now - ss.endsAt) / 1000)), closedBy: user.id, memberID, carrier: total > 0 && carrierCode ? carrierCode : null };
   seatBoard().history.push(rec); delete seatBoard().sessions[id];
   (seatBoard().leaving ||= {})[id] = rec; // 結帳後人還在店裡：座位圖先留著，拖到門口離店才清除（2026-12-04）
   // 女僕端（2026-11-12）：300 方案、有指名、有帶會員 → 女僕端跳出給分（方案、指名之後由客人 App 帶過來）
@@ -6341,6 +6348,32 @@ async function startSeatMemberScan() {
 }
 const memberScanBlock = sh => `<div class="row g8 wrap"><button class="cbtn ghost seat-member-scan"${act('seatMemberScan')}>${icon('camera', 16)}${sh.memberScan ? '停止掃描' : '掃會員 QR'}</button></div>${sh.memberScan ? '<video id="seat-member-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`;
 
+// 載具掃描（結帳頁，2026-12-04）：手機條碼載具是 Code 39；掃到符合格式的原文就帶進載具欄。
+let seatCarrierStream = null;
+function stopSeatCarrierScan() { if (seatCarrierStream) { seatCarrierStream.getTracks().forEach(t => t.stop()); seatCarrierStream = null; } if (U.sheet?.type === 'seatPay') U.sheet.carrierScan = false; }
+async function startSeatCarrierScan() {
+  const sh = U.sheet; if (sh?.type !== 'seatPay') return;
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入載具。'); render(); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['code_39', 'qr_code'] });
+    seatCarrierStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    sh.carrierScan = true; render();
+    const tick = async () => {
+      if (!seatCarrierStream) return;
+      if (U.sheet !== sh || !sh.carrierScan) { stopSeatCarrierScan(); return; }
+      const v = document.getElementById('seat-carrier-video');
+      if (v && !v.srcObject) { v.srcObject = seatCarrierStream; v.play().catch(() => {}); }
+      try {
+        const found = v && v.readyState >= 2 ? await det.detect(v) : [];
+        const raw = found.map(x => carrierNorm(x.rawValue)).find(t => CARRIER_RE.test(t));
+        if (raw) { stopSeatCarrierScan(); sh.carrier = raw; render(); return; }
+      } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
+      setTimeout(tick, 300);
+    };
+    tick();
+  } catch (e) { stopSeatCarrierScan(); show('failure', '打不開相機，請直接輸入載具。'); render(); }
+}
+
 // ----- 店鋪座位：綁定會員（2026-12-04，進店流程 (1a)(i)／(2)(i)） -----
 // 女僕點已入座的位置 →「綁定會員」→ 掃客人 App 的會員 QR 或手選會員；只補會員編號，不重設計時。
 // 接後端走 /link/shop/seat-bind 端點；本機模式走 seatBind 核心函式（規則一致）。
@@ -6364,7 +6397,7 @@ function sheetSeatBind(sh) {
 function sheetSeatPay(sh) {
   if (sh.finished) {
     const r = sh.finished, paid = r.payment !== 'credit', n = r.addOns.reduce((k, a) => k + a.quantity, 0);
-    let d = `座位 ${r.seatID}`; if (r.payment) d += `・${PAY[r.payment].label}`; if (n) d += `・加購 ${n} 件`; if (r.debtor) d += `・${r.debtor}`; if (r.memberID) d += `・會員 ${memberNoText(r.memberID)}`;
+    let d = `座位 ${r.seatID}`; if (r.payment) d += `・${PAY[r.payment].label}`; if (n) d += `・加購 ${n} 件`; if (r.debtor) d += `・${r.debtor}`; if (r.memberID) d += `・會員 ${memberNoText(r.memberID)}`; if (r.carrier) d += `・載具 ${r.carrier}`;
     const title = r.total === 0 ? '結帳完成' : paid ? '收款完成' : '已記成應收';
     const body = `<div class="success" id="seat-pay-done"><span class="mark" style="--b:${paid ? 'var(--green)' : 'var(--orange)'}">${icon(paid ? 'check' : 'file-text', 40, 3)}</span><div class="t-big" style="font-size:28px">${title}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(r.total)}</div><div class="sub bold soft">${esc(d)}</div><div class="cap soft">座位已經空出來了。</div></div>`;
     return sheetFrame({ title: '完成', body, footer: btn('完成', 'closeSheet', null, { ic: 'arrow-right', cls: 'seat-pay-finish' }), cls: 'short' });
@@ -6373,10 +6406,13 @@ function sheetSeatPay(sh) {
   if (!ss) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('armchair', `${sh.id} 目前是空位`), cls: 'short' });
   const total = seatTotal(ss), lv = seatLevel(seatRemain(ss));
   const needsName = total > 0 && sh.payment === 'credit' && !(sh.debtor || '').trim();
+  const carrierBad = total > 0 && !carrierValid(sh.carrier);
   const feeLines = seatFeeLines(ss).map(([t, v], i) => `<div class="row" id="seat-fee-line-${i}"><div class="grow"><div class="bold sub">座位費・${esc(t)}</div></div><b class="num">${money(v)}</b></div>`).join('');
   const lines = feeLines + (ss.addOns.length ? ss.addOns.map(a => `<div class="row"><div class="grow"><div class="bold sub">${esc(`${a.maidName}・${a.name}`)}</div><div class="cap soft num">${money(a.unitPrice)} × ${a.quantity}</div></div><b class="num">${money(a.unitPrice * a.quantity)}</b></div>`).join('') : `<div class="sub soft">沒有加購。</div>`);
   let body = card(`<div class="row g8 heavy sub soft">${icon('armchair', 16)}座位 ${sh.id}・${clockText(ss.startedAt)}～${clockText(ss.endsAt)}</div><div class="row g8 heavy sub soft">${icon('coins', 16)}幣別：台幣（NT$）</div>${lines}${HR}<div class="row"><b class="grow">應收</b><b class="num" id="seat-pay-total" style="font-size:34px;font-weight:900;color:var(--pink-deep)">${money(total)}</b></div>`);
   if (total > 0) {
+    // 載具（2026-12-04，只記錄）：在選收款方式之前先刷／輸入；存進結帳紀錄，不即時開立電子發票。可略過。
+    body += `<div class="field"><label for="f-sheet-carrier">載具（選填，客人的手機條碼）</label><div class="row g8"><span class="grow">${inp('sheet.carrier', { ph: '例如 /AB12C+3', cls: carrierBad ? 'bad' : '' })}</span><button class="cbtn ghost seat-carrier-scan"${act('seatCarrierScan')}>${icon('camera', 16)}${sh.carrierScan ? '停止掃描' : '掃描載具'}</button></div>${sh.carrierScan ? '<video id="seat-carrier-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}${carrierBad ? '<div class="cap bold" style="color:var(--danger)">格式不對：要是「/」開頭加 7 碼（數字、大寫英文字母或 . + -）。</div>' : '<div class="cap soft">先刷載具再選收款方式；沒有載具可以直接略過。這一步只記錄，不會即時開立發票。</div>'}</div>`;
     body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${SEAT_PAY.map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" id="seat-pay-${k}" style="--fg:${PAY[k].fg}"${act('seatPayMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${k === 'credit' ? '賒帳（記應收）' : PAY[k].label}</button>`).join('')}</div></div>`;
     if (sh.payment === 'cash') {
       const given = parseInt(sh.cashGiven || '0', 10), change = given - total;
@@ -6388,7 +6424,7 @@ function sheetSeatPay(sh) {
     body += seatMemberField(sh, 'seatMemberPick');
   }
   const memberBad = total > 0 && !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
-  body += btn(total === 0 ? '確認結帳（不用收錢）' : sh.payment === 'credit' ? `記成應收 ${money(total)}` : sh.payment === 'linePay' ? '已收款，完成結帳' : `確認收款 ${money(total)}`, 'seatDoCheckout', null, { ic: 'check', dis: needsName || memberBad, cls: 'seat-confirm' })
+  body += btn(total === 0 ? '確認結帳（不用收錢）' : sh.payment === 'credit' ? `記成應收 ${money(total)}` : sh.payment === 'linePay' ? '已收款，完成結帳' : `確認收款 ${money(total)}`, 'seatDoCheckout', null, { ic: 'check', dis: needsName || memberBad || carrierBad, cls: 'seat-confirm' })
     + `<div class="cap soft">座位費：這桌開桌 ${money(ss.openFee ?? SEAT_FEE_OPEN)}（${ss.openedBy === 'guest-app' ? `客人 App 選 ${ss.openFee >= 520 ? '520 女僕套餐' : ss.openFee >= 300 ? '300 方案' : '200 方案'}` : `店員開桌・${seatPlanOf(ss.openFee ?? 0).label}`}）・續座 1 小時 ${money(200)}・續座 30 分鐘 ${money(100)}。${lv === 'overtime' ? '已超時，超時不另外加收。' : ''}</div>` + testNotice();
   return sheetFrame({ title: '收款', left: tb('返回', 'seatPayBack'), body });
 }
@@ -7279,7 +7315,7 @@ function liveBar() {
 
 const A = {
   noop() { return 'skip'; },
-  closeSheet() { stopSeatRedeemScan(); stopSeatMemberScan(); U.rateFlowDay = null; U.sheet = null; },
+  closeSheet() { stopSeatRedeemScan(); stopSeatMemberScan(); stopSeatCarrierScan(); U.rateFlowDay = null; U.sheet = null; },
   // 店鋪座位（2026-11-02）
   tapSeat(id) {
     if (seatSession(id)) { U.sheet = { type: 'seat', id, step: 'menu', pay: null }; return; }
@@ -7341,7 +7377,7 @@ const A = {
   // 結帳防呆：先問一次，確定才開收款畫面（2026-11-03）
   seatAskCheckout() {
     const id = U.sheet.id, ss = seatSession(id), fee = seatFee(ss), add = seatAddOnTotal(ss);
-    ask('你確定要結帳嗎><', `${id}・座位費 ${money(fee)}${add ? `＋加購 ${money(add)}` : ''}＝合計 ${money(fee + add)}`, [{ label: '確定結帳', run: () => { U.sheet = { type: 'seatPay', id, payment: 'cash', cashGiven: '', debtor: '', member: seatSession(id)?.memberID || '', memberPick: null, finished: null }; } }], '取消');
+    ask('你確定要結帳嗎><', `${id}・座位費 ${money(fee)}${add ? `＋加購 ${money(add)}` : ''}＝合計 ${money(fee + add)}`, [{ label: '確定結帳', run: () => { U.sheet = { type: 'seatPay', id, payment: 'cash', cashGiven: '', debtor: '', carrier: '', member: seatSession(id)?.memberID || '', memberPick: null, finished: null }; } }], '取消');
   },
   // 女僕管理帳號（2026-11-05）
   openShopCash(kind) { const v = shopCashBox(selDay())[kind]; U.sheet = { type: 'shopCash', kind, amount: v == null ? '' : String(v) }; },
@@ -7420,9 +7456,10 @@ const A = {
   seatPayBack() { U.sheet = { type: 'seat', id: U.sheet.id, step: 'menu' }; },
   seatPayMethod(k) { U.sheet.payment = k; },
   seatMemberPick(id) { U.sheet.memberPick = id; },
+  seatCarrierScan() { const sh = U.sheet; if (sh.carrierScan) { stopSeatCarrierScan(); render(); } else startSeatCarrierScan(); },
   seatDoCheckout() {
     const sh = U.sheet, total = seatTotal(seatSession(sh.id));
-    const r = perform(() => seatCheckout(sh.id, total > 0 ? sh.payment : null, U.user, sh.debtor, undefined, total > 0 ? (seatMemberLookup(sh.member, sh.memberPick).id || sh.member) : ''));
+    const r = perform(() => seatCheckout(sh.id, total > 0 ? sh.payment : null, U.user, sh.debtor, undefined, total > 0 ? (seatMemberLookup(sh.member, sh.memberPick).id || sh.member) : '', sh.carrier || ''));
     if (r) sh.finished = r;
   },
   seatTest(sec) { const id = U.sheet.id, t = SEAT_TEST.find(x => x[0] === +sec); perform(() => seatTestSetRemaining(id, +sec, U.user), `測試：${id} ${t[1]}`); },
