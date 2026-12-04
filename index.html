@@ -4714,6 +4714,7 @@ function entryTitle(e) {
   if (e.type === 'memberSpend') return '會員消費';
   if (e.type === 'maidGuest') return '來賓詳情';
   if (e.type === 'maidToggles') return '互動菜單';
+  if (e.type === 'maidInteract') return '互動設定';
   if (e.type === 'maidStory') return '限動發布';
   return '';
 }
@@ -4728,6 +4729,7 @@ function currentContent() {
   else if (top.type === 'memberSpend') r = viewMemberSpendDetail(top.id);
   else if (top.type === 'maidGuest') r = viewMsGuestDetail(top.id);
   else if (top.type === 'maidToggles') r = viewMsToggles(top.id);
+  else if (top.type === 'maidInteract') r = viewMsInteractSettings();
   else if (top.type === 'maidStory') r = viewMsStory();
   else r = viewMemberDetail(top.id);
   r.key = top ? `${top.type}-${top.id || top.section}` : U.section;
@@ -5492,11 +5494,12 @@ const BOND_LEVELS = [
   { score: 50, spend: 16000, unlock: '互動第三層' },
 ];
 const RATE_OPTIONS = [1, 2, 3];
-/** M05 互動菜單：依層級列出；第二、三層內容定案中 */
+/** M05 互動菜單：四階 ↔ 好感第 3–6 級（後端 INTERACT_TIERS 為準）；第 1 階 2 項，第 2–4 階公定清單待定案 */
 const INTERACT_MENU = [
   { tier: '第一層', level: 30, items: [{ id: 'tea', name: '為你倒一杯紅茶' }, { id: 'photo-corner', name: '一起去拍照角落' }] },
   { tier: '第二層', level: 40, items: [] },
-  { tier: '第三層', level: 50, items: [] }
+  { tier: '第三層', level: 50, items: [] },
+  { tier: '第四層', level: 60, items: [] }
 ];
 // 2026-11-13：好友限動要第 4 級（好感 40、累積消費 NT$8,000 都到）；書信要第 2 級
 const STORY_MIN_SCORE = 40, STORY_LEVEL_TEXT = '第 4 級（好感 40、累積消費 NT$8,000）以上';
@@ -5542,7 +5545,7 @@ function demoMaidSide() {
     { id: 'MSG-3', memberID: '03010891', maidID: 'yuki', text: '生日快樂！', at: now - 5 * 864e5, read: true, reply: '謝謝你記得～', repliedAt: now - 5 * 864e5 + 3600000 }
   ];
   return {
-    guests, visits, ratings, letters, messages, stories: [], toggles: {},
+    guests, visits, ratings, letters, messages, stories: [], toggles: {}, interactMenu: [],
     profiles: { yuki: { studentNo: '07', joined: addDays(t, -150), baseHours: 96, photo: null } }
   };
 }
@@ -5669,11 +5672,23 @@ function reportPrivateContact(memberID, user, now = nowMs()) {
   MS().ratings.push(r); return r;
 }
 const toggleKey = (maidID, memberID, itemID) => `${maidID}|${memberID}|${itemID}`;
-const interactOn = (maidID, memberID, itemID) => LIVE ? !(LMx()?.toggles || []).some(t => t.memberCode === memberID && t.item === INTERACT_MENU.flatMap(x => x.items).find(i => i.id === itemID)?.name && t.on === false) : MS().toggles[toggleKey(maidID, memberID, itemID)] !== false;
+/** 三段閘門第三段（個案開關）：沒有紀錄就是關的（2026-12-04 改，舊版是沒紀錄＝開放） */
+const interactOn = (maidID, memberID, itemID) => LIVE ? (LMx()?.toggles || []).some(t => t.memberCode === memberID && t.item === INTERACT_MENU.flatMap(x => x.items).find(i => i.id === itemID)?.name && t.on === true) : MS().toggles[toggleKey(maidID, memberID, itemID)] === true;
 function setInteract(memberID, itemID, on, user) {
   const m = checkMaid(user);
   if (!INTERACT_MENU.some(t => t.items.some(i => i.id === itemID))) fail('找不到這個互動項目。');
   MS().toggles[toggleKey(m.id, memberID, itemID)] = !!on; return !!on;
+}
+/** 三段閘門第二段（女僕自己的清單）：互動設定頁選放；存的是項目名稱（跟後端一致） */
+const menuItemName = itemID => INTERACT_MENU.flatMap(x => x.items).find(i => i.id === itemID)?.name;
+const maidMenuNames = () => LIVE ? (LMx()?.interactMenu || []) : (MS().interactMenu || []);
+const maidMenuHas = itemID => maidMenuNames().includes(menuItemName(itemID));
+function setInteractMenu(itemID, on, user) {
+  checkMaid(user);
+  const name = menuItemName(itemID); if (!name) fail('找不到這個互動項目。');
+  const cur = MS().interactMenu || (MS().interactMenu = []);
+  const i = cur.indexOf(name); if (on && i < 0) cur.push(name); if (!on && i >= 0) cur.splice(i, 1);
+  return !!on;
 }
 const myLetters = maidID => (LIVE ? (LMx()?.letters || []).map(liveLetter) : MS().letters).filter(l => l.maidID === maidID).sort((a, b) => (a.status === b.status ? b.at - a.at : a.status === '待回信' ? -1 : 1));
 const pendingLetters = maidID => (LIVE ? (LMx()?.letters || []).map(liveLetter) : MS().letters).filter(l => l.maidID === maidID && l.status === '待回信');
@@ -5848,6 +5863,7 @@ function viewMsGuests() {
   const m = myMaid(), list = myGuests(m.id, U.maidGuestSearch);
   let html = `<div class="search">${icon('search', 18)}${inp('maidGuestSearch', { ph: '搜尋來賓（暱稱或會員編號）' })}</div>`;
   const groups = guestGroupsOf();
+  html += card(`<button class="row" style="width:100%;min-height:52px" id="open-interact-settings"${act('pushMaidInteract')}><span style="color:var(--pink)">${icon('heart', 20)}</span><span class="grow stack" style="gap:2px;text-align:left"><b>互動設定</b><span class="cap soft">每一階要提供哪些互動，由你自己選</span></span>${icon('chevron-right', 18, 3)}</button>`, 'p8');
   html += card(`<div class="row"><b class="grow">來賓分組</b><button class="cbtn ghost" id="open-guest-groups"${act('openGuestGroups')}>管理分組</button></div>`
     + (groups.length ? `<div class="row g8 wrap">${groups.map(g => `<span class="pill" style="background:${g.color}2b;color:var(--ink)"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${g.color};margin-right:5px"></i>${esc(g.name)}・${list.filter(x => x.groupId === g.id).length}</span>`).join('')}</div>`
       : `<div class="cap soft">把常來的來賓分成自己的組（例如 VIP、熟客），清單上會用顏色標出來；重要的來賓可以釘選，固定排在最上面。</div>`));
@@ -5881,16 +5897,29 @@ function viewMsGuestDetail(memberID) {
   return { title: '來賓詳情・給分', html, cls: 'narrowcol' };
 }
 
-/** M05 互動菜單開關 */
+/** M05 互動菜單開關（個案開關，三段閘門第三段） */
 function viewMsToggles(memberID) {
   const m = myMaid(), sc = bondScore(m.id, memberID);
-  let html = '';
+  let html = `<div class="cap soft">${esc(guestName(memberID))} 目前好感 ${sc} 分。客人要同時符合三個條件才看得到：好感達到那一階、互動有在你的清單裡、你在這裡為他打開。資格到了不會自動打開，由你決定。沒放進清單的互動，要先到「互動設定」裡選。</div>`;
   for (const tier of INTERACT_MENU) {
-    html += card(`<div class="row"><b class="grow">${tier.tier}</b><span class="cap soft">好感 ${tier.level} 解鎖${sc >= tier.level ? '' : '・還沒到'}</span></div>`
-      + (tier.items.length ? tier.items.map(i => { const on = interactOn(m.id, memberID, i.id); return `<button class="switch" role="switch" id="tg-${esc(i.id)}" aria-checked="${on}"${act('maidToggle', memberID, i.id)}><b class="sub">${esc(i.name)}</b><span class="knob"></span></button>`; }).join('') : `<div class="row"><span class="grow soft">定案中</span><span class="switch-off" aria-hidden="true"></span></div>`), 'tier-card');
+    html += card(`<div class="row"><b class="grow">${tier.tier}</b><span class="cap soft">好感 ${tier.level} 解鎖${sc >= tier.level ? '・已達資格' : '・還沒到'}</span></div>`
+      + (tier.items.length ? tier.items.map(i => maidMenuHas(i.id)
+        ? (() => { const on = interactOn(m.id, memberID, i.id); return `<button class="switch" role="switch" id="tg-${esc(i.id)}" aria-checked="${on}"${act('maidToggle', memberID, i.id)}><b class="sub">${esc(i.name)}</b><span class="knob"></span></button>`; })()
+        : `<div class="row"><span class="grow soft">${esc(i.name)}（還沒放進你的清單）</span><span class="switch-off" aria-hidden="true"></span></div>`).join('') : `<div class="row"><span class="grow soft">這一階的公定互動清單還在定案中</span><span class="switch-off" aria-hidden="true"></span></div>`), 'tier-card');
   }
-  html += `<div class="cap soft" id="toggle-note">關掉的項目，來賓只會看到剪影，分不出原因。</div>`;
+  html += card(`<button class="row" style="width:100%;min-height:52px" id="open-interact-settings"${act('pushMaidInteract')}><span style="color:var(--pink)">${icon('heart', 20)}</span><b class="grow" style="text-align:left">互動設定（每一階要提供哪些互動）</b>${icon('chevron-right', 18, 3)}</button>`, 'p8');
+  html += `<div class="cap soft" id="toggle-note">打開的項目會在來賓的 App 裡亮起來；關掉或還沒打開的只會看到剪影，分不出原因。</div>`;
   return { title: `對 ${guestName(memberID)} 的互動菜單`, html, cls: 'narrowcol' };
+}
+
+/** M05b 互動設定：每一階要提供哪些公定互動（女僕自己的清單，三段閘門第二段；下班後也能改） */
+function viewMsInteractSettings() {
+  let html = `<div class="cap soft">每一階都有一份店裡的公定互動。把你願意提供的打開；客人好感達到那一階、而且你有在他的頁面單獨為他打開時，他才會在 App 裡看到。下班後也能改，客人下次打開 App 就是最新狀態。</div>`;
+  for (const tier of INTERACT_MENU) {
+    html += card(`<div class="row"><b class="grow">${tier.tier}</b><span class="cap soft">好感 ${tier.level} 解鎖</span></div>`
+      + (tier.items.length ? tier.items.map(i => { const on = maidMenuHas(i.id); return `<button class="switch" role="switch" id="menu-${esc(i.id)}" aria-checked="${on}"${act('maidMenuToggle', i.id)}><b class="sub">${esc(i.name)}</b><span class="knob"></span></button>`; }).join('') : `<div class="row"><span class="grow soft">這一階的公定互動清單還在定案中，定案後會出現在這裡讓你選。</span></div>`), 'tier-card');
+  }
+  return { title: '互動設定', html, cls: 'narrowcol' };
 }
 
 /** M06 訊息與書信 */
@@ -7497,6 +7526,7 @@ Object.assign(A, {
     perform(() => orgSetGuestGroup(memberID, groupId || null, U.user), groupId ? '已換分組' : '已移出分組');
   },
   pushMaidToggles(id) { push({ type: 'maidToggles', id }); },
+  pushMaidInteract() { push({ type: 'maidInteract' }); },
   pushMaid(kind) { push({ type: kind }); },
   maidSchedTab(t) { U.maidSchedTab = t; },
   maidSchedMonth(n) { U.maidSchedMonth = shiftMonth(U.maidSchedMonth || today().slice(0, 7), +n); },
@@ -7517,6 +7547,7 @@ Object.assign(A, {
     } }], '取消');
   },
   maidToggle(memberID, itemID) { const m = myMaid(); if (!m) return; const on = !interactOn(m.id, memberID, itemID); perform(() => setInteract(memberID, itemID, on, U.user), on ? '已開放' : '已關閉（來賓只看到剪影）'); },
+  maidMenuToggle(itemID) { const m = myMaid(); if (!m) return; const on = !maidMenuHas(itemID); perform(() => setInteractMenu(itemID, on, U.user), on ? '已放進你的清單' : '已移出你的清單'); },
   openMaidLetter(id) { U.sheet = { type: 'maidLetter', id }; },
   maidLetterDone(id) { if (perform(() => replyLetter(id, U.user), l => `已回信，蓋${stampText(l.stamp)}`)) U.sheet = null; },
   openMaidMsg(id) { const x = MS().messages.find(m => m.id === id); if (x) x.read = true; U.sheet = { type: 'maidMsg', id, reply: '' }; },
@@ -7566,6 +7597,11 @@ const LIVE_MAID_ACTIONS = {
     const m = myMaid(); if (!m) return;
     const on = !interactOn(m.id, memberID, itemID), item = INTERACT_MENU.flatMap(x => x.items).find(i => i.id === itemID)?.name;
     liveMaidCall('/link/maid/toggle', { memberCode: memberID, item, on }, on ? '已開放' : '已關閉（來賓只看到剪影）');
+  },
+  maidMenuToggle(itemID) {
+    const m = myMaid(); if (!m) return;
+    const on = !maidMenuHas(itemID), item = menuItemName(itemID);
+    liveMaidCall('/link/maid/interact-menu', { item, on }, on ? '已放進你的清單' : '已移出你的清單');
   },
   maidLetterDone(id) { liveMaidCall('/link/maid/letter-reply', { letterId: id }, () => `已回信，蓋${stampText(msLetter(id)?.stamp ?? 0)}`, () => { U.sheet = null; }); },
   openMaidMsg(id) { U.sheet = { type: 'maidMsg', id, reply: '' }; if (!msMsg(id)?.read) liveMaidCall('/link/maid/messages-read', {}); },
