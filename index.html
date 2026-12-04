@@ -2861,7 +2861,7 @@ const NOTION_SCHEMA = {
   // 店鋪・女僕（2026-11-05 在「App 資料（正式）」新建；照 NotionSchema.swift 的 shop）
   '女僕名冊': { id: '19f8d004-680b-4869-8c65-9fa70184ed2a', props: [['名字', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['狀態', 'select', ['在店裡', '停用']], ['顏色', 'text'], ['表演價格', 'number'], ['拍立得價格', 'number'], ['豪華照片組價格', 'number'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n']] },
   '店鋪每日錢箱': { id: '649b77a8-bb35-4fb0-a9b4-1efafcf7a392', props: [['日期文字', 'title'], ['日期', 'date'], ['起始現金', 'number'], ['收攤實點現金', 'number'], ['備註', 'text', null, 'n']] },
-  '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '賒帳']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text']] },
+  '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '賒帳', '儲值餘額', 'Apple Pay', 'Google Pay']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text'], ['載具', 'text']] },
   '座位加購明細': { id: '8299663c-a1fa-469e-8c62-8d6085830815', props: [['明細', 'title'], ['座位紀錄', 'relation'], ['女僕', 'relation'], ['明細ID', 'text'], ['女僕ID', 'text'], ['女僕名字', 'text'], ['品項', 'select', ['表演', '拍立得', '豪華照片組']], ['單價', 'number'], ['數量', 'number'], ['小計', 'formula', null, 'r'], ['加購時間', 'date']] },
   // 女僕店排班、信用分（2026-11-06 新建；照 NotionSchema.swift 的 schedule）
   '排班申請': { id: '7d13abb3-488b-44c1-8c39-952f5328d962', props: [['申請ID', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['日期', 'date'], ['班別', 'select', ['早班', '晚班']], ['偏好', 'select', ['可上班', '優先希望']], ['提交時間', 'date'], ['提交帳號', 'text']] },
@@ -3208,7 +3208,7 @@ function shopToNotion() {
   out['座位紀錄'] = sessions.map(ss => ({ '座位紀錄編號': ss.id, '座位': ss.seatID, '狀態': '使用中', '入座時間': isoTime(ss.startedAt), '到期時間': isoTime(ss.endsAt), '續座紀錄': ext(ss.extensions),
     '結帳時間': null, '營業日': null, '座位費': seatFee(ss), '合計': seatTotal(ss), '收款方式': null, '賒帳客人': null, '已收時間': null, '收回方式': null, '超時秒數': null, '入座帳號': ss.openedBy, '結帳帳號': null, '登記已收帳號': null, '會員編號': ss.memberID || null, '載具': null }))
     .concat(b.history.map(r => ({ '座位紀錄編號': r.id, '座位': r.seatID, '狀態': '已結帳', '入座時間': isoTime(r.startedAt), '到期時間': isoTime(r.endsAt), '續座紀錄': ext(r.extensions),
-      '結帳時間': isoTime(r.closedAt), '營業日': scDay(r), '座位費': r.seatFee ?? 0, '合計': r.total, '收款方式': pay(r.payment), '賒帳客人': r.debtor || null, '已收時間': isoTime(r.settledAt ?? null), '收回方式': pay(r.settledPayment),
+      '結帳時間': isoTime(r.closedAt), '營業日': scDay(r), '座位費': r.seatFee ?? 0, '合計': r.total, '收款方式': r.paidVia || pay(r.payment), '賒帳客人': r.debtor || null, '已收時間': isoTime(r.settledAt ?? null), '收回方式': pay(r.settledPayment),
       '超時秒數': r.overtimeSeconds, '入座帳號': r.openedBy ?? null, '結帳帳號': r.closedBy, '登記已收帳號': r.settledBy || null, '會員編號': r.memberID || null, '載具': r.carrier || null })));
   const line = (a, recordID) => ({ '明細': `${a.maidName}・${a.name}`, '座位紀錄': [recordID], '女僕': [a.maidID], '明細ID': a.id, '女僕ID': a.maidID, '女僕名字': a.maidName,
     '品項': kindLabel(a.kind), '單價': a.unitPrice, '數量': a.quantity, '加購時間': isoTime(a.addedAt) });
@@ -3249,12 +3249,40 @@ function shopFromNotion(T) {
     const base = { id, seatID, startedAt, endsAt: parseTime(r['到期時間']) ?? startedAt + SEAT_LEN, openFee, plan: openFee >= 520 ? '520' : openFee >= 300 ? '300' : '200', extensions, addOns, openedBy: r['入座帳號'] || null, memberID: normalizeMemberNo(r['會員編號']) || null };
     if (r['狀態'] === '使用中') { if (!sessions[seatID] || sessions[seatID].startedAt < startedAt) sessions[seatID] = base; continue; }
     const addTotal = addOns.reduce((n, a) => n + a.unitPrice * a.quantity, 0);
-    history.push({ ...base, closedAt: parseTime(r['結帳時間']) ?? base.endsAt, seatFee: fee, total: r['合計'] ?? fee + addTotal, payment: payKey(r['收款方式']), debtor: trimOrNull(r['賒帳客人']),
+    history.push({ ...base, closedAt: parseTime(r['結帳時間']) ?? base.endsAt, seatFee: fee, total: r['合計'] ?? fee + addTotal, payment: payKey(r['收款方式']),
+      // 自助買單（2b）的收款方式（儲值餘額／Apple Pay／Google Pay）對不到 PAY：原文留 paidVia，寫回不洗掉（2026-12-04）
+      paidVia: payKey(r['收款方式']) ? null : trimOrNull(r['收款方式']), debtor: trimOrNull(r['賒帳客人']),
       overtimeSeconds: r['超時秒數'] ?? 0, closedBy: r['結帳帳號'] || null, settledAt: parseTime(r['已收時間']), settledPayment: payKey(r['收回方式']), settledBy: r['登記已收帳號'] || null,
       memberID: normalizeMemberNo(r['會員編號']) || null, carrier: trimOrNull(r['載具']) });
   }
   history.sort((a, b) => a.closedAt - b.closedAt);
-  return { sessions, history, leaving: {}, cashBoxes, maids, items, serial: 0 };
+  // 待離店磚重建（2026-12-04，2b 銜接修復）：客人 App 自助買單後店員端 reload，照今天的結帳紀錄補回磚（規則同原生 SeatBoard.rebuildLeaving）
+  return { sessions, history, leaving: rebuildLeavingFromHistory(sessions, history), cashBoxes, maids, items, serial: 0 };
+}
+/** 已拖到門口離店的紀錄編號（存在這台瀏覽器，照日期分）：重建待離店磚時排除，才不會清掉又跳回來 */
+const DEPARTED_KEY = 'mirror-departed';
+function departedRecordIDs() {
+  try { const v = JSON.parse(localStorage.getItem(DEPARTED_KEY) || 'null'); return v && v.day === new Date().toDateString() ? new Set(v.ids) : new Set(); } catch { return new Set(); }
+}
+function markDeparted(recordID) {
+  if (!recordID) return;
+  try {
+    const ids = [...departedRecordIDs()]; if (ids.includes(recordID)) return; ids.push(recordID);
+    localStorage.setItem(DEPARTED_KEY, JSON.stringify({ day: new Date().toDateString(), ids: ids.slice(-50) }));
+  } catch {}
+}
+/** 待離店磚重建規則：今天結帳、還在「到期或結帳較晚者＋30 分鐘」內、座位沒有入座中、沒被清掉；同座取結帳最新 */
+function rebuildLeavingFromHistory(sessions, history, now = Date.now()) {
+  const departed = departedRecordIDs(), leaving = {};
+  for (const rec of history) {
+    if (new Date(rec.closedAt).toDateString() !== new Date(now).toDateString()) continue;
+    if (now > Math.max(rec.endsAt, rec.closedAt) + 30 * 60 * 1000) continue;
+    if (sessions[rec.seatID]) continue;
+    if (departed.has(rec.id)) continue;
+    if (leaving[rec.seatID] && leaving[rec.seatID].closedAt >= rec.closedAt) continue;
+    leaving[rec.seatID] = rec;
+  }
+  return leaving;
 }
 /** 女僕店排班 → Notion 3 個資料庫（照 ScheduleMapping.swift） */
 function scheduleToNotion() {
@@ -4290,6 +4318,7 @@ function seatMove(from, to, user) {
 /** 離店清除（2026-12-04，拖到門口）：把已結帳的客人從座位圖拿掉。結帳紀錄已經在 history（寫回去了），這裡只清畫面狀態 */
 function seatLeave(id, user) {
   seatCheck(id, user);
+  const rec = seatLeaving(id); if (rec) markDeparted(rec.id); // 記下來：之後 reload 重建待離店磚時不要把這筆補回來
   if (seatBoard().leaving) delete seatBoard().leaving[id];
 }
 // ===== 女僕店排班、信用分（照 MaidSchedule.swift，2026-11-06 第一階段） =====
