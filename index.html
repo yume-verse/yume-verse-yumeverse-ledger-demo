@@ -3246,7 +3246,7 @@ function shopFromNotion(T) {
     if (!id || !seatID || startedAt == null) continue;
     const extensions = exts(r['續座紀錄'], startedAt), addOns = (lines.get(id) || []).sort((a, b) => a.addedAt - b.addedAt);
     const fee = r['座位費'] ?? 0, openFee = Math.max(0, fee - extensions.reduce((n, e) => n + e.price, 0));
-    const base = { id, seatID, startedAt, endsAt: parseTime(r['到期時間']) ?? startedAt + SEAT_LEN, openFee, extensions, addOns, openedBy: r['入座帳號'] || null, memberID: normalizeMemberNo(r['會員編號']) || null };
+    const base = { id, seatID, startedAt, endsAt: parseTime(r['到期時間']) ?? startedAt + SEAT_LEN, openFee, plan: openFee >= 520 ? '520' : openFee >= 300 ? '300' : '200', extensions, addOns, openedBy: r['入座帳號'] || null, memberID: normalizeMemberNo(r['會員編號']) || null };
     if (r['狀態'] === '使用中') { if (!sessions[seatID] || sessions[seatID].startedAt < startedAt) sessions[seatID] = base; continue; }
     const addTotal = addOns.reduce((n, a) => n + a.unitPrice * a.quantity, 0);
     history.push({ ...base, closedAt: parseTime(r['結帳時間']) ?? base.endsAt, seatFee: fee, total: r['合計'] ?? fee + addTotal, payment: payKey(r['收款方式']), debtor: trimOrNull(r['賒帳客人']),
@@ -4064,6 +4064,9 @@ const SEAT_MIN = 60 * 1000;
 const SEAT_LEN = 90 * SEAT_MIN, SEAT_HALF = 30 * SEAT_MIN, SEAT_LOW = 5 * SEAT_MIN;
 const SEAT_EXT = [30, 60];
 const SEAT_FEE_OPEN = 200, SEAT_FEE_EXT = { 30: 100, 60: 200 };
+// 開桌套餐（2026-12-04 定案，照後端 PLAN_SEAT_FEE）：200 一般座位／520 女僕套餐；開桌當下選、座位費照套餐記。300 是已取消的暢飲，只剩舊紀錄
+const SEAT_PLANS = [{ id: '200', fee: 200, label: '一般座位', detail: '入場費 NT$200' }, { id: '520', fee: 520, label: '女僕套餐', detail: '入場費 NT$200＋拍立得 NT$200＋畫盤 NT$150＋施魔法 NT$50' }];
+const seatPlanOf = fee => (fee >= 520 ? SEAT_PLANS[1] : SEAT_PLANS[0]);
 const SEAT_PRICE_TEXT = `開桌 90 分鐘 ${'NT$'}200・續座 1 小時 ${'NT$'}200・續座 30 分鐘 ${'NT$'}100`;
 const extLabel = m => m === 60 ? '1 小時' : `${m} 分鐘`;
 const SEAT_PAY = ['cash', 'transfer', 'linePay', 'credit']; // 跟 Coser 收款一樣四種（2026-11-03）；賒帳要填客人名字
@@ -4120,14 +4123,16 @@ function seatCheck(id, user) {
   if (!SEAT_LAYOUT.flat().includes(id)) fail('找不到這個座位。');
 }
 const seatNext = p => LIVE ? `${p}-${nowMs().toString(36).toUpperCase()}${rid()}` : `${p}-${++seatBoard().serial}`;
-function seatOpen(id, user, now = nowMs(), member = '') {
+function seatOpen(id, user, now = nowMs(), member = '', plan = '200') {
   seatCheck(id, user);
   if (seatSession(id)) fail('這個座位已經有人入座。');
   // 2026-11-11：開桌時可以帶店鋪會員（選填）。客人 App 照會員編號找「使用中」的座位紀錄
   const memberID = checkMemberNo(member);
   if (memberID) { const other = Object.values(seatBoard().sessions).find(x => x.memberID === memberID); if (other) fail(`這位會員已經在 ${other.seatID} 入座了。`); }
   if (seatBoard().leaving) delete seatBoard().leaving[id]; // 上一桌已結帳還留著的客人：新客人入座就清掉（2026-12-04）
-  return (seatBoard().sessions[id] = { id: seatNext('SEAT'), seatID: id, startedAt: now, endsAt: now + SEAT_LEN, openFee: SEAT_FEE_OPEN, extensions: [], addOns: [], openedBy: user.id, memberID: memberID || null });
+  // 套餐在開桌當下選（2026-12-04 定案）：座位費照套餐（200／520），計時起點就是開桌當下
+  const p = SEAT_PLANS.find(x => x.id === String(plan)) || SEAT_PLANS[0];
+  return (seatBoard().sessions[id] = { id: seatNext('SEAT'), seatID: id, startedAt: now, endsAt: now + SEAT_LEN, openFee: p.fee, plan: p.id, extensions: [], addOns: [], openedBy: user.id, memberID: memberID || null });
 }
 function seatExtend(id, minutes, user, now = nowMs()) {
   seatCheck(id, user);
@@ -6203,7 +6208,7 @@ function sheetSeat(sh) {
   const addOnList = ss.addOns.length ? `<div class="stack g8"><b class="cap heavy soft">已加購</b>${ss.addOns.map(a => `<div class="addon-line"><b class="grow">${esc(`${a.maidName}・${a.name}`)}</b><button class="stepbtn minus" id="seat-minus-${esc(a.itemID)}"${act('seatRemoveItem', a.itemID)} aria-label="減少 1 件 ${esc(a.name)}">${icon('minus', 18, 3)}</button><b class="num q" id="seat-line-qty-${esc(a.itemID)}">${a.quantity}</b><button class="stepbtn plus" id="seat-plus-${esc(a.itemID)}"${act('seatAddItem', a.itemID)} aria-label="增加 1 件 ${esc(a.name)}">${icon('plus', 18, 3)}</button><b class="num amt">${money(a.unitPrice * a.quantity)}</b></div>`).join('')}</div>` : '';
   let body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-${lv}">${SEAT_LEVEL[lv]}</span></div>
     ${info(lv === 'overtime' ? '已超時' : '剩餘時間', seatClock(r))}${info('入座', clockText(ss.startedAt))}${info('到期', clockText(ss.endsAt))}
-    ${ss.extensions.length ? info('續座', ss.extensions.map(e => extLabel(e.minutes)).join('、')) : ''}${ss.memberID ? info('會員', memberNoText(ss.memberID)) : ''}${info('來源', ss.openedBy === 'guest-app' ? `客人 App（${(ss.openFee ?? 0) >= 300 ? '300 方案・可指名' : '200 方案'}）` : '店員開桌')}${ss.openedBy === 'guest-app' ? '<div class="cap soft">客人 App 選完方案自動安排，不用再手動開桌。</div>' : ''}${info('座位費', money(fee))}${info('加購', ss.addOns.length ? money(addOnTotal) : '沒有')}<div class="row" id="seat-running-total"><b class="grow">目前合計</b><b class="num" style="font-size:20px;color:var(--pink-deep)">${money(fee + addOnTotal)}</b></div>`, 'seat-head');
+    ${ss.extensions.length ? info('續座', ss.extensions.map(e => extLabel(e.minutes)).join('、')) : ''}${ss.memberID ? info('會員', memberNoText(ss.memberID)) : ''}${info('來源', ss.openedBy === 'guest-app' ? `客人 App（${(ss.openFee ?? 0) >= 520 ? '520 女僕套餐' : (ss.openFee ?? 0) >= 300 ? '300 方案・可指名' : '200 方案'}）` : `店員開桌（${seatPlanOf(ss.openFee ?? 0).label}）`)}${ss.openedBy === 'guest-app' ? '<div class="cap soft">客人 App 選完方案自動安排，不用再手動開桌。</div>' : ''}${info('座位費', money(fee))}${info('加購', ss.addOns.length ? money(addOnTotal) : '沒有')}<div class="row" id="seat-running-total"><b class="grow">目前合計</b><b class="num" style="font-size:20px;color:var(--pink-deep)">${money(fee + addOnTotal)}</b></div>`, 'seat-head');
   if (sh.step === 'menu') {
     body += seatTimeline(ss) + seatSyncNote(ss);
     const tools = card(`<b class="row g8" style="color:var(--orange-deep)">${icon('puzzle', 18)}測試工具：調整剩餘時間</b><div class="seat-test">${SEAT_TEST.map(([sec, t, h]) => `<button class="seat-test-btn" id="seat-test-${sec}"${act('seatTest', sec)}><b>${t}</b><small>${h}</small></button>`).join('')}</div><div class="cap soft">只有測試版會出現。不算續座、不留紀錄。</div>`);
@@ -6234,13 +6239,17 @@ function seatMemberField(sh, pickAction) {
 }
 
 // ----- 店鋪座位：開桌（2026-11-11：90 分鐘；可以帶客人的會員，客人 App 會看到自己的座位） -----
+// 套餐（2026-12-04 定案）：開桌當下選 200 一般座位／520 女僕套餐，座位費照套餐；熟客走綁定流程（2)(i) 也共用這個選擇
 function sheetSeatOpen(sh) {
   if (seatSession(sh.id)) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short', body: empty('armchair', `${sh.id} 已經有人入座`) });
   const bad = !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
-  const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(SEAT_FEE_OPEN)}`)}${info('續座', `1 小時 ${money(SEAT_FEE_EXT[60])}・30 分鐘 ${money(SEAT_FEE_EXT[30])}`)}`)
+  const plan = SEAT_PLANS.find(p => p.id === String(sh.plan || '200')) || SEAT_PLANS[0];
+  const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
+  const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}${info('續座', `1 小時 ${money(SEAT_FEE_EXT[60])}・30 分鐘 ${money(SEAT_FEE_EXT[30])}`)}`)
+    + planBtns
     + seatMemberField(sh, 'seatOpenMemberPick')
     + `<div class="cap soft">帶了會員，客人在「希恩絲學院」App 就會看到自己的座位和剩餘時間；結帳後 App 就不再顯示入座。沒有會員可以不填。</div>`
-    + btn(`入座，開始計時 90 分鐘（${money(SEAT_FEE_OPEN)}）`, 'seatDoOpen', null, { ic: 'check', dis: bad, cls: 'seat-open-confirm' });
+    + btn(`入座，開始計時 90 分鐘（${plan.label} ${money(plan.fee)}）`, 'seatDoOpen', null, { ic: 'check', dis: bad, cls: 'seat-open-confirm' });
   return sheetFrame({ title: `${sh.id} 開始入座`, left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
 
@@ -6322,7 +6331,7 @@ function sheetSeatPay(sh) {
   }
   const memberBad = total > 0 && !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
   body += btn(total === 0 ? '確認結帳（不用收錢）' : sh.payment === 'credit' ? `記成應收 ${money(total)}` : sh.payment === 'linePay' ? '已收款，完成結帳' : `確認收款 ${money(total)}`, 'seatDoCheckout', null, { ic: 'check', dis: needsName || memberBad, cls: 'seat-confirm' })
-    + `<div class="cap soft">座位費：這桌開桌 ${money(ss.openFee ?? SEAT_FEE_OPEN)}（${ss.openedBy === 'guest-app' ? `客人 App 選 ${ss.openFee >= 300 ? 300 : 200} 方案` : '店員開桌'}）・續座 1 小時 ${money(200)}・續座 30 分鐘 ${money(100)}。${lv === 'overtime' ? '已超時，超時不另外加收。' : ''}</div>` + testNotice();
+    + `<div class="cap soft">座位費：這桌開桌 ${money(ss.openFee ?? SEAT_FEE_OPEN)}（${ss.openedBy === 'guest-app' ? `客人 App 選 ${ss.openFee >= 520 ? '520 女僕套餐' : ss.openFee >= 300 ? '300 方案' : '200 方案'}` : `店員開桌・${seatPlanOf(ss.openFee ?? 0).label}`}）・續座 1 小時 ${money(200)}・續座 30 分鐘 ${money(100)}。${lv === 'overtime' ? '已超時，超時不另外加收。' : ''}</div>` + testNotice();
   return sheetFrame({ title: '收款', left: tb('返回', 'seatPayBack'), body });
 }
 
@@ -7219,13 +7228,14 @@ const A = {
     // 已結帳、還沒離店（2026-12-04）：點了問要不要離店清除（也可以直接拖到門口）
     const lv = seatLeaving(id);
     if (lv) { ask(`${id} 已結帳（${money(lv.total)}）`, '客人離店後，把他從座位圖清掉。也可以直接把他拖到門口。', [{ label: '離店（從座位圖清除）', run: () => perform(() => seatLeave(id, U.user), '已離店') }], '取消'); return; }
-    U.sheet = { type: 'seatOpen', id, member: '', memberPick: null };
+    U.sheet = { type: 'seatOpen', id, member: '', memberPick: null, plan: '200' };
   },
   // 2026-11-11：開桌（90 分鐘）＋客人的會員（選填）
   seatOpenMemberPick(id) { U.sheet.memberPick = id; },
+  seatPlanPick(id) { U.sheet.plan = id; },
   seatDoOpen() {
     const sh = U.sheet, look = seatMemberLookup(sh.member, sh.memberPick);
-    const ss = perform(() => seatOpen(sh.id, U.user, undefined, look.id || ''), r => `${r.seatID} 已入座，開始計時 90 分鐘${r.memberID ? `・會員 ${memberNoText(r.memberID)}` : ''}`);
+    const ss = perform(() => seatOpen(sh.id, U.user, undefined, look.id || '', sh.plan || '200'), r => `${r.seatID} 已入座，開始計時 90 分鐘・${seatPlanOf(r.openFee).label} ${money(r.openFee)}${r.memberID ? `・會員 ${memberNoText(r.memberID)}` : ''}`);
     if (ss) U.sheet = null;
   },
   // 客人打卡核銷（2026-11-20）：座位圖開核銷視窗；送後端核銷，成功後刷新座位圖
