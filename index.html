@@ -4134,6 +4134,18 @@ function seatOpen(id, user, now = nowMs(), member = '', plan = '200') {
   const p = SEAT_PLANS.find(x => x.id === String(plan)) || SEAT_PLANS[0];
   return (seatBoard().sessions[id] = { id: seatNext('SEAT'), seatID: id, startedAt: now, endsAt: now + SEAT_LEN, openFee: p.fee, plan: p.id, extensions: [], addOns: [], openedBy: user.id, memberID: memberID || null });
 }
+/** 事後綁定會員到已入座的座位（2026-12-04，進店流程 (1a)(i)／(2)(i)）：只補會員編號，不動入座／到期時間與費用（綁定不重設計時） */
+function seatBind(id, member, user) {
+  seatCheck(id, user);
+  const ss = seatSession(id); if (!ss) fail('這個座位目前是空位。');
+  const memberID = checkMemberNo(member);
+  if (!memberID) fail('請先選一位會員。');
+  if (ss.memberID) { if (ss.memberID === memberID) return ss; fail('這個座位已經綁了另一位會員。'); }
+  const other = Object.values(seatBoard().sessions).find(x => x.memberID === memberID);
+  if (other) fail(`這位會員已經在 ${other.seatID} 入座了。`);
+  ss.memberID = memberID;
+  return ss;
+}
 function seatExtend(id, minutes, user, now = nowMs()) {
   seatCheck(id, user);
   const ss = seatSession(id); if (!ss) fail('這個座位目前是空位。');
@@ -6184,6 +6196,7 @@ function viewSheet() {
     case 'seat': return sheetSeat(sh);
     case 'seatPay': return sheetSeatPay(sh);
     case 'seatOpen': return sheetSeatOpen(sh);
+    case 'seatBind': return sheetSeatBind(sh);
     case 'seatRedeem': return sheetSeatRedeem(sh);
     case 'shopCash': return sheetShopCash(sh);
     case 'maidForm': return sheetMaidForm(sh);
@@ -6212,7 +6225,7 @@ function sheetSeat(sh) {
   if (sh.step === 'menu') {
     body += seatTimeline(ss) + seatSyncNote(ss);
     const tools = card(`<b class="row g8" style="color:var(--orange-deep)">${icon('puzzle', 18)}測試工具：調整剩餘時間</b><div class="seat-test">${SEAT_TEST.map(([sec, t, h]) => `<button class="seat-test-btn" id="seat-test-${sec}"${act('seatTest', sec)}><b>${t}</b><small>${h}</small></button>`).join('')}</div><div class="cap soft">只有測試版會出現。不算續座、不留紀錄。</div>`);
-    body += `<div class="stack g8">${[['addOn', '加購', 'shopping-bag'], ['extend', '續座', 'history'], ['checkout', '結帳', 'circle-check']].map(([k, t, ic]) => btn(t, k === 'checkout' ? 'seatAskCheckout' : 'seatStep', k, { kind: 'secondary', ic, cls: `seat-act-${k}`, style: '--b:var(--pink-deep)' })).join('')}</div>` + (LIVE ? '' : tools); // 接資料庫時不顯示測試工具
+    body += `<div class="stack g8">${[['addOn', '加購', 'shopping-bag'], ['extend', '續座', 'history'], ...(ss.memberID ? [] : [['bind', '綁定會員', 'user-plus']]), ['checkout', '結帳', 'circle-check']].map(([k, t, ic]) => btn(t, k === 'checkout' ? 'seatAskCheckout' : k === 'bind' ? 'seatOpenBind' : 'seatStep', k, { kind: 'secondary', ic, cls: `seat-act-${k}`, style: '--b:var(--pink-deep)' })).join('')}</div>` + (LIVE ? '' : tools); // 接資料庫時不顯示測試工具
   } else if (sh.step === 'addOn') {
     // 跟 Coser 記帳畫面一樣：一位女僕一個資料夾，點開是色塊格子；點格子 +1，下方「已加購」清單用 －／＋ 調整
     const folders = maidFolders();
@@ -6227,15 +6240,15 @@ function sheetSeat(sh) {
   return sheetFrame({ title: `座位 ${sh.id}`, left: back, right: inMenu ? '' : tb('關閉', 'closeSheet'), cls: 'short seat-sheet', body });
 }
 
-/** 座位的「會員」輸入欄（結帳、開桌共用）：輸入電話或會員編號，一支電話好幾位時列出來選 */
-function seatMemberField(sh, pickAction) {
+/** 座位的「會員」輸入欄（結帳、開桌共用）：輸入電話或會員編號，一支電話好幾位時列出來選；required 時標必填（綁定會員用） */
+function seatMemberField(sh, pickAction, required = false) {
   const look = seatMemberLookup(sh.member, sh.memberPick);
   let hint = '';
   if (look.st === 'ok') { const m = shopMemberByID(look.id); hint = `<div class="row g8 cap bold" id="member-no-ok" style="color:var(--green-deep)">${icon('heart', 14)}會員：${esc(m.name || '（沒有稱呼）')}・${esc(memberNoText(m.id))}</div>`; }
   if (look.st === 'pick' || (look.st === 'ok' && look.list.length > 1)) hint += `<div class="stack g8" id="member-pick"><div class="cap bold soft">這支電話有 ${look.list.length} 位會員，請選一位：</div>${look.list.map(m => `<button class="paybtn${look.id === m.id ? ' on' : ''}" id="member-pick-${m.id}" style="--fg:var(--pink-deep)"${act(pickAction, m.id)} aria-pressed="${look.id === m.id}">${icon('heart', 18)}${esc(m.name || '（沒有稱呼）')}・${esc(birthdayText(m.birthday))}生・${esc(memberNoText(m.id))}</button>`).join('')}</div>`;
   if (look.st === 'bad') hint = `<div class="cap bold" id="member-no-bad" style="color:var(--danger)">找不到這支電話或會員編號的會員。還不是會員的話，可以先到「會員」登記。</div>`;
   if (look.st === 'typing') hint = look.notNumber ? `<div class="cap bold" id="member-no-typing8" style="color:var(--orange-deep)">找不到會員編號 ${esc(memberNoText(look.notNumber))}；如果是電話，請繼續輸入完整號碼。</div>` : `<div class="cap soft">請輸入客人的完整電話（或 8 碼會員編號）。</div>`;
-  return `<div class="field"><label for="f-sheet-member">會員（選填，輸入客人電話或會員編號）</label>${inp('sheet.member', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' })}${hint}</div>`;
+  return `<div class="field"><label for="f-sheet-member">會員（${required ? '必填' : '選填'}，輸入客人電話或會員編號）</label>${inp('sheet.member', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' })}${hint}</div>`;
 }
 
 // ----- 店鋪座位：開桌（2026-11-11：90 分鐘；可以帶客人的會員，客人 App 會看到自己的座位） -----
@@ -6248,6 +6261,7 @@ function sheetSeatOpen(sh) {
   const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}${info('續座', `1 小時 ${money(SEAT_FEE_EXT[60])}・30 分鐘 ${money(SEAT_FEE_EXT[30])}`)}`)
     + planBtns
     + seatMemberField(sh, 'seatOpenMemberPick')
+    + memberScanBlock(sh)
     + `<div class="cap soft">帶了會員，客人在「希恩絲學院」App 就會看到自己的座位和剩餘時間；結帳後 App 就不再顯示入座。沒有會員可以不填。</div>`
     + btn(`入座，開始計時 90 分鐘（${plan.label} ${money(plan.fee)}）`, 'seatDoOpen', null, { ic: 'check', dis: bad, cls: 'seat-open-confirm' });
   return sheetFrame({ title: `${sh.id} 開始入座`, left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
@@ -6298,6 +6312,50 @@ async function startSeatRedeemScan() {
     };
     tick();
   } catch (e) { stopSeatRedeemScan(); show('failure', '打不開相機，請直接輸入核銷碼。'); render(); }
+}
+
+// 會員 QR 掃描（開桌／綁定共用，2026-12-04）：客人 App 會員 QR 內容 YUME-MEMBER|<會員編號>，掃到把編號帶進會員欄。
+let seatMemberStream = null;
+function stopSeatMemberScan() { if (seatMemberStream) { seatMemberStream.getTracks().forEach(t => t.stop()); seatMemberStream = null; } if (U.sheet && 'memberScan' in U.sheet) U.sheet.memberScan = false; }
+async function startSeatMemberScan() {
+  const sh = U.sheet; if (!sh || !['seatOpen', 'seatBind'].includes(sh.type)) return;
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入電話或會員編號。'); render(); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    seatMemberStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    sh.memberScan = true; render();
+    const tick = async () => {
+      if (!seatMemberStream) return;
+      if (U.sheet !== sh || !sh.memberScan) { stopSeatMemberScan(); return; }
+      const v = document.getElementById('seat-member-video');
+      if (v && !v.srcObject) { v.srcObject = seatMemberStream; v.play().catch(() => {}); }
+      try {
+        const found = v && v.readyState >= 2 ? await det.detect(v) : [];
+        const raw = found.map(x => String(x.rawValue || '').trim()).find(t => /^(YUME-MEMBER\|)?\d{8}$/.test(t));
+        if (raw) { stopSeatMemberScan(); sh.member = raw.startsWith('YUME-MEMBER|') ? raw.slice('YUME-MEMBER|'.length) : raw; sh.memberPick = null; render(); return; }
+      } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
+      setTimeout(tick, 300);
+    };
+    tick();
+  } catch (e) { stopSeatMemberScan(); show('failure', '打不開相機，請直接輸入電話或會員編號。'); render(); }
+}
+const memberScanBlock = sh => `<div class="row g8 wrap"><button class="cbtn ghost seat-member-scan"${act('seatMemberScan')}>${icon('camera', 16)}${sh.memberScan ? '停止掃描' : '掃會員 QR'}</button></div>${sh.memberScan ? '<video id="seat-member-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`;
+
+// ----- 店鋪座位：綁定會員（2026-12-04，進店流程 (1a)(i)／(2)(i)） -----
+// 女僕點已入座的位置 →「綁定會員」→ 掃客人 App 的會員 QR 或手選會員；只補會員編號，不重設計時。
+// 接後端走 /link/shop/seat-bind 端點；本機模式走 seatBind 核心函式（規則一致）。
+function sheetSeatBind(sh) {
+  const ss = seatSession(sh.id);
+  if (!ss) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short', body: empty('armchair', `${sh.id} 目前是空位`) });
+  if (ss.memberID) return sheetFrame({ title: `${sh.id} 綁定會員`, left: tb('返回', 'seatBackToPanel'), cls: 'short seat-sheet', body: card(`<div class="stack center" style="gap:8px"><span style="color:var(--green-deep)">${icon('badge-check', 32)}</span><b>已經綁定會員 ${esc(memberNoText(ss.memberID))}</b></div>`, 'p24') });
+  const look = seatMemberLookup(sh.member, sh.memberPick);
+  const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">入座中</span></div>${info('入座', clockText(ss.startedAt))}${info('到期', clockText(ss.endsAt))}`)
+    + seatMemberField(sh, 'seatBindMemberPick', true)
+    + memberScanBlock(sh)
+    + (sh.error ? `<div class="cap bold" style="color:var(--danger)">${esc(sh.error)}</div>` : '')
+    + `<div class="cap soft">綁定後客人在「希恩絲學院」App 就會看到自己的座位和剩餘時間。計時照原來的入座時間，不會重新開始。</div>`
+    + btn('綁定會員', 'seatDoBind', null, { ic: 'user-plus', dis: look.st !== 'ok', cls: 'seat-bind-confirm' });
+  return sheetFrame({ title: `${sh.id} 綁定會員`, left: tb('返回', 'seatBackToPanel'), cls: 'short seat-sheet', body });
 }
 
 // ----- 店鋪座位：收款（照 Coser 收款畫面；2026-11-03） -----
@@ -7221,7 +7279,7 @@ function liveBar() {
 
 const A = {
   noop() { return 'skip'; },
-  closeSheet() { stopSeatRedeemScan(); U.rateFlowDay = null; U.sheet = null; },
+  closeSheet() { stopSeatRedeemScan(); stopSeatMemberScan(); U.rateFlowDay = null; U.sheet = null; },
   // 店鋪座位（2026-11-02）
   tapSeat(id) {
     if (seatSession(id)) { U.sheet = { type: 'seat', id, step: 'menu', pay: null }; return; }
@@ -7237,6 +7295,25 @@ const A = {
     const sh = U.sheet, look = seatMemberLookup(sh.member, sh.memberPick);
     const ss = perform(() => seatOpen(sh.id, U.user, undefined, look.id || '', sh.plan || '200'), r => `${r.seatID} 已入座，開始計時 90 分鐘・${seatPlanOf(r.openFee).label} ${money(r.openFee)}${r.memberID ? `・會員 ${memberNoText(r.memberID)}` : ''}`);
     if (ss) U.sheet = null;
+  },
+  // 2026-12-04：綁定會員到既有座位（進店流程 (1a)(i)／(2)(i)）
+  seatOpenBind() { const id = U.sheet.id; stopSeatMemberScan(); U.sheet = { type: 'seatBind', id, member: '', memberPick: null }; },
+  seatBackToPanel() { const id = U.sheet.id; stopSeatMemberScan(); U.sheet = { type: 'seat', id, step: 'menu', pay: null }; },
+  seatBindMemberPick(id) { U.sheet.memberPick = id; },
+  seatMemberScan() { const sh = U.sheet; if (sh.memberScan) { stopSeatMemberScan(); render(); } else startSeatMemberScan(); },
+  async seatDoBind() {
+    const sh = U.sheet, look = seatMemberLookup(sh.member, sh.memberPick);
+    if (look.st !== 'ok' || !look.id) return;
+    const ss = seatSession(sh.id); if (!ss) { U.sheet = null; return; }
+    if (LIVE?.token) {
+      try {
+        const r = await liveFetch('/link/shop/seat-bind', { recordId: ss.id, memberCode: look.id });
+        show('success', r.already ? `${sh.id} 本來就綁著這位會員` : `${sh.id} 已綁定會員 ${memberNoText(look.id)}`);
+        U.sheet = null; await liveRefresh(true);
+      } catch (e) { sh.error = liveMessage(e); render(); }
+      return;
+    }
+    if (perform(() => seatBind(sh.id, look.id, U.user), r => `${r.seatID} 已綁定會員 ${memberNoText(r.memberID)}`)) U.sheet = null;
   },
   // 客人打卡核銷（2026-11-20）：座位圖開核銷視窗；送後端核銷，成功後刷新座位圖
   openSeatRedeem() { U.sheet = { type: 'seatRedeem', code: '', busy: false, last: null, scanning: false }; },
