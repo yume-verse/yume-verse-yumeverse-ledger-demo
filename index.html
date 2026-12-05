@@ -2872,7 +2872,7 @@ const NOTION_SCHEMA = {
   // 服裝基本資料在 Notion 維護，App 只讀；App 只改借用狀態、暫停借用、暫停原因（COS服編號用來找到那一列）
   'Y-5 COS服拍賣': { id: 'ea662a59-d19d-49e9-8650-55b3dd05ccb7', props: [['COS服編號', 'title', null, 'r'], ['作品名稱', 'text', null, 'r'], ['角色名稱', 'text', null, 'r'], ['廠家尺寸', 'text', null, 'r'], ['細項', 'text', null, 'r'], ['保存位置', 'select', ['A', 'B', 'C', 'D', 'E', 'F', 'G', '巧巧', '待確認'], 'r'], ['借用狀態', 'select', ['可借用', '借出中', '已售出（不可借）']], ['暫停借用', 'checkbox'], ['暫停原因', 'text'], ['圖片', 'files', null, 'r'], ['備註', 'text', null, 'r'], ['販賣狀態', 'select', ['未賣出', '已賣出'], 'n'], ['購入金額', 'text', null, 'n'], ['售出金額', 'text', null, 'n'], ['淘寶圖片', 'text', null, 'n'], ['借用紀錄', 'relation', null, 'n']] },
   // 店鋪・女僕（2026-11-05 在「App 資料（正式）」新建；照 NotionSchema.swift 的 shop）
-  '女僕名冊': { id: '19f8d004-680b-4869-8c65-9fa70184ed2a', props: [['名字', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['狀態', 'select', ['在店裡', '停用']], ['顏色', 'text'], ['表演價格', 'number'], ['拍立得價格', 'number'], ['豪華照片組價格', 'number'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n']] },
+  '女僕名冊': { id: '19f8d004-680b-4869-8c65-9fa70184ed2a', props: [['名字', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['狀態', 'select', ['在店裡', '停用']], ['顏色', 'text'], ['表演價格', 'number'], ['拍立得價格', 'number'], ['豪華照片組價格', 'number'], ['階級', 'select', ['實習女僕', '正式女僕', '客廳女僕', '女僕長', '貼身女僕']], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n']] },
   '店鋪每日錢箱': { id: '649b77a8-bb35-4fb0-a9b4-1efafcf7a392', props: [['日期文字', 'title'], ['日期', 'date'], ['起始現金', 'number'], ['收攤實點現金', 'number'], ['起始現金登記人', 'text'], ['清點登記人', 'text'], ['備註', 'text', null, 'n']] },
   '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '街口支付', '賒帳', '儲值餘額', 'Apple Pay', 'Google Pay']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text'], ['載具', 'text']] },
   '座位加購明細': { id: '8299663c-a1fa-469e-8c62-8d6085830815', props: [['明細', 'title'], ['座位紀錄', 'relation'], ['女僕', 'relation'], ['明細ID', 'text'], ['女僕ID', 'text'], ['女僕名字', 'text'], ['品項', 'select', ['拍立得（一般）・獨照', '拍立得（一般）・合照', '拍立得（數位）・獨照', '拍立得（數位）・合照', '畫盤', '施魔法', '拍立得（一般）', '拍立得（數位）', '表演', '拍立得', '豪華照片組', '送餐儀式']], ['單價', 'number'], ['數量', 'number'], ['小計', 'formula', null, 'r'], ['加購時間', 'date']] },
@@ -3220,7 +3220,7 @@ function shopToNotion() {
   const pay = k => k ? PAY[k].label : null;
   const ext = list => list.length ? list.map(e => `${e.minutes} 分鐘${e.price ? ` NT$${e.price}` : ''}（${clockText(e.at)}）`).join('、') : null;
   const kindLabel = k => (SHOP_KINDS.find(x => x[0] === k) || RETIRED_SHOP_KINDS.find(x => x[0] === k) || LEGACY_SHOP_KINDS.find(x => x[0] === k) || GUEST_ADDON_KINDS.find(x => x[0] === k) || [k, k])[1];
-  out['女僕名冊'] = b.maids.map(m => { const pr = maidPrices(m.id); return { '名字': m.name, '女僕ID': m.id, 'CoserID': m.coserID || null, '狀態': m.active === false ? '停用' : '在店裡', '顏色': m.colorHex, '表演價格': pr.performance ?? null, '拍立得價格': pr.polaroid ?? null, '豪華照片組價格': pr.deluxePhotoSet ?? null, '學號': m.studentNo || null, '公式照': m.photo || null, '到職日': m.joinedAt || null }; });
+  out['女僕名冊'] = b.maids.map(m => { const pr = maidPrices(m.id); return { '名字': m.name, '女僕ID': m.id, 'CoserID': m.coserID || null, '狀態': m.active === false ? '停用' : '在店裡', '顏色': m.colorHex, '表演價格': pr.performance ?? null, '拍立得價格': pr.polaroid ?? null, '豪華照片組價格': pr.deluxePhotoSet ?? null, '學號': m.studentNo || null, '公式照': m.photo || null, '到職日': m.joinedAt || null, '階級': m.rank || null }; });
   out['店鋪每日錢箱'] = Object.values(b.cashBoxes || {}).sort((x, y) => cmp(x.day, y.day)).map(c => ({ '日期文字': c.day, '日期': c.day, '起始現金': c.opening ?? null, '收攤實點現金': c.actual ?? null, '起始現金登記人': c.openingRegistrar ?? null, '清點登記人': c.actualRegistrar ?? null }));
   const sessions = Object.values(b.sessions).sort((x, y) => x.startedAt - y.startedAt);
   out['座位紀錄'] = sessions.map(ss => ({ '座位紀錄編號': ss.id, '座位': ss.seatID, '狀態': '使用中', '入座時間': isoTime(ss.startedAt), '到期時間': isoTime(ss.endsAt), '續座紀錄': ext(ss.extensions),
@@ -3241,7 +3241,7 @@ function shopFromNotion(T) {
   for (const r of T('女僕名冊')) {
     const id = trimOrNull(r['女僕ID']); if (!id || !r['名字']) continue;
     maids.push({ id, name: r['名字'], colorHex: r['顏色'] || PALETTE[maids.length % PALETTE.length], active: r['狀態'] !== '停用', coserID: trimOrNull(r['CoserID'])?.toLowerCase() ?? null,
-      studentNo: trimOrNull(r['學號']), photo: trimOrNull(r['公式照']), joinedAt: trimOrNull(r['到職日'])?.slice(0, 10) ?? null });
+      studentNo: trimOrNull(r['學號']), photo: trimOrNull(r['公式照']), joinedAt: trimOrNull(r['到職日'])?.slice(0, 10) ?? null, rank: trimOrNull(r['階級']) });
     // 目錄六項（2026-12-05 定案）一律固定價，不讀名冊價格欄；舊品項只供舊紀錄解析，名冊有價格才建
     for (const [k, label] of SHOP_KINDS) items.push({ id: `${id}-${k}`, maidID: id, kind: k, name: label, price: SHOP_KIND_PRICE[k], active: true });
     for (const [k, label] of LEGACY_SHOP_KINDS) if (r[PRICE_COL[k]] != null) items.push({ id: `${id}-${k}`, maidID: id, kind: k, name: label, price: r[PRICE_COL[k]], active: true });
@@ -5695,12 +5695,12 @@ function viewMaidRoster() {
   if (prof) {
     const pr = maidPrices(prof.id);
     const html = btn('回名冊', 'rosterMaidBack', null, { ic: 'chevron-left' })
-      + card(`<div class="row g8"><span class="swatch" style="background:#${prof.colorHex};width:44px;height:44px;border-radius:10px"></span><div class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:18px">${esc(prof.name)}</b>${prof.active === false ? '<span class="pill-off">停用</span>' : ''}${creditPill(prof.coserID)}</span><span class="cap soft">${prof.studentNo ? `學號 ${esc(prof.studentNo)}・` : ''}${prof.coserID ? `Coser 帳號：${esc(prof.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span></div></div><div class="row g8" style="margin-top:12px">${btn('編輯資料', 'openMaidForm', prof.id, { kind: 'secondary', ic: 'pencil', cls: 'maid-profile-edit' })}${btn('看個人業績', 'rosterMaidStats', prof.id, { ic: 'chart-column', cls: 'maid-profile-stats' })}</div>`);
+      + card(`<div class="row g8"><span class="swatch" style="background:#${prof.colorHex};width:44px;height:44px;border-radius:10px"></span><div class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:18px">${esc(prof.name)}</b>${prof.active === false ? '<span class="pill-off">停用</span>' : ''}${prof.rank ? pill(prof.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(prof.coserID)}</span><span class="cap soft">${prof.studentNo ? `學號 ${esc(prof.studentNo)}・` : ''}${prof.coserID ? `Coser 帳號：${esc(prof.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span></div></div><div class="row g8" style="margin-top:12px">${btn('編輯資料', 'openMaidForm', prof.id, { kind: 'secondary', ic: 'pencil', cls: 'maid-profile-edit' })}${btn('看個人業績', 'rosterMaidStats', prof.id, { ic: 'chart-column', cls: 'maid-profile-stats' })}</div>`);
     return { title: prof.name, cls: 'narrowcol', html: html + testNotice() };
   }
   const maids = seatBoard().maids;
   let html = ''; // 2026-12-05：不在 App 裡新增女僕（名冊由後台直接維護）
-  html += card(joinRows(maids, m => { const pr = maidPrices(m.id); return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openRosterMaid', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${creditPill(m.coserID)}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `Coser 帳號：${esc(m.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');
+  html += card(joinRows(maids, m => { const pr = maidPrices(m.id); return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openRosterMaid', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${m.rank ? pill(m.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(m.coserID)}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `Coser 帳號：${esc(m.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');
   return { title: '女僕名冊', cls: 'narrowcol', html: html + testNotice() };
 }
 
@@ -6184,12 +6184,14 @@ function maidRank(maidID) {
   let i = 0; for (let k = 0; k < MAID_RANKS.length; k++) if (months >= MAID_RANKS[k].months && hours >= MAID_RANKS[k].hours) i = k;
   return { now: MAID_RANKS[i], next: MAID_RANKS[i + 1] || null, hours, months };
 }
+/** 這位女僕目前顯示的階級（2026-12-06 改版）：以 Notion 名冊的「階級」欄位為準（後端只升不降回寫）；
+    名冊沒值（舊後端）才退回 maidRank 的年資＋時數推導。巧巧的女僕長同樣來自名冊，不再用帳號特例。 */
+function maidRankName(m) { return m?.rank || maidRank(m.id).now.name; }
 /** 女僕個人帳號的身分顯示（2026-12-05 Yume 定案）：顯示女僕階級、不顯示 Coser。
-    一般帳號回 null（照舊顯示 ROLE label）；maid.000 是合夥人（巧巧），身分顯示定為「女僕長」（2026-12-06 Yume 定案，不走年資／時數推導）。 */
+    一般帳號回 null（照舊顯示 ROLE label）。 */
 function maidIdentityLabel(u) {
   const m = maidOf(u); if (!m) return null;
-  if (u.id === 'maid.000') return '女僕長';
-  return maidRank(m.id).now.name;
+  return maidRankName(m);
 }
 
 // ---------- 畫面 ----------
@@ -6425,7 +6427,7 @@ function viewMsStory() {
 /** M08＋M09 我的資料（學號、藝名、公式照、分潤明細；不做五階階梯、制服縮圖） */
 function viewMsMe() {
   const m = myMaid(), p = msProfile(m.id), inc = maidIncome(m.id);
-  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${U.user?.id === 'maid.000' ? info('身分', '女僕長') : info('階級', maidRank(m.id).now.name)}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
+  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${info('階級', maidRankName(m))}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
   html += card(`<div class="row"><span class="grow stack" style="gap:2px"><b class="sub soft">本月分潤</b><b style="font-size:30px;color:var(--pink-deep)" class="num" id="income-total">${esc(money(inc.total))}</b></span><span class="cap soft">${esc(monthLabel(inc.month))}</span></div>`
     + inc.groups.map(g => `<div class="row" id="income-${esc(g.kind)}"><span class="grow stack" style="gap:2px"><b>${esc(g.kind)}</b><span class="cap soft">${g.kind === '入場費' ? '店家 50%・當班女僕平分 50%' : `女僕 ${Math.round(g.rate * 100)}%`}${g.count ? `・${g.count} 筆` : ''}${g.kind === '送餐儀式' ? '・目前不收費' : ''}</span></span><b class="num">${esc(money(g.share))}</b></div>`).join(HR)
     + (inc.categories.length ? HR + inc.categories.map(c => `<div class="row" id="income-cat-${esc(c.category)}"><span class="grow"><b>其中 ${esc(c.category)}</b></span><b class="num">${esc(money(c.share))}</b></div>`).join(HR) : '')
@@ -6438,8 +6440,9 @@ function viewMsMe() {
 /** 五階階梯（階級條旁的問號）：年資＋累積時數兩個都到才升階 */
 function sheetRankTable() {
   const m = myMaid(), rk = m ? maidRank(m.id) : null;
+  const nowName = m ? maidRankName(m) : null; // 「目前」照顯示階級（名冊為準），不是推導值
   const req = r => r.months === 0 && r.hours === 0 ? '' : `${r.months >= 12 ? `${r.months / 12}年` : `${r.months}個月`}＋${r.hours}小時`;
-  const rows = MAID_RANKS.map(r => { const now = rk && rk.now === r;
+  const rows = MAID_RANKS.map(r => { const now = r.name === nowName;
     return `<div class="rank-row${now ? ' now' : ''}" id="rank-${esc(r.name)}"><b>${esc(r.name)}${now ? '<span class="rank-badge">目前</span>' : ''}</b>${req(r) ? `<span class="rank-req">${esc(req(r))}</span>` : ''}</div>`; }).join('');
   const body = `<div class="stack g8">${rows}</div><div class="cap soft">年資（到職日起算）和累積上班時數兩個都到才會升階。${rk ? `目前 ${rk.months} 個月・${Math.round(rk.hours)} 小時。` : ''}</div>`;
   return sheetFrame({ title: '五階階梯', left: tb('關閉', 'closeSheet'), body, cls: 'short' });
