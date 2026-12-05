@@ -4885,7 +4885,7 @@ function viewCompanyHome() {
   const numTile = (t, v, fg, bg) => `<div class="tile" style="--fg:${fg};--bg:${bg}"><span class="tl">${esc(t)}</span><span class="tv">${esc(v)}</span></div>`;
   // 2026-12-05：公司不再有錢箱格子（錢箱是各 Coser 個人的，在個人帳號對帳）；首頁數字改純顯示、不跳對帳
   const tiles = [
-    numTile(cid == null ? `${dn}公司收入` : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'),
+    numTile(cid == null ? (isToday() ? '今日 Cosplay 收入' : '當天 Cosplay 收入') : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'),
     numTile('交易筆數', `${s.transactionCount} 筆`, 'var(--ink)', '#fff'),
     numTile('售出件數', `${s.itemCount} 件`, 'var(--ink)', '#fff')
   ].join('');
