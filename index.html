@@ -2867,7 +2867,7 @@ const NOTION_SCHEMA = {
   '女僕名冊': { id: '19f8d004-680b-4869-8c65-9fa70184ed2a', props: [['名字', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['狀態', 'select', ['在店裡', '停用']], ['顏色', 'text'], ['表演價格', 'number'], ['拍立得價格', 'number'], ['豪華照片組價格', 'number'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n']] },
   '店鋪每日錢箱': { id: '649b77a8-bb35-4fb0-a9b4-1efafcf7a392', props: [['日期文字', 'title'], ['日期', 'date'], ['起始現金', 'number'], ['收攤實點現金', 'number'], ['備註', 'text', null, 'n']] },
   '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '街口支付', '賒帳', '儲值餘額', 'Apple Pay', 'Google Pay']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text'], ['載具', 'text']] },
-  '座位加購明細': { id: '8299663c-a1fa-469e-8c62-8d6085830815', props: [['明細', 'title'], ['座位紀錄', 'relation'], ['女僕', 'relation'], ['明細ID', 'text'], ['女僕ID', 'text'], ['女僕名字', 'text'], ['品項', 'select', ['拍立得（一般）', '拍立得（數位）', '畫盤', '施魔法', '表演', '拍立得', '豪華照片組', '送餐儀式']], ['單價', 'number'], ['數量', 'number'], ['小計', 'formula', null, 'r'], ['加購時間', 'date']] },
+  '座位加購明細': { id: '8299663c-a1fa-469e-8c62-8d6085830815', props: [['明細', 'title'], ['座位紀錄', 'relation'], ['女僕', 'relation'], ['明細ID', 'text'], ['女僕ID', 'text'], ['女僕名字', 'text'], ['品項', 'select', ['拍立得（一般）・獨照', '拍立得（一般）・合照', '拍立得（數位）・獨照', '拍立得（數位）・合照', '畫盤', '施魔法', '拍立得（一般）', '拍立得（數位）', '表演', '拍立得', '豪華照片組', '送餐儀式']], ['單價', 'number'], ['數量', 'number'], ['小計', 'formula', null, 'r'], ['加購時間', 'date']] },
   // 女僕店排班、信用分（2026-11-06 新建；照 NotionSchema.swift 的 schedule）
   '排班申請': { id: '7d13abb3-488b-44c1-8c39-952f5328d962', props: [['申請ID', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['日期', 'date'], ['班別', 'select', ['早班', '晚班']], ['偏好', 'select', ['可上班', '優先希望']], ['提交時間', 'date'], ['提交帳號', 'text']] },
   '女僕班表': { id: '9a246fc8-019e-47e4-b191-79e98eb6eb0e', props: [['班次ID', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['女僕名字', 'text'], ['日期', 'date'], ['班別', 'select', ['早班', '晚班']], ['狀態', 'select', ['草稿', '已排班', '已確認出勤', '已報到', '已下班', '請假', '未到', '已取消']], ['確認時間', 'date'], ['報到時間', 'date'], ['下班時間', 'date'], ['請假時間', 'date'], ['請假原因', 'text'], ['補班對象', 'text'], ['排班原因', 'text'], ['排班帳號', 'text'], ['更新帳號', 'text']] },
@@ -3207,7 +3207,7 @@ function shopToNotion() {
   const b = seatBoard(), out = {};
   const pay = k => k ? PAY[k].label : null;
   const ext = list => list.length ? list.map(e => `${e.minutes} 分鐘${e.price ? ` NT$${e.price}` : ''}（${clockText(e.at)}）`).join('、') : null;
-  const kindLabel = k => (SHOP_KINDS.find(x => x[0] === k) || LEGACY_SHOP_KINDS.find(x => x[0] === k) || GUEST_ADDON_KINDS.find(x => x[0] === k) || [k, k])[1];
+  const kindLabel = k => (SHOP_KINDS.find(x => x[0] === k) || RETIRED_SHOP_KINDS.find(x => x[0] === k) || LEGACY_SHOP_KINDS.find(x => x[0] === k) || GUEST_ADDON_KINDS.find(x => x[0] === k) || [k, k])[1];
   out['女僕名冊'] = b.maids.map(m => { const pr = maidPrices(m.id); return { '名字': m.name, '女僕ID': m.id, 'CoserID': m.coserID || null, '狀態': m.active === false ? '停用' : '在店裡', '顏色': m.colorHex, '表演價格': pr.performance ?? null, '拍立得價格': pr.polaroid ?? null, '豪華照片組價格': pr.deluxePhotoSet ?? null, '學號': m.studentNo || null, '公式照': m.photo || null, '到職日': m.joinedAt || null }; });
   out['店鋪每日錢箱'] = Object.values(b.cashBoxes || {}).sort((x, y) => cmp(x.day, y.day)).map(c => ({ '日期文字': c.day, '日期': c.day, '起始現金': c.opening ?? null, '收攤實點現金': c.actual ?? null }));
   const sessions = Object.values(b.sessions).sort((x, y) => x.startedAt - y.startedAt);
@@ -3223,14 +3223,14 @@ function shopToNotion() {
 }
 /** Notion 4 個資料庫 → 店鋪・女僕（接資料庫用；照 NotionMapping.shopBoard） */
 function shopFromNotion(T) {
-  const kindOf = label => (SHOP_KINDS.find(x => x[1] === label) || LEGACY_SHOP_KINDS.find(x => x[1] === label) || GUEST_ADDON_KINDS.find(x => x[1] === label) || [null])[0] || (label === '拍立得' ? 'polaroid' : null);
+  const kindOf = label => (SHOP_KINDS.find(x => x[1] === label) || RETIRED_SHOP_KINDS.find(x => x[1] === label) || LEGACY_SHOP_KINDS.find(x => x[1] === label) || GUEST_ADDON_KINDS.find(x => x[1] === label) || [null])[0] || (label === '拍立得' ? 'polaroid' : null);
   const PRICE_COL = { performance: '表演價格', polaroid: '拍立得價格', deluxePhotoSet: '豪華照片組價格' };
   const maids = [], items = [];
   for (const r of T('女僕名冊')) {
     const id = trimOrNull(r['女僕ID']); if (!id || !r['名字']) continue;
     maids.push({ id, name: r['名字'], colorHex: r['顏色'] || PALETTE[maids.length % PALETTE.length], active: r['狀態'] !== '停用', coserID: trimOrNull(r['CoserID'])?.toLowerCase() ?? null,
       studentNo: trimOrNull(r['學號']), photo: trimOrNull(r['公式照']), joinedAt: trimOrNull(r['到職日'])?.slice(0, 10) ?? null });
-    // 目錄四項（2026-12-05 定案）一律固定價，不讀名冊價格欄；舊品項只供舊紀錄解析，名冊有價格才建
+    // 目錄六項（2026-12-05 定案）一律固定價，不讀名冊價格欄；舊品項只供舊紀錄解析，名冊有價格才建
     for (const [k, label] of SHOP_KINDS) items.push({ id: `${id}-${k}`, maidID: id, kind: k, name: label, price: SHOP_KIND_PRICE[k], active: true });
     for (const [k, label] of LEGACY_SHOP_KINDS) if (r[PRICE_COL[k]] != null) items.push({ id: `${id}-${k}`, maidID: id, kind: k, name: label, price: r[PRICE_COL[k]], active: true });
   }
@@ -4043,7 +4043,7 @@ const SEAT_LAYOUT = SEAT_ROWS.map(r => Array.from({ length: SEATS_PER_ROW }, (_,
 // 客人 App 會照會員編號看到自己的座位，結帳後就不再顯示入座。剩 30 分鐘以上綠色、30 分鐘內黃色、5 分鐘內紅色，時間到之後紅色閃爍＋「超時 +MM:SS」。
 // 已入座：加購、續座（2026-12-05 定案：一律 90 分鐘，從原本的到期時間往後加）、結帳（座位費＋加購；超時只記錄不加收）。
 // 座位費（2026-11-06）：開桌照套餐（200／520）、續座一律 90 分鐘 NT$200（2026-12-05 定案，不分套餐）。入座、續座當下記價格，之後改價不影響已開的桌。
-// 加購（2026-12-05 定案）：目錄只留四項基本款 — 拍立得（一般）200、拍立得（數位）200、畫盤 150、施魔法 50，固定價；畫面跟 Coser 記帳畫面一樣（女僕資料夾＋色塊格子，點格子 +1、數量圓點 -1）；不算庫存。
+// 加購（2026-12-05 定案）：目錄六項基本款 — 拍立得（一般）獨照／合照各 200、拍立得（數位）獨照／合照各 200、畫盤 150、施魔法 50，固定價；畫面跟 Coser 記帳畫面一樣（女僕資料夾＋色塊格子，點格子 +1、數量圓點 -1）；不算庫存。
 // 女僕名單、價格先用測試資料（照 ShopMockData.swift）。
 const SEAT_MIN = 60 * 1000;
 const SEAT_LEN = 90 * SEAT_MIN, SEAT_HALF = 30 * SEAT_MIN, SEAT_LOW = 5 * SEAT_MIN;
@@ -4072,10 +4072,12 @@ function seatClock(ms) {
   return ms < 0 && t > 0 ? '+' + body : body;
 }
 // 店家加購目錄（2026-12-05 定案）：只留四項基本款，固定價（皆 50% 抽成項目）
-const SHOP_KINDS = [['polaroid', '拍立得（一般）'], ['digitalPhoto', '拍立得（數位）'], ['drawingPlate', '畫盤'], ['magicSpell', '施魔法']];
-const SHOP_KIND_PRICE = { polaroid: 200, digitalPhoto: 200, drawingPlate: 150, magicSpell: 50 };
+const SHOP_KINDS = [['polaroidSolo', '拍立得（一般）・獨照'], ['polaroidDuo', '拍立得（一般）・合照'], ['digitalSolo', '拍立得（數位）・獨照'], ['digitalDuo', '拍立得（數位）・合照'], ['drawingPlate', '畫盤'], ['magicSpell', '施魔法']];
+const SHOP_KIND_PRICE = { polaroidSolo: 200, polaroidDuo: 200, digitalSolo: 200, digitalDuo: 200, drawingPlate: 150, magicSpell: 50 };
 // 舊品項：只供舊紀錄解析／寫回，不進店家目錄（2026-12-05 目錄改版後）
 const LEGACY_SHOP_KINDS = [['performance', '表演'], ['deluxePhotoSet', '豪華照片組']];
+/** 2026-12-05 獨照／合照改版前的拍立得品項：只供舊紀錄解析（kindLabel／kindOf），不進名冊合成（合成照固定價會誤建） */
+const RETIRED_SHOP_KINDS = [['polaroid', '拍立得（一般）'], ['digitalPhoto', '拍立得（數位）']];
 // 客人 App 基礎互動寫進來的加購品項（2026-11-25）：只用在解析／寫回 Notion 對照，不進店舖加購選單與女僕價格表單（名冊沒有這個價格欄）
 const GUEST_ADDON_KINDS = [['mealRitual', '送餐儀式']];
 const SHOP_TEST_PRICE = { ...SHOP_KIND_PRICE };
@@ -4084,7 +4086,7 @@ const SHOP_TEST_PRICE = { ...SHOP_KIND_PRICE };
 const SHOP_MAIDS = [{ id: 'yuki', name: '小雪', colorHex: '79B0DC', coserID: 'momo', studentNo: '07' }, { id: 'maid-cocoa', name: 'ここあ', colorHex: 'E8477F', coserID: 'cocoa', studentNo: '01' }, { id: 'aoi', name: '小葵', colorHex: 'F3A23F', coserID: 'aoi-test' }, { id: 'suzu', name: '小鈴', colorHex: 'B4A7E6', coserID: 'suzu-test' }];
 const shopTestItems = () => SHOP_MAIDS.flatMap(m => SHOP_KINDS.map(([k, label]) => ({ id: `${m.id}-${k}`, maidID: m.id, kind: k, name: label, price: SHOP_TEST_PRICE[k], active: true })));
 const freshSeats = () => ({ sessions: {}, history: [], leaving: {}, cashBoxes: {}, maids: SHOP_MAIDS.map(m => ({ ...m, active: true })), items: shopTestItems(), serial: 0 });
-/** 加購畫面的女僕資料夾：照女僕順序，品項照目錄順序（拍立得（一般）、拍立得（數位）、畫盤、施魔法）；停售的不列，沒有品項的女僕不列 */
+/** 加購畫面的女僕資料夾：照女僕順序，品項照目錄順序（拍立得（一般）・獨照、拍立得（一般）・合照、拍立得（數位）・獨照、拍立得（數位）・合照、畫盤、施魔法）；停售的不列，沒有品項的女僕不列 */
 const maidFolders = () => seatBoard().maids.filter(m => m.active !== false).map(m => ({ maid: m, items: SHOP_KINDS.map(([k]) => seatBoard().items.find(i => i.maidID === m.id && i.kind === k && i.active)).filter(Boolean) })).filter(f => f.items.length);
 const seatQty = (ss, itemID) => ss.addOns.filter(a => a.itemID === itemID).reduce((n, a) => n + a.quantity, 0);
 const seatBoard = () => (S.seats ||= freshSeats());
@@ -4193,20 +4195,19 @@ function shopSummary(day) {
   const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
   const seatFees = list.reduce((n, r) => n + (r.seatFee ?? 0), 0);
   // 加購分類（2026-12-05 Yume 定案，與後端 link.ts incomeCategoryOf 同一份規則）：
-  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩送餐儀式；線上服務（座位部分）＝拍立得（數位）＝線上拍立得；
-  // 付費訊息與書信、道具核銷不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。其餘算基礎加購。
+  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩送餐儀式；
+  // 線上服務（付費訊息＋線上拍立得）與書信、道具核銷都不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。
+  // 座位加購「拍立得（數位）」是現場品項、不是線上拍立得（線上拍立得是獨立品項、尚未上架），算基礎加購。其餘也算基礎加購。
   const PERSONAL_ADDON_NAMES = ['送餐儀式'];
-  const ONLINE_ADDON_NAMES = ['拍立得（數位）'];
   const allAddOns = list.flatMap(r => r.addOns);
   const personalAddOns = allAddOns.filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
-  const onlineAddOns = allAddOns.filter(a => ONLINE_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
   // 已收款照方式拆（固定四列）：結帳方式是四種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進四列
   const received = ['cash', 'transfer', 'linePay', 'jkoPay'].map(k => { const hit = list.filter(r => r.payment === k || (r.payment === 'credit' && r.settledPayment === k)); return { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) }; });
-  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns - onlineAddOns, personalAddOns, onlineAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
+  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
-// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息→線上服務；送餐儀式→個人互動；其餘→現場
-const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '送餐儀式': '個人互動' })[kind] || '現場';
+// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息・線上拍立得→線上服務；送餐儀式→個人互動；其餘→現場
+const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '線上拍立得': '線上服務', '送餐儀式': '個人互動' })[kind] || '現場';
 // 店鋪當日的連動分類彙總：書信（照收到時間）→道具核銷、付費訊息（照傳送時間）→線上服務、客人道具核銷（照兌換時間）→道具核銷。
 // 本地模式照 MS() 即時算（本地沒有道具核銷紀錄，道具核銷只含書信）；LIVE 模式打後端 /link/shop/day-extras（全店、含道具核銷件數與有定價金額），抓回來前先回零值墊著。
 const dayExtrasCache = {};
@@ -4325,7 +4326,7 @@ const periodAt = mins => PERIODS.find(p => mins >= PERIOD_MIN[p][0] && mins < PE
 const SHIFT_STATUS = ['草稿', '已排班', '已確認出勤', '已報到', '已下班', '請假', '未到', '已取消'];
 const SHIFT_ACTIVE = ['草稿', '已排班', '已確認出勤', '已報到', '已下班'];
 const CREDIT_KINDS = ['臨時請假（24 小時內）', '臨時請假（4 小時內）', '未到', '預約放鳥', '更正'];
-const SCHED = { version: '2026-11-09 v2（暫行：業績 60%＋信用 40%）', max: 2, credit: 100, leave24: -5, leave4: -10, noShow: -20, wPerf: 0.6, wCredit: 0.4, lookback: 90, k: 7, early: 30 * SEAT_MIN, noShowAfter: 30 * SEAT_MIN, deadlineDay: 25, perfKinds: ['polaroid', 'digitalPhoto', 'drawingPlate', 'magicSpell'] };
+const SCHED = { version: '2026-11-09 v2（暫行：業績 60%＋信用 40%）', max: 2, credit: 100, leave24: -5, leave4: -10, noShow: -20, wPerf: 0.6, wCredit: 0.4, lookback: 90, k: 7, early: 30 * SEAT_MIN, noShowAfter: 30 * SEAT_MIN, deadlineDay: 25, perfKinds: ['polaroidSolo', 'polaroidDuo', 'digitalSolo', 'digitalDuo', 'drawingPlate', 'magicSpell', 'polaroid', 'digitalPhoto'] };
 const schedule = () => (S.schedule ||= { availability: [], shifts: [], credits: [] });
 const availID = a => `${a.maidID}|${a.day}|${a.period}`;
 const shiftStart = (day, p) => { const d = dayDate(day); d.setMinutes(PERIOD_MIN[p][0]); return d.getTime(); };
@@ -5500,8 +5501,8 @@ const scItemsText = r => [...(r.seatFee ? [`座位費 ${money(r.seatFee)}`] : []
 const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${clockText(r.closedAt)}・${esc(scPayText(r))}${r.debtor ? `・${esc(r.debtor)}` : ''}</span></div><b class="num">${money(r.total)}</b></div>`;
 function viewMaidHome() {
   const day = selDay(), s = shopSummary(day), ex = dayExtrasOf(day);
-  // 道具核銷＝書信＋客人道具核銷（核銷時才計入）；線上服務＝拍立得（數位）座位加購＋付費訊息
-  const redemptionTotal = ex.letters.amount + ex.itemRedemptions.amount, onlineTotal = s.onlineAddOns + ex.paidMessages.amount;
+  // 道具核銷＝書信＋客人道具核銷（核銷時才計入）；線上服務＝付費訊息（線上拍立得尚未上架，上架後同列；座位加購「拍立得（數位）」是現場品項、算基礎加購）
+  const redemptionTotal = ex.letters.amount + ex.itemRedemptions.amount, onlineTotal = ex.paidMessages.amount;
   let html = dayPicker('', false);
   html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span>${info('座位費', money(s.seatFees))}${info('基礎加購', money(s.basicAddOns))}${info('個人互動', money(s.personalAddOns))}<span id="maid-home-online">${info('線上服務', money(onlineTotal))}</span><span id="maid-home-redemption">${info('道具核銷', money(redemptionTotal))}</span>${ex.itemRedemptions.unpricedCount ? `<span class="cap soft">道具核銷另有 ${ex.itemRedemptions.unpricedCount} 件沒有定價，只計件數、未計金額</span>` : ''}${HR}<div class="row" id="maid-home-paid"><b class="sub grow">已收款</b><b class="sub num">${money(s.paid)}</b></div>${s.received.map(x => info(PAY[x.payment].label, money(x.amount))).join('')}`);
   html += card(stitle(isToday() ? '各女僕今天業績' : '各女僕當天業績', s.maids.length) + (s.maids.length ? joinRows(s.maids, r => `<div class="row" id="maid-row-${esc(r.maidID)}" style="min-height:52px"><i class="dot" style="background:#${r.colorHex}"></i><div class="grow stack" style="gap:2px"><span class="row g8"><b>${esc(r.name)}</b>${creditPill(maidCoserOf(r.maidID))}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${r.q[k] || 0}`).join('・')}</span></div><b class="num">${money(r.amount)}</b></div>`) : empty('user-round', '這天還沒有加購')));
@@ -5962,7 +5963,7 @@ function maidIncome(maidID, mk = today().slice(0, 7)) {
   else {
   // 入場費：當班女僕平分 50%（這裡用指名她的來店的開桌費估；連動版照座位紀錄＋班表算當班人數）
   for (const v of MS().visits.filter(x => x.maidID === maidID && x.closedAt && monthOf(x.closedAt) === mk)) lines.push({ kind: '入場費', gross: v.seatFee || 0, at: v.closedAt, note: guestName(v.memberID) });
-  for (const r of seatBoard().history.filter(r => monthOf(r.closedAt) === mk)) for (const a of r.addOns.filter(a => a.maidID === maidID && a.kind === 'polaroid')) lines.push({ kind: '拍立得', gross: a.unitPrice * a.quantity, at: r.closedAt, note: `${r.seatID} ×${a.quantity}` });
+  for (const r of seatBoard().history.filter(r => monthOf(r.closedAt) === mk)) for (const a of r.addOns.filter(a => a.maidID === maidID && ['polaroid', 'polaroidSolo', 'polaroidDuo'].includes(a.kind))) lines.push({ kind: '拍立得', gross: a.unitPrice * a.quantity, at: r.closedAt, note: `${r.seatID} ×${a.quantity}` });
   for (const l of MS().letters.filter(x => x.maidID === maidID && monthOf(x.at) === mk)) lines.push({ kind: l.kind, gross: LETTER_PRICE[l.kind], at: l.at, note: guestName(l.memberID) });
   for (const x of MS().messages.filter(x => x.maidID === maidID && monthOf(x.at) === mk)) lines.push({ kind: '付費訊息', gross: MSG_PRICE, at: x.at, note: guestName(x.memberID) });
   }
