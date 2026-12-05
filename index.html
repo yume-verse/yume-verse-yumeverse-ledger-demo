@@ -2921,8 +2921,10 @@ const ACCOUNTS = [
   // 2026-11-02 新增：女僕管理帳號（功能待補充）、店鋪管理帳號（先只有座位圖）
   { id: 'maid', displayName: '女僕管理帳號', role: 'maidManager', coserID: null, email: null, password: 'yume2026', hint: '店裡營業額、收銀對帳、女僕名冊' },
   { id: 'shop', displayName: '店鋪管理帳號', role: 'shopManager', coserID: null, email: null, password: 'yume2026', hint: '店鋪座位圖：入座計時、加購、續座、結帳' },
-  { id: 'cocoa', displayName: 'ここあ COCOA', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', hint: '記帳、管理自己的商品與庫存、預約服裝和場地' },
-  { id: 'momo', displayName: '小桃', role: 'coser', coserID: 'momo', email: null, password: 'demo2026', hint: '有 6 項商品' }
+  { id: 'cocoa', displayName: 'ここあ COCOA', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', maidAccount: true, hint: '記帳、管理自己的商品與庫存、預約服裝和場地' },
+  { id: 'momo', displayName: '小桃', role: 'coser', coserID: 'momo', email: null, password: 'demo2026', maidAccount: true, hint: '有 6 項商品' },
+  { id: 'maid.000', displayName: '巧巧（女僕）', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', maidAccount: true, hint: '巧巧的專屬女僕帳號（雙帳號示範）' },
+  { id: 'coser.000', displayName: '巧巧', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', hint: '巧巧的 Coser 帳號（雙帳號示範）' }
 ];
 const NOTION_SEED = {
   // ここあ照 Notion 名冊；小桃、阿凜是測試 Coser
@@ -4360,7 +4362,9 @@ const schedDeadline = mk => { const [y, m] = mk.split('-').map(Number); return n
 const fillMonth = (now = nowMs()) => { let mk = shiftMonth(dayKey(new Date(now)).slice(0, 7), 1); if (now > schedDeadline(mk)) mk = shiftMonth(mk, 1); return mk; };
 const isScheduleManager = u => u?.role === 'maidManager' || u?.role === 'shopManager';
 /** 這個 Coser 帳號對到的女僕（女僕名冊有連到、在店裡）；null＝不能用排班 */
-const maidOf = u => u?.role === 'coser' && u.coserID ? seatBoard().maids.find(m => m.active !== false && m.coserID === u.coserID.toLowerCase()) || null : null;
+// 雙帳號定案（2026-12-05）：女僕個人版面只對「專屬女僕帳號」觸發（maidAccount 標記，後端 publicAccount／本機示範帳號同欄位）；
+    // 同一人另有一般 Coser 帳號（coser.000 型、coserID 相同）時維持 Coser 版面，不再只憑名冊連結判定。
+    const maidOf = u => u?.role === 'coser' && u.maidAccount === true && u.coserID ? seatBoard().maids.find(m => m.active !== false && m.coserID === u.coserID.toLowerCase()) || null : null;
 const shiftByID = id => schedule().shifts.find(x => x.id === id) || null;
 const slotMembers = (day, p, drafts = true) => schedule().shifts.filter(x => x.day === day && x.period === p && SHIFT_ACTIVE.includes(x.status) && (drafts || x.status !== '草稿')).sort((a, b) => cmp(a.maidName, b.maidName));
 const openSeats = (day, p) => Math.max(0, SCHED.max - slotMembers(day, p).length);
@@ -4499,7 +4503,7 @@ function sectionsFor() {
   switch (role()) {
     case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'more'];
     case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'redeem', 'guestBookings', 'more'];
-    case 'shopManager': return ['seats', 'reconcile', 'schedule', 'redeem', 'guestBookings', 'shopMembers', 'more'];
+    case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'redeem', 'guestBookings', 'reconcile', 'more']; // 2026-12-05 22:39：會員管理與收銀對帳再對調（換回來）
     default: return isMaidUser() ? MAID_LAYOUT : ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), 'more'];
   }
 }
@@ -4507,7 +4511,7 @@ function tabsFor() {
   switch (role()) {
     case 'company': return ['home', 'cosers', 'records', 'more'];
     case 'maidManager': return ['home', 'schedule', 'maids', 'more'];
-    case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'more'];
+    case 'shopManager': return ['seats', 'reconcile', 'schedule', 'more']; // 2026-12-05 22:39：收銀對帳回底部分頁、會員管理回「更多」
     default: return isMaidUser() ? ['mHome', 'mSched', 'mGuests', 'more'] : ['home', 'checkout', 'inventory', 'bookings', 'more'];
   }
 }
@@ -5494,7 +5498,7 @@ function viewSeats() {
   const legend = `<div class="seat-legend">${[['empty', '空位'], ['plenty', '30 分鐘以上'], ['half', '30 分鐘內'], ['low', '5 分鐘內／超時']].map(([k, t]) => `<span><i class="lv-${k}"></i>${t}</span>`).join('')}</div>`;
   // 門口投放區（2026-12-04）：平常低調，拖東西靠近時亮起來（.hot 由拖放程式切換）
   const door = `<div class="seat-door" id="seat-door">${icon('log-out', 20)}<div class="grow" style="text-align:left"><b>門口</b><div class="cap">結帳後把客人拖到這裡離店</div></div></div>`;
-  const html = card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}${btn('女僕打卡', 'openMaidScan', null, { kind: 'secondary', ic: 'camera', cls: 'maid-scan-open' })}</div><div class="seat-map">${colHeads}${rows}</div>${door}${legend}`);
+  const html = card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}</div><div class="seat-map">${colHeads}${rows}</div>${door}${legend}`);
   return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html };
 }
 
@@ -5830,12 +5834,13 @@ function sheetSlot(sh) {
   return sheetFrame({ title: `${p}・${dayText(day).replace(/^\d+月/, '')}`, left: tb('返回', 'closeSheet'), body });
 }
 
-/** 店家帳號點開一班（2026-12-05 定案）：唯讀已公布名單，點女僕看個人頁；沒有排班操作、沒有分數 */
+/** 店家帳號點開一班（2026-12-05 定案）：唯讀已公布名單，點女僕看個人頁；沒有排班操作、沒有分數。
+ * 例外（2026-12-05 22:38 定案）：今天的班，點女僕名字改開掃碼——掃她本人的女僕碼驗證打卡（報到／下班），碼不符會擋下。 */
 function sheetSlotView(sh) {
   const { day, period: p } = sh;
   const mem = schedule().shifts.filter(x => x.day === day && x.period === p && x.status !== '草稿' && x.status !== '已取消').sort((a, b) => cmp(a.maidName, b.maidName));
   const body = card(`<div class="row"><b class="grow">${esc(dayText(day))} ${p} ${periodTime(p)}</b><b class="num">${slotMembers(day, p, false).length}/${SCHED.max}</b></div>`
-    + (mem.length ? mem.map(x => { const m = seatBoard().maids.find(y => y.id === x.maidID); return `<button class="row" id="shop-member-${esc(x.id)}" style="width:100%;min-height:52px"${act('openMaidProfile', x.maidID)}><i class="dot" style="background:#${m?.colorHex || '9A918A'}"></i><b class="grow" style="text-align:left">${esc(x.maidName)}</b>${statusPill(x.status)}${icon('chevron-right', 16, 3)}</button>`; }).join(HR) : empty('user-round', '這一班還沒有人'))
+    + (mem.length ? mem.map(x => { const m = seatBoard().maids.find(y => y.id === x.maidID); const scannable = day === today() && ['已排班', '已確認出勤', '已報到'].includes(x.status); return `<button class="row" id="shop-member-${esc(x.id)}" style="width:100%;min-height:52px"${scannable ? act('openMaidScanFor', x.id) : act('openMaidProfile', x.maidID)}><i class="dot" style="background:#${m?.colorHex || '9A918A'}"></i><b class="grow" style="text-align:left">${esc(x.maidName)}</b>${statusPill(x.status)}${scannable ? `<span class="cap bold" style="color:var(--pink-deep)">${x.status === '已報到' ? '掃碼下班' : '掃碼打卡'}</span>` : icon('chevron-right', 16, 3)}</button>`; }).join(HR) : empty('user-round', '這一班還沒有人'))
    );
   return sheetFrame({ title: `${p}・${dayText(day).replace(/^\d+月/, '')}`, left: tb('返回', 'closeSheet'), body });
 }
@@ -5877,11 +5882,11 @@ const BOND_LEVELS = [
 ];
 const RATE_OPTIONS = [1, 2, 3];
 /** M05 互動菜單：四階 ↔ 好感第 3–6 級（後端 INTERACT_TIERS 為準）；第 1 階 2 項，第 2–4 階公定清單待定案 */
-const INTERACT_MENU = [
-  { tier: '第一層', level: 30, items: [{ id: 'tea', name: '為你倒一杯紅茶' }, { id: 'photo-corner', name: '一起去拍照角落' }] },
-  { tier: '第二層', level: 40, items: [] },
-  { tier: '第三層', level: 50, items: [] },
-  { tier: '第四層', level: 60, items: [] }
+const INTERACT_MENU = [ // 公定互動目錄（2026-12-05 定案：四階 35 項＋逐項定價；與後端 INTERACT_CATALOG、客人端目錄一致）
+  { tier: '第一層', level: 30, items: [{ id: 'face-to-face', name: '面對面坐著', price: 100 }, { id: 'eye-contact', name: '十秒對視', price: 100 }, { id: 'whisper', name: '悄悄話', price: 150 }, { id: 'cross-eyes', name: '鬥雞眼', price: 100 }, { id: 'crab-ya', name: '螃蟹比YA', price: 100 }, { id: 'tongue-roll', name: '卷舌', price: 100 }, { id: 'maid-ya', name: '讓女僕對你比YA', price: 100 }, { id: 'drink-water', name: '喝水', price: 100 }, { id: 'restroom-wait', name: '陪你去廁所(廁所外等)', price: 200 }] },
+  { tier: '第二層', level: 40, items: [{ id: 'hold-hands', name: '牽手', price: 300 }, { id: 'pat-head', name: '摸摸頭', price: 300 }, { id: 'cup-face', name: '捧臉', price: 400 }, { id: 'cheek-to-cheek', name: '貼臉', price: 500 }, { id: 'feeding', name: '餵食', price: 400 }, { id: 'kabedon', name: '壁咚', price: 300 }, { id: 'hit', name: '打他', price: 300 }, { id: 'step-foot', name: '踩腳', price: 300 }, { id: 'comb-hair', name: '梳頭髮', price: 400 }, { id: 'slap', name: '打巴掌', price: 500 }, { id: 'thumb-wrestle', name: '拇指摔角', price: 300 }, { id: 'pinky-hook', name: '勾手指', price: 300 }] },
+  { tier: '第三層', level: 50, items: [{ id: 'sit-lap', name: '坐大腿', price: 800 }, { id: 'lap-pillow', name: '膝枕', price: 600 }, { id: 'arm-hook', name: '勾手臂', price: 500 }, { id: 'hug', name: '擁抱', price: 500 }, { id: 'back-hug', name: '背後抱', price: 600 }, { id: 'massage', name: '按摩', price: 600 }, { id: 'princess-carry', name: '公主抱', price: 800 }, { id: 'interlock-fingers', name: '十指緊扣', price: 600 }, { id: 'pocky', name: '嘴餵pocky', price: 700 }] },
+  { tier: '第四層', level: 60, items: [{ id: 'kiss-handback', name: '親手背', price: 1000 }, { id: 'kiss-arm', name: '親手臂', price: 1000 }, { id: 'kiss-forehead', name: '親額頭', price: 1200 }, { id: 'kiss-cheek', name: '親臉頰', price: 1500 }, { id: 'neck-hug', name: '摟著脖子', price: 1000 }] },
 ];
 // 2026-11-13：好友限動要第 4 級（好感 40、累積消費 NT$8,000 都到）；書信要第 2 級
 const STORY_MIN_SCORE = 40, STORY_LEVEL_TEXT = '第 4 級（好感 40、累積消費 NT$8,000）以上';
@@ -6372,7 +6377,7 @@ function viewMsInteractSettings(asSection = false) {
   let html = '';
   for (const tier of INTERACT_MENU) {
     html += card(`<div class="row"><b class="grow">${tier.tier}</b><span class="cap soft">好感 ${tier.level} 解鎖</span></div>`
-      + (tier.items.length ? tier.items.map(i => { const on = maidMenuHas(i.id); return `<button class="switch" role="switch" id="menu-${esc(i.id)}" aria-checked="${on}"${act('maidMenuToggle', i.id)}><span class="grow stack" style="gap:1px;text-align:left"><b class="sub">${esc(i.name)}</b><span class="cap soft">特殊互動・抽成 80%</span></span><span class="knob"></span></button>`; }).join('') : `<div class="row"><span class="grow soft">這一階的公定互動清單還在定案中，定案後會出現在這裡讓你選。</span></div>`), 'tier-card');
+      + (tier.items.length ? tier.items.map(i => { const on = maidMenuHas(i.id); return `<button class="switch" role="switch" id="menu-${esc(i.id)}" aria-checked="${on}"${act('maidMenuToggle', i.id)}><span class="grow stack" style="gap:1px;text-align:left"><b class="sub">${esc(i.name)}</b><span class="cap soft">公定價 ${money(i.price)}・特殊互動抽成 80%</span></span><span class="knob"></span></button>`; }).join('') : `<div class="row"><span class="grow soft">這一階的公定互動清單還在定案中，定案後會出現在這裡讓你選。</span></div>`), 'tier-card');
   }
   html += `<div class="cap soft">打勾的項目會放進你的互動清單；價格照店家公定價（唯讀），抽成照特殊互動 80% 計。</div>`;
   return { title: asSection ? '服務' : '互動設定', html, cls: 'narrowcol' };
@@ -6621,15 +6626,17 @@ function sheetSeatRedeem(sh) {
   }
   return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
-// 女僕打卡（2026-12-05 改版）：店家 iPad 掃女僕個人頁的女僕碼（YUME-MAID|<女僕ID>）幫她報到/下班，走既有班表寫入路徑。
+// 女僕打卡（2026-12-05 改版；入口 22:38 起改放班表頁）：在班表點女僕名字開這個視窗，掃她個人頁的女僕碼（YUME-MAID|<女僕ID>）驗證打卡。
+// sh.expectMaidID 有值＝點名模式：掃到的碼必須是她本人的碼，不符擋下；對象是點到的那一班（sh.shiftID），走既有班表寫入路徑。
 function sheetMaidScan(sh) {
+  const targeted = !!sh.expectMaidID;
   let body = `<div class="stack g8"><b class="sub">女僕碼</b>${inp('sheet.code', { ph: '例如 YUME-MAID|yuki 或 yuki', enter: 'maidScanSubmit' })}
     <div class="row g8 wrap"><button class="cbtn ghost maid-scan-cam"${act('maidScanCam')}>${icon('camera', 16)}${sh.scanning ? '停止掃描' : '用相機掃描'}</button></div>
     ${sh.scanning ? '<video id="maid-scan-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
-    <div class="cap soft">掃女僕的女僕碼或輸入女僕ID：還沒報到就幫她報到、已報到就幫她下班。</div></div>`
+    <div class="cap soft">${targeted ? `掃 ${esc(sh.expectName)} 本人的女僕碼或輸入她的女僕ID：還沒報到就報到、已報到就下班。不是本人的碼會被擋下。` : '掃女僕的女僕碼或輸入女僕ID：還沒報到就幫她報到、已報到就幫她下班。'}</div></div>`
     + btn('打卡', 'maidScanSubmit', null, { ic: 'check', dis: !(sh.code || '').trim(), cls: 'maid-scan-submit' });
   if (sh.last) body += card(`<div class="row g8" id="maid-scan-result"><span style="color:var(--green-deep)">${icon('circle-check', 28)}</span><b>${esc(sh.last)}</b></div>`);
-  return sheetFrame({ title: '女僕打卡', left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
+  return sheetFrame({ title: targeted ? `${sh.expectName} 打卡` : '女僕打卡', left: sh.back ? tb('返回', 'backSlotView') : tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
 let maidScanStream = null;
 function stopMaidScan() { if (maidScanStream) { maidScanStream.getTracks().forEach(t => t.stop()); maidScanStream = null; } if (U.sheet?.type === 'maidScan') U.sheet.scanning = false; }
@@ -7450,7 +7457,7 @@ async function liveLogin(account, password, fromQuick = false) {
 /** 登入（或重設密碼）成功後：存登入狀態、補送、抓最新資料 */
 async function liveStart(r) {
   LIVE.token = r.token;
-  const user = { id: r.user.id, displayName: r.user.displayName, role: r.user.role, coserID: r.user.coserID || null, email: r.user.email || null };
+  const user = { id: r.user.id, displayName: r.user.displayName, role: r.user.role, coserID: r.user.coserID || null, email: r.user.email || null, maidAccount: r.user.maidAccount === true };
   lsSet(LIVE_KEY.session, JSON.stringify({ token: r.token, user }));
   if (!liveRestore(user.id)) liveApply({});
   signIn(user);
@@ -7736,6 +7743,11 @@ const A = {
   // 客人打卡核銷（2026-11-20）：座位圖開核銷視窗；送後端核銷，成功後刷新座位圖
   openSeatRedeem() { U.sheet = { type: 'seatRedeem', code: '', busy: false, last: null, scanning: false }; },
   openMaidScan() { U.sheet = { type: 'maidScan', code: '', last: null, scanning: false }; },
+  // 班表頁點名打卡（2026-12-05 22:38 定案）：帶著點到的班次開掃碼，expectMaidID 鎖定本人
+  openMaidScanFor(shiftID) {
+    const x = schedule().shifts.find(s => s.id === shiftID); if (!x) return;
+    U.sheet = { type: 'maidScan', code: '', last: null, scanning: false, shiftID: x.id, expectMaidID: x.maidID, expectName: x.maidName, back: { day: x.day, period: x.period } };
+  },
   maidScanCam() { const sh = U.sheet; if (sh?.scanning) { stopMaidScan(); render(); } else startMaidScan(); },
   maidScanSubmit() {
     const sh = U.sheet; if (sh?.type !== 'maidScan') return;
@@ -7743,7 +7755,9 @@ const A = {
     const raw = (sh.code || '').trim(), maidID = raw.startsWith('YUME-MAID|') ? raw.slice('YUME-MAID|'.length) : raw;
     const maid = seatBoard().maids.find(x => x.id === maidID && x.active !== false);
     if (!maid) { show('failure', '這不是女僕碼'); render(); return; }
-    const shift = schedule().shifts.find(x => x.maidID === maidID && x.day === today() && SHIFT_ACTIVE.includes(x.status));
+    // 點名模式：掃到的不是本人就擋下，不給打卡
+    if (sh.expectMaidID && maidID !== sh.expectMaidID) { show('failure', `這是 ${maid.name} 的女僕碼，請掃 ${sh.expectName} 本人的女僕碼`); render(); return; }
+    const shift = sh.shiftID ? schedule().shifts.find(x => x.id === sh.shiftID) : schedule().shifts.find(x => x.maidID === maidID && x.day === today() && SHIFT_ACTIVE.includes(x.status));
     if (!shift) { show('failure', `${maid.name} 今天沒有班`); render(); return; }
     let msg = null;
     if (['已排班', '已確認出勤'].includes(shift.status)) msg = `${maid.name} 已報到`;
