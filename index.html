@@ -4891,7 +4891,7 @@ function viewCompanyHome() {
   const todoHtml = todos.length ? todos.map(x => jump(x.sec, todoRow(x.ic, x.t, x.d, x.fg), x.before)).join('') : empty('circle-check', '目前沒有待處理的事');
   const recent = daySales.slice(0, 5);
   const html = [
-    card(dayPicker() + filter + currencySwitch(cid) + `<div class="notice">${icon('info', 14)}<span>記帳由各 Coser 在自己的帳號操作，這裡依日期看帳與對帳。</span></div>`),
+    card(dayPicker('', false) + filter + currencySwitch(cid) + `<div class="notice">${icon('info', 14)}<span>記帳由各 Coser 在自己的帳號操作，這裡依日期看帳與對帳。</span></div>`),
     `<div class="tiles">${tiles}</div>`, ranking,
     card(paymentBreakdown(s)),
     card(stitle('待處理') + todoHtml),
@@ -5033,7 +5033,7 @@ function viewReconcile() {
   for (const k of ['cash', 'transfer', 'linePay']) tiles.push(mtile(PAY[k].label, m(s.byMethod[k] || 0), PAY[k].fg));
   if (s.unrecorded > 0) tiles.push(mtile(UNRECORDED.label, m(s.unrecorded), UNRECORDED.fg));
   const html = [
-    dayPicker('對帳日期') + currencySwitch(),
+    dayPicker('', false) + currencySwitch(),
     card(stitle('現金箱') + `<div class="cap soft">錢箱每位 Coser 每天各一個，金額用那天的今日幣別（${CUR[ccur].label}）。只有明確記為「現金」的收款會算進錢箱；收款方式沒記的不算。</div>` +
       (sellers.length > 1 ? `<div class="hscroll">${sellers.map(c => chip(c.shortName, c.id === ccid, 'cashCoser', c.id)).join('')}</div>` : '') +
       (cs ? cashRow('起始現金', cs.openingCash, 'opening') + `<div class="row"><span class="grow sub">＋ 現金銷售</span><b class="num">${cm(cs.cashSales)}</b></div>${HR}<div class="row"><b class="grow">預估錢箱</b><b class="num" id="expected-cash" style="font-size:19px;color:${cs.expectedCash == null ? 'var(--ink-soft)' : 'var(--green-deep)'}">${cs.expectedCash == null ? '先輸入起始現金' : cm(cs.expectedCash)}</b></div>` + cashRow('收攤實點', cs.actualCash, 'actual') + `<div style="min-height:48px;border-radius:12px;display:grid;place-items:center;font-weight:900;color:${vfg};background:${vbg};text-align:center;padding:8px">${esc(vt)}</div>` : empty('user', '還沒有 Coser 的商品，沒有錢箱'))),
