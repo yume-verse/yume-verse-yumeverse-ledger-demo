@@ -2909,14 +2909,14 @@ const ACCOUNTS = [
   { id: 'maid', displayName: '女僕管理帳號', role: 'maidManager', coserID: null, email: null, password: 'yume2026', hint: '店裡營業額、收銀對帳、女僕名冊' },
   { id: 'shop', displayName: '店鋪管理帳號', role: 'shopManager', coserID: null, email: null, password: 'yume2026', hint: '店鋪座位圖：入座計時、加購、續座、結帳' },
   { id: 'cocoa', displayName: 'ここあ COCOA', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', hint: '記帳、管理自己的商品與庫存、預約服裝和場地' },
-  { id: 'momo', displayName: '小桃（測試）', role: 'coser', coserID: 'momo', email: null, password: 'demo2026', hint: '測試 Coser，有 6 項測試商品' }
+  { id: 'momo', displayName: '小桃', role: 'coser', coserID: 'momo', email: null, password: 'demo2026', hint: '有 6 項商品' }
 ];
 const NOTION_SEED = {
   // ここあ照 Notion 名冊；小桃、阿凜是測試 Coser
   'Coser 名冊': [
     { 'Cos名': 'ここあ', 'CoserID': 'cocoa', '短名': 'ここあ', '頭像字': 'こ', '頭像色': 'E8477F', '狀態': '合作中', '會員卡': false },
-    { 'Cos名': '小桃（測試）', 'CoserID': 'momo', '短名': '小桃', '頭像字': '桃', '頭像色': 'F3A23F', '狀態': '合作中', '會員卡': false },
-    { 'Cos名': '阿凜（測試）', 'CoserID': 'rin', '短名': '阿凜', '頭像字': '凜', '頭像色': '79B0DC', '狀態': '合作中', '會員卡': false }
+    { 'Cos名': '小桃', 'CoserID': 'momo', '短名': '小桃', '頭像字': '桃', '頭像色': 'F3A23F', '狀態': '合作中', '會員卡': false },
+    { 'Cos名': '阿凜', 'CoserID': 'rin', '短名': '阿凜', '頭像字': '凜', '頭像色': '79B0DC', '狀態': '合作中', '會員卡': false }
   ],
   // Y-5 COS服拍賣 42 件（2026-10-27 讀出）；已售出（不可借）的 15 件不會出現在 App 裡；已售出服裝的備註不抄
   'Y-5 COS服拍賣': [
@@ -2970,7 +2970,7 @@ const NOTION_SEED = {
     { '名稱': '原創・索達／蘇打', '系列ID': 'soda', '作品': '原創', '角色': '索達／蘇打', 'CoserID': 'cocoa', '底色': '79B0DC' },
     { '名稱': '原創・Live Party', '系列ID': 'liveparty', '作品': '原創', '角色': 'Live Party', 'CoserID': 'cocoa', '底色': 'F3A23F' },
     { '名稱': '現場加購', '系列ID': 'onsite', '作品': '現場加購', '角色': null, 'CoserID': 'cocoa', '底色': 'F7E7A9' },
-    { '名稱': '原創・JK 制服（測試）', '系列ID': 'momo-jk', '作品': '原創', '角色': 'JK 制服（測試）', 'CoserID': 'momo', '底色': 'F3A23F' }
+    { '名稱': '原創・JK 制服', '系列ID': 'momo-jk', '作品': '原創', '角色': 'JK 制服', 'CoserID': 'momo', '底色': 'F3A23F' }
   ],
   // 商品照 Notion「商品」（2026-10-27）；小桃的 6 項是測試商品
   '商品': [
@@ -2994,12 +2994,12 @@ const NOTION_SEED = {
     { '名稱': "蕾潔明信片", '商品ID': "reze-postcard", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': null, '港幣售價': 120, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$120；Notion 台幣價未建", '大項目': "明信片" },
     { '名稱': "舊拍", '商品ID': "old-cheki", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': null, '港幣售價': 80, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$80；Notion 台幣價未建", '大項目': "拍立得" },
     { '名稱': "掛軸海報", '商品ID': "scroll", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': null, '港幣售價': 270, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$270；Notion 台幣價未建", '大項目': "周邊" },
-    { '名稱': "JK 寫真書・單書", '商品ID': "momo-jk-book", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 600, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "測試商品", '大項目': "寫真" },
-    { '名稱': "JK 套組（書＋拍立得）", '商品ID': "momo-jk-set", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 900, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "測試商品", '大項目': "套組" },
-    { '名稱': "JK 電子寫真集", '商品ID': "momo-jk-digital", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 400, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': true, '停售': false, 'CoserID': "momo", '價格說明': "測試商品", '大項目': "電子檔" },
-    { '名稱': "簽名拍立得", '商品ID': "momo-cheki", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 150, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': 3, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "測試商品・測試庫存", '大項目': "拍立得" },
-    { '名稱': "明信片 3 入", '商品ID': "momo-postcard", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 120, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': 20, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "測試商品・測試庫存", '大項目': "明信片" },
-    { '名稱': "壓克力徽章", '商品ID': "momo-badge", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 80, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "測試商品", '大項目': "周邊" },
+    { '名稱': "JK 寫真書・單書", '商品ID': "momo-jk-book", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 600, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "寫真" },
+    { '名稱': "JK 套組（書＋拍立得）", '商品ID': "momo-jk-set", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 900, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "套組" },
+    { '名稱': "JK 電子寫真集", '商品ID': "momo-jk-digital", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 400, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': true, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "電子檔" },
+    { '名稱': "簽名拍立得", '商品ID': "momo-cheki", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 150, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': 3, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "拍立得" },
+    { '名稱': "明信片 3 入", '商品ID': "momo-postcard", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 120, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': 20, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "明信片" },
+    { '名稱': "壓克力徽章", '商品ID': "momo-badge", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 80, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "周邊" },
   ],
   // 服裝借用：正式資料庫目前沒有紀錄，這 3 筆是測試資料（C-2 借出中、C-4 10/22 借、C-5 已歸還）
   '服裝借用': [
@@ -3010,8 +3010,8 @@ const NOTION_SEED = {
   '交易紀錄': [], '交易明細': [], '每日錢箱': [], '會員': [], '庫存異動': [], '場地預約': [], 'Coser 社群帳號': [],
   // 店鋪會員（2026-11-10）：測試資料 2 位（店鋪管理帳號在現場登記）
   '店鋪會員': [
-    { '會員編號': '03010891', '稱呼': '阿明（測試）', '生日': '03-01', '電話': '0912345089', '登記時間': '2026-11-01T14:00:00+08:00', '登記帳號': 'shop', '備註': '喜歡芙莉蓮' },
-    { '會員編號': '12250311', '稱呼': '小美（測試）', '生日': '12-25', '電話': '0987654031', '登記時間': '2026-11-02T15:30:00+08:00', '登記帳號': 'shop', '備註': null }
+    { '會員編號': '03010891', '稱呼': '阿明', '生日': '03-01', '電話': '0912345089', '登記時間': '2026-11-01T14:00:00+08:00', '登記帳號': 'shop', '備註': '喜歡芙莉蓮' },
+    { '會員編號': '12250311', '稱呼': '小美', '生日': '12-25', '電話': '0987654031', '登記時間': '2026-11-02T15:30:00+08:00', '登記帳號': 'shop', '備註': null }
   ]
 };
 // 營運總表基線（更新至 2026-08-24）：每日錢箱與歷史交易，格式照正式資料庫
@@ -3038,7 +3038,7 @@ const NOTION_SEED = {
 /** 完整測試情境：依今天產生逾期、今天到期、暫停借用、未來預約（服裝借用列，格式照正式資料庫） */
 function scenarioLoanRows() {
   const t = today(), d = n => addDays(t, n);
-  const wang = ['王小姐（測試）', '0900-000-001'], lin = ['林先生（測試）', '0900-000-002'], chen = ['陳同學（測試）', null];
+  const wang = ['王小姐', '0900-000-001'], lin = ['林先生', '0900-000-002'], chen = ['陳同學', null];
   const row = (order, code, [name, phone], lent, due, by = 'cocoa', extra = {}) => ({
     '借用單號': order, '服裝': [code], '服裝編號': code, '服裝名稱': null, '借用CoserID': by, '借用人姓名': name, '聯絡方式': phone,
     '借用日期': d(lent), '約定歸還日期': d(due), '實際歸還日期': null, '狀態': lent > 0 ? '已登記' : '借出中', '借用用途': '拍攝',
@@ -3050,15 +3050,15 @@ function scenarioLoanRows() {
     row('R-001', 'C-17', wang, -4, 3), row('R-001', 'C-9', wang, -4, 3),
     row('R-002', 'C-38', lin, -10, -2),
     row('R-003', 'C-34', chen, -7, 0),
-    row('R-004', 'C-20', ['小桃（測試）', null], 5, 7, 'momo')
+    row('R-004', 'C-20', ['小桃', null], 5, 7, 'momo')
   ];
 }
 /** 場地預約測試資料（場地預約列） */
 function venueRows() {
   const t = today();
   return [
-    { '預約編號': 'V-TEST-001', '場地': '攝影棚A', '日期': addDays(t, 1), '開始': 13, '結束': 16, 'CoserID': 'momo', '預約帳號': 'momo', '狀態': '已預約', '備註': '測試預約', '取消時間': null },
-    { '預約編號': 'V-TEST-002', '場地': '工作室', '日期': addDays(t, 2), '開始': 10, '結束': 12, 'CoserID': 'cocoa', '預約帳號': 'cocoa', '狀態': '已預約', '備註': '測試預約', '取消時間': null }
+    { '預約編號': 'V-001', '場地': '攝影棚A', '日期': addDays(t, 1), '開始': 13, '結束': 16, 'CoserID': 'momo', '預約帳號': 'momo', '狀態': '已預約', '備註': '預約', '取消時間': null },
+    { '預約編號': 'V-002', '場地': '工作室', '日期': addDays(t, 2), '開始': 10, '結束': 12, 'CoserID': 'cocoa', '預約帳號': 'cocoa', '狀態': '已預約', '備註': '預約', '取消時間': null }
   ];
 }
 
@@ -4066,7 +4066,7 @@ const GUEST_ADDON_KINDS = [['mealRitual', '送餐儀式']];
 const SHOP_TEST_PRICE = { performance: 300, polaroid: 200, deluxePhotoSet: 800 };
 // 2026-11-06：女僕連到 Coser 帳號才能排班。測試版：小雪＝小桃（momo，可以登入試排班），小葵、小鈴連到沒有登入帳號的測試 Coser
 // 2026-11-13：ここあ（cocoa）預設同時是 Coser 和女僕
-const SHOP_MAIDS = [{ id: 'yuki', name: '小雪（測試）', colorHex: '79B0DC', coserID: 'momo', studentNo: '07' }, { id: 'maid-cocoa', name: 'ここあ', colorHex: 'E8477F', coserID: 'cocoa', studentNo: '01' }, { id: 'aoi', name: '小葵（測試）', colorHex: 'F3A23F', coserID: 'aoi-test' }, { id: 'suzu', name: '小鈴（測試）', colorHex: 'B4A7E6', coserID: 'suzu-test' }];
+const SHOP_MAIDS = [{ id: 'yuki', name: '小雪', colorHex: '79B0DC', coserID: 'momo', studentNo: '07' }, { id: 'maid-cocoa', name: 'ここあ', colorHex: 'E8477F', coserID: 'cocoa', studentNo: '01' }, { id: 'aoi', name: '小葵', colorHex: 'F3A23F', coserID: 'aoi-test' }, { id: 'suzu', name: '小鈴', colorHex: 'B4A7E6', coserID: 'suzu-test' }];
 const shopTestItems = () => SHOP_MAIDS.flatMap(m => SHOP_KINDS.map(([k, label]) => ({ id: `${m.id}-${k}`, maidID: m.id, kind: k, name: label, price: SHOP_TEST_PRICE[k], active: true })));
 const freshSeats = () => ({ sessions: {}, history: [], leaving: {}, cashBoxes: {}, maids: SHOP_MAIDS.map(m => ({ ...m, active: true })), items: shopTestItems(), serial: 0 });
 /** 加購畫面的女僕資料夾：照女僕順序，品項照「表演、拍立得、豪華照片組」；停售的不列，沒有品項的女僕不列 */
@@ -4408,14 +4408,14 @@ function demoSchedule() {
   const t = today(), mk = fillMonth(), sc = { availability: [], shifts: [], credits: [] };
   const plan = { yuki: [[2, '早班'], [5, '晚班']], aoi: [[2, '早班'], [3, '晚班']], suzu: [[3, '晚班'], [5, '晚班']] };
   for (const m of SHOP_MAIDS) for (const [d, p] of plan[m.id] || []) {
-    const day = addDays(t, d); sc.shifts.push({ id: `SH-${day}-${p === '早班' ? 'E' : 'L'}-${m.id}`, maidID: m.id, coserID: m.coserID, maidName: m.name, day, period: p, status: '已排班', reason: '測試資料', createdBy: 'maid' });
+    const day = addDays(t, d); sc.shifts.push({ id: `SH-${day}-${p === '早班' ? 'E' : 'L'}-${m.id}`, maidID: m.id, coserID: m.coserID, maidName: m.name, day, period: p, status: '已排班', reason: '排班', createdBy: 'maid' });
   }
   const pick = { yuki: [6, 0], aoi: [6, 0, 3], suzu: [5, 6] };
   for (const m of SHOP_MAIDS) for (const day of monthDays(mk)) {
     const wd = dayDate(day).getDay(); if (!(pick[m.id] || []).includes(wd)) continue;
     for (const p of PERIODS) sc.availability.push({ maidID: m.id, coserID: m.coserID, day, period: p, preferred: m.id === 'yuki' && wd === 6, submittedAt: nowMs(), submittedBy: m.coserID });
   }
-  sc.credits.push({ id: 'CR-demo-suzu', coserID: 'suzu-test', maidID: 'suzu', at: nowMs() - 7 * 864e5, kind: '臨時請假（24 小時內）', points: -5, shiftID: null, note: '測試資料', by: 'suzu-test', ruleVersion: SCHED.version });
+  sc.credits.push({ id: 'CR-demo-suzu', coserID: 'suzu-test', maidID: 'suzu', at: nowMs() - 7 * 864e5, kind: '臨時請假（24 小時內）', points: -5, shiftID: null, note: '', by: 'suzu-test', ruleVersion: SCHED.version });
   return sc;
 }
 const role = () => U.user?.role ?? 'coser';
@@ -4484,7 +4484,7 @@ const stitle = (t, count, tint) => `<div class="stitle"${tint ? ` style="--t:${t
 const empty = (ic, t) => `<div class="empty">${icon(ic, 24)}<span>${esc(t)}</span></div>`;
 const info = (l, v, color) => `<div class="info"><span>${esc(l)}</span><b${color ? ` style="color:${color}"` : ''}>${esc(v)}</b></div>`;
 const chip = (title, on, a, p, count) => `<button class="chip${on ? ' on' : ''}"${act(a, p)} aria-pressed="${on}">${esc(title)}${count != null ? `<span class="n">${count}</span>` : ''}</button>`;
-const testNotice = () => LIVE ? '' : `<div class="notice">${icon('info', 14)}<span>測試版：不會真的收款，也不會寫回營運總表。</span></div>`;
+const testNotice = () => LIVE ? '' : `<div class="notice">${icon('info', 14)}<span>本機模式：不會真的收款，也不會寫回營運總表。</span></div>`;
 const HR = '<hr class="divider">';
 const joinRows = (arr, fn) => arr.map(fn).join(HR);
 const btn = (label, a, p, { kind = 'primary', ic, dis, cls = '', style = '' } = {}) => `<button class="btn ${kind} ${cls}"${act(a, p)}${dis ? ' disabled' : ''}${style ? ` style="${style}"` : ''}>${ic ? icon(ic, 20, 2.6) : ''}<span>${esc(label)}</span></button>`;
@@ -4623,17 +4623,17 @@ function viewLogin() {
   };
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
     <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元記帳</div><div class="sub soft">結帳、對帳、庫存、會員，還有服裝租借，都在這裡。</div></div>
-    <div class="proto stack g8"><div><b>給測試的人：</b>這是 iOS App 的網頁測試版，畫面和操作跟 App 一樣。測試資料會存在這個瀏覽器：登出、換帳號、重新整理都還在；要從頭開始，按下面的「重設測試資料」。不會動到 Notion 或營運總表。</div>${FB.db ? `<button class="cbtn ghost" style="align-self:flex-start"${act('openFeedback')}>${icon('message-square-text', 16)}留下意見</button>` : ''}</div>
-    ${card(`<b style="font-size:17px">點選測試帳號，直接登入</b>${ACCOUNTS.map(demo).join('')}`)}
+    <div class="proto stack g8"><div><b>網頁版說明：</b>這是 iOS App 的網頁版，畫面和操作跟 App 一樣。資料會存在這個瀏覽器：登出、換帳號、重新整理都還在；要從頭開始，按下面的「重設資料」。不會動到 Notion 或營運總表。</div>${FB.db ? `<button class="cbtn ghost" style="align-self:flex-start"${act('openFeedback')}>${icon('message-square-text', 16)}留下意見</button>` : ''}</div>
+    ${card(`<b style="font-size:17px">點選帳號，直接登入</b>${ACCOUNTS.map(demo).join('')}`)}
     ${quickLoginCard()}
     ${'' /* 2026-11-05：測試資料固定用完整測試情境，登入頁不再顯示選擇 */}
     ${card(`<b style="font-size:17px">或輸入帳號密碼</b>
       <div class="field"><label for="f-login-account" class="cap soft">帳號</label>${inp('login.account', { ph: '例如 company', enter: 'doLogin' })}</div>
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
       ${L.error ? `<div class="row g8 bold sub" style="color:var(--danger)">${icon('circle-x', 18)}${esc(L.error)}</div>` : ''}
-      ${btn('登入', 'doLogin')}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div><div class="cap soft">測試密碼：Coser 管理／女僕管理／店鋪管理 yume2026；Coser demo2026</div>`)}
-    <p class="cap soft" style="text-align:center;margin:0">第一階段為測試版：測試資料只存在這台裝置的這個瀏覽器。</p>
-    <div style="text-align:center"><button class="link" id="login-reset"${act('askReset')}>重設測試資料</button></div>
+      ${btn('登入', 'doLogin')}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div><div class="cap soft">登入密碼：Coser 管理／女僕管理／店鋪管理 yume2026；Coser demo2026</div>`)}
+    <p class="cap soft" style="text-align:center;margin:0">資料只存在這台裝置的這個瀏覽器。</p>
+    <div style="text-align:center"><button class="link" id="login-reset"${act('askReset')}>重設資料</button></div>
   </main>`;
 }
 
@@ -4641,7 +4641,7 @@ function viewLogin() {
 function viewForgot() {
   const F = U.login.forgot, step2 = F.step === 'code';
   const body = step2 ? `<div class="cap soft">${esc(F.info || '驗證碼已送出，15 分鐘內有效。')}</div>
-      ${F.testCode ? `<div class="proto" id="forgot-testcode"><b>測試版：</b>驗證碼 <b class="num" style="font-size:18px">${esc(F.testCode)}</b><div class="cap soft">正式版會寄到帳號的 Email，不會顯示在畫面上。</div></div>` : ''}
+      ${F.testCode ? `<div class="proto" id="forgot-testcode"><b>驗證碼：</b> <b class="num" style="font-size:18px">${esc(F.testCode)}</b><div class="cap soft">接資料庫時，驗證碼會寄到帳號的 Email。</div></div>` : ''}
       <div class="field"><label for="f-login-forgot-code" class="cap soft">6 位數驗證碼</label>${inp('login.forgot.code', { ph: '例如 123456' })}</div>
       <div class="field"><label for="f-login-forgot-password" class="cap soft">新密碼（至少 ${MIN_PASSWORD} 個字）</label>${inp('login.forgot.password', { ph: '新密碼', type: 'password' })}</div>
       <div class="field"><label for="f-login-forgot-password2" class="cap soft">再輸入一次新密碼</label>${inp('login.forgot.password2', { ph: '再輸入一次', type: 'password', enter: 'forgotReset' })}</div>
@@ -4691,7 +4691,7 @@ async function forgotReset() {
       if (L.tries >= 5) throw new Error('驗證碼打錯太多次，請重新申請。');
       if (code !== L.code) { L.tries++; throw new Error(`驗證碼不對（還可以試 ${5 - L.tries} 次）`); }
       const acc = ACCOUNTS.find(x => x.id === L.id); acc.password = pw;
-      U.login.forgot = null; signIn(acc); show('success', '密碼已重設，已登入（測試版只改這台的密碼）');
+      U.login.forgot = null; signIn(acc); show('success', '密碼已重設，已登入');
     }
   } catch (e) { if (U.login.forgot) { F.error = e.status ? liveMessage(e) : e.message; F.busy = false; } }
   render();
@@ -4709,7 +4709,7 @@ function viewLiveLogin() {
       ${L.error ? `<div class="row g8 bold sub" style="color:var(--danger)" id="login-error">${icon('circle-x', 18)}${esc(L.error)}</div>` : ''}
       ${btn(L.busy ? '登入中…' : '登入', 'doLogin', null, { dis: L.busy })}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div>`)}
     <p class="cap soft" style="text-align:center;margin:0">結帳、賒帳收款、錢箱會寫進 Notion；網路斷掉時先存在這台，連上會自動補送。</p>
-    <div style="text-align:center"><a class="link" id="live-off" href="?api=off">改回測試版（不接資料庫）</a></div>
+    <div style="text-align:center"><a class="link" id="live-off" href="?api=off">改回本機版（不接資料庫）</a></div>
   </main>`;
 }
 
@@ -4731,7 +4731,7 @@ function tabbar() {
 }
 function sidebar() {
   const secs = sectionsFor(); const groups = unique(secs.map(s => SEC_GROUP[s])); const u = U.user;
-  let h = `<aside class="sidebar"><div class="brand">Yumeverse<small>${LIVE ? '夢次元記帳' : '夢次元記帳・網頁測試版'}</small></div>`;
+  let h = `<aside class="sidebar"><div class="brand">Yumeverse<small>${LIVE ? '夢次元記帳' : '夢次元記帳・網頁版'}</small></div>`;
   for (const g of groups) {
     h += `<div class="side-group">${g}</div>`;
     for (const s of secs.filter(x => SEC_GROUP[x] === g)) {
@@ -5249,7 +5249,7 @@ function memberNoHint(raw, showName) {
 }
 const maskPhone = p => p && p.length > 6 ? `${p.slice(0, 4)}••${p.slice(-3)}` : (p || '');
 // ================= 客人 App 連動：兌換道具、客人預約（2026-11-13；店鋪管理、女僕管理） =================
-const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>${esc(what)}要接測試後端才能用</b><span class="cap soft">資料在客人 App（希恩絲學院）那邊，網址加上 ?api= 接測試後端再試。</span></div>`, 'p24'), cls: 'narrowcol' });
+const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>${esc(what)}要接後端才能用</b><span class="cap soft">資料在客人 App（希恩絲學院）那邊，網址加上 ?api= 接後端再試。</span></div>`, 'p24'), cls: 'narrowcol' });
 function viewRedeem() {
   if (!LIVE) return liveOnly('兌換道具', '兌換');
   const r = U.redeem || (U.redeem = { code: '', busy: false, last: null, scanning: false });
@@ -5646,9 +5646,9 @@ const MAID_RANKS = [
 function demoMaidSide() {
   const t = today(), now = nowMs(), at = (d, h, m = 0) => { const x = dayDate(d); x.setHours(h, m, 0, 0); return x.getTime(); };
   const guests = [
-    { memberID: '05200871', name: '希（測試）' },
-    { memberID: '03010891', name: '阿明（測試）' },
-    { memberID: '12250311', name: '小美（測試）' }
+    { memberID: '05200871', name: '希' },
+    { memberID: '03010891', name: '阿明' },
+    { memberID: '12250311', name: '小美' }
   ];
   // 300 方案指名小雪的來店（結帳過的）；最後一筆是今天剛結帳、還沒給分 → 小雪登入會跳出給分
   const visits = [], ratings = [];
@@ -5901,11 +5901,11 @@ const heartPill = (n, small) => `<span class="pill" style="background:var(--pink
 const maidBusy = () => !!(LIVE && LIVE.maidBusy);
 const busyAttr = () => maidBusy() ? ' disabled aria-busy="true"' : '';
 const okMark = ok => ok ? `<b style="color:var(--green-deep)">✓</b>` : `<b style="color:var(--danger, #C62828)">✗</b>`;
-const maidTestTools = () => LIVE ? '' : card(`<b>測試工具（模擬客人那邊）</b><div class="cap soft">假資料版：只存在這個瀏覽器。連動版會由客人 App、店鋪管理帳號產生這些資料。</div><div class="row g8 wrap">
-  <button class="cbtn ghost" id="mt-checkout"${act('maidTest', 'checkout')}>模擬：300 指名我的客人結帳</button>
-  <button class="cbtn ghost" id="mt-letter"${act('maidTest', '信紙')}>模擬：收到信紙</button>
-  <button class="cbtn ghost" id="mt-confess"${act('maidTest', '告白信紙')}>模擬：收到告白信紙</button>
-  <button class="cbtn ghost" id="mt-msg"${act('maidTest', 'message')}>模擬：收到付費訊息</button></div>`, 'maid-test');
+const maidTestTools = () => LIVE ? '' : card(`<b>客人動作</b><div class="cap soft">本機模式：只存在這個瀏覽器。接資料庫時，會由客人 App、店鋪管理帳號產生這些資料。</div><div class="row g8 wrap">
+  <button class="cbtn ghost" id="mt-checkout"${act('maidTest', 'checkout')}>300 指名我的客人結帳</button>
+  <button class="cbtn ghost" id="mt-letter"${act('maidTest', '信紙')}>收到信紙</button>
+  <button class="cbtn ghost" id="mt-confess"${act('maidTest', '告白信紙')}>收到告白信紙</button>
+  <button class="cbtn ghost" id="mt-msg"${act('maidTest', 'message')}>收到付費訊息</button></div>`, 'maid-test');
 
 /** M01 首頁：上班前要知道的事一頁看完 */
 function viewMsHome() {
@@ -5947,7 +5947,7 @@ function viewMsHome() {
   }
   html += card(`<button class="row" style="width:100%;min-height:56px" id="open-story"${act('pushMaid', 'maidStory')}><span style="color:var(--pink)">${icon('image', 22)}</span><span class="grow stack" style="gap:2px;text-align:left"><b>發布限動</b><span class="cap soft">${STORY_LEVEL_TEXT}的好友看得到</span></span>${icon('chevron-right', 18, 3)}</button>`, 'p8');
   html += maidTestTools();
-  if (LIVE) html += `<div class="cap soft" style="text-align:center" id="maid-live-note">給分、回信、回覆會送到測試後端，寫進測試 Notion（不是只存在這台）。</div>`;
+  if (LIVE) html += `<div class="cap soft" style="text-align:center" id="maid-live-note">給分、回信、回覆會送到後端，寫進 Notion（不是只存在這台）。</div>`;
   if (LIVE) html += `<div class="cap soft" style="text-align:center">${LIVE.maidAt ? `${clockText(LIVE.maidAt)} 更新・` : ''}${link('重新整理', 'maidRefresh')}</div>`;
   return { title: '女僕首頁', html, cls: 'narrowcol' };
 }
@@ -6154,9 +6154,9 @@ function viewMore() {
     html += card(`<div class="row g8">${icon('circle-check', 18, 2.4)}<span class="grow"><b>已連到 Notion${LIVE.notionLabel ? '・' + esc(LIVE.notionLabel.replace(/（.*$/, '')) : ''}</b><span class="cap soft" style="display:block">${m != null ? `${m ? m + ' 分鐘前' : '剛剛'}更新・` : ''}每 5 分鐘自動更新</span></span><button class="cbtn ghost" id="more-live-refresh"${act('liveRefreshNow')}${LIVE.refreshing ? ' disabled' : ''}>${LIVE.refreshing ? '更新中…' : '重新整理'}</button></div>`);
   }
   // 2026-12-05：拿掉「Coser 登入帳號」設密碼卡——帳號密碼由後台直接分配，App 不設密碼、不建帳號
-  if (!LIVE) html += card(`<b>測試工具</b><div class="cap soft">測試資料存在這個瀏覽器，登出、重新整理都會保留。重設會清掉在網頁上做過的所有操作，回到一開始的測試資料。</div><div class="row g8 wrap">${FB.db ? `<button class="cbtn ghost"${act('openFeedback')}>${icon('message-square-text', 16)}意見回饋</button>` : ''}<button class="cbtn ghost" style="--b:var(--orange-deep)"${act('askReset')}>${icon('rotate-ccw', 16)}重設測試資料</button></div>`);
+  if (!LIVE) html += card(`<b>資料管理</b><div class="cap soft">資料存在這個瀏覽器，登出、重新整理都會保留。重設會清掉在網頁上做過的所有操作，回到一開始的資料。</div><div class="row g8 wrap">${FB.db ? `<button class="cbtn ghost"${act('openFeedback')}>${icon('message-square-text', 16)}意見回饋</button>` : ''}<button class="cbtn ghost" style="--b:var(--orange-deep)"${act('askReset')}>${icon('rotate-ccw', 16)}重設資料</button></div>`);
   html += btn('登出', 'askSignOut', null, { kind: 'secondary', ic: 'log-out', style: '--b:var(--danger)' });
-  html += `<div class="cap soft" style="text-align:center">${LIVE ? `Yumeverse 夢次元 App・網頁版（已接 Notion${LIVE.notionLabel ? '・' + esc(LIVE.notionLabel) : ''}）` : 'Yumeverse 夢次元 App・網頁測試版（資料不保存）'}</div>`;
+  html += `<div class="cap soft" style="text-align:center">${LIVE ? `Yumeverse 夢次元 App・網頁版（已接 Notion${LIVE.notionLabel ? '・' + esc(LIVE.notionLabel) : ''}）` : 'Yumeverse 夢次元 App・網頁版'}</div>`;
   return { title: '更多', html, cls: 'narrowcol' };
 }
 // ================= 彈出畫面 =================
@@ -6226,7 +6226,7 @@ function sheetSeat(sh) {
     ${ss.extensions.length ? info('續座', ss.extensions.map(e => extLabel(e.minutes)).join('、')) : ''}${ss.memberID ? info('會員', memberNoText(ss.memberID)) : ''}${info('來源', ss.openedBy === 'guest-app' ? `客人 App（${(ss.openFee ?? 0) >= 520 ? '520 女僕套餐' : (ss.openFee ?? 0) >= 300 ? '300 方案・可指名' : '200 方案'}）` : `店員開桌（${seatPlanOf(ss.openFee ?? 0).label}）`)}${ss.openedBy === 'guest-app' ? '<div class="cap soft">客人 App 選完方案自動安排，不用再手動開桌。</div>' : ''}${info('座位費', money(fee))}${info('加購', ss.addOns.length ? money(addOnTotal) : '沒有')}<div class="row" id="seat-running-total"><b class="grow">目前合計</b><b class="num" style="font-size:20px;color:var(--pink-deep)">${money(fee + addOnTotal)}</b></div>`, 'seat-head');
   if (sh.step === 'menu') {
     body += seatTimeline(ss) + seatSyncNote(ss);
-    const tools = card(`<b class="row g8" style="color:var(--orange-deep)">${icon('puzzle', 18)}測試工具：調整剩餘時間</b><div class="seat-test">${SEAT_TEST.map(([sec, t, h]) => `<button class="seat-test-btn" id="seat-test-${sec}"${act('seatTest', sec)}><b>${t}</b><small>${h}</small></button>`).join('')}</div><div class="cap soft">只有測試版會出現。不算續座、不留紀錄。</div>`);
+    const tools = card(`<b class="row g8" style="color:var(--orange-deep)">${icon('puzzle', 18)}調整剩餘時間</b><div class="seat-test">${SEAT_TEST.map(([sec, t, h]) => `<button class="seat-test-btn" id="seat-test-${sec}"${act('seatTest', sec)}><b>${t}</b><small>${h}</small></button>`).join('')}</div><div class="cap soft">不算續座、不留紀錄。</div>`);
     body += `<div class="stack g8">${[['addOn', '加購', 'shopping-bag'], ['extend', '續座', 'history'], ...(ss.memberID ? [] : [['bind', '綁定會員', 'user-plus']]), ['checkout', '結帳', 'circle-check']].map(([k, t, ic]) => btn(t, k === 'checkout' ? 'seatAskCheckout' : k === 'bind' ? 'seatOpenBind' : 'seatStep', k, { kind: 'secondary', ic, cls: `seat-act-${k}`, style: '--b:var(--pink-deep)' })).join('')}</div>` + (LIVE ? '' : tools); // 接資料庫時不顯示測試工具
   } else if (sh.step === 'addOn') {
     // 跟 Coser 記帳畫面一樣：一位女僕一個資料夾，點開是色塊格子；點格子 +1，下方「已加購」清單用 －／＋ 調整
@@ -6275,7 +6275,7 @@ function sheetSeatOpen(sh) {
 // 本機模式（沒接後端）沒有「待核銷」的概念：只能提示要接後端，不硬湊本機入座。
 function sheetSeatRedeem(sh) {
   if (!LIVE) {
-    return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short', body: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>核銷打卡要接測試後端才能用</b><span class="cap soft">客人的打卡資料在後端，本機（瀏覽器測試版）沒有待核銷的來店紀錄。網址加上 ?api= 接測試後端再試。</span></div>`, 'p24') });
+    return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short', body: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>核銷打卡要接後端才能用</b><span class="cap soft">客人的打卡資料在後端，本機模式沒有待核銷的來店紀錄。網址加上 ?api= 接後端再試。</span></div>`, 'p24') });
   }
   let body = `<div class="stack g8"><b class="sub">客人畫面上的核銷碼</b>${inp('sheet.code', { ph: '例如 AB12CD34EF56GH78', upper: true, enter: 'seatRedeemSubmit' })}
     <div class="row g8 wrap"><button class="cbtn ghost seat-redeem-scan"${act('seatRedeemScan')}>${icon('camera', 16)}${sh.scanning ? '停止掃描' : '掃描 QR Code'}</button></div>
@@ -6747,9 +6747,9 @@ function bootHost() {
   if (!DEVICES[cur]) cur = window.innerWidth >= 900 ? 'ipad' : 'iphone';
   const app = document.getElementById('app');
   app.innerHTML = `<div class="host-wrap">
-    <header class="host-bar"><div class="host-title"><b>Yumeverse 夢次元記帳</b><span>測試版・選擇要模擬的裝置</span></div>
-      <div class="seg host-seg" role="tablist" aria-label="模擬裝置">${Object.entries(DEVICES).map(([k, d]) => `<button role="tab" id="dev-${k}" data-dev="${k}">${d.label}</button>`).join('')}</div>
-      <button class="host-reset" id="host-reset" type="button">${icon('rotate-ccw', 16, 2.6)}清除測試狀態</button>
+    <header class="host-bar"><div class="host-title"><b>Yumeverse 夢次元記帳</b><span>網頁版・選擇要預覽的裝置</span></div>
+      <div class="seg host-seg" role="tablist" aria-label="預覽裝置">${Object.entries(DEVICES).map(([k, d]) => `<button role="tab" id="dev-${k}" data-dev="${k}">${d.label}</button>`).join('')}</div>
+      <button class="host-reset" id="host-reset" type="button">${icon('rotate-ccw', 16, 2.6)}清除狀態</button>
       <a class="host-full" id="host-full" target="_blank" rel="noopener">${icon('arrow-up-right', 16, 2.6)}不用外框，全螢幕開啟</a></header>
     <div class="host-stage" id="host-stage"><div class="device-box" id="device-box"><div class="device" id="device"><div class="screen"><div class="sbar" id="sbar"><b id="sbar-time"></b><span class="island" aria-hidden="true"></span><span class="sbar-r">●●●● 100%</span></div><iframe id="frame" title="App 畫面"></iframe><div class="homebar" id="homebar"><i></i></div></div></div></div></div>
     <p class="host-note" id="host-note"></p></div>`;
@@ -6858,7 +6858,7 @@ const LIVE = (() => {
 // 已接：結帳、收款、錢箱、今日幣別（第一批）；商品、作品・角色、補貨盤點、會員、會員卡（第二批）；店鋪座位、女僕名冊、店鋪錢箱、座位賒帳登記已收（第三批）
 // 2026-11-13：服裝借用、場地預約、登記 Coser、合約照片都接上了；只剩測試用的工具不接
 const LIVE_BLOCKED = new Set(['seatTest', 'askReset']);
-const LIVE_BLOCKED_TEXT = '這是測試版的工具，接資料庫時不能用。';
+const LIVE_BLOCKED_TEXT = '這個工具在接資料庫時不能用。';
 
 function liveMessage(e) {
   if (e && e.status) return e.message;
@@ -7411,7 +7411,7 @@ const A = {
     const r = perform(() => seatCheckout(sh.id, total > 0 ? sh.payment : null, U.user, sh.debtor, undefined, total > 0 ? (seatMemberLookup(sh.member, sh.memberPick).id || sh.member) : '', sh.carrier || ''));
     if (r) sh.finished = r;
   },
-  seatTest(sec) { const id = U.sheet.id, t = SEAT_TEST.find(x => x[0] === +sec); perform(() => seatTestSetRemaining(id, +sec, U.user), `測試：${id} ${t[1]}`); },
+  seatTest(sec) { const id = U.sheet.id, t = SEAT_TEST.find(x => x[0] === +sec); perform(() => seatTestSetRemaining(id, +sec, U.user), `${id} ${t[1]}`); },
   confirmCancel() { U.confirm = null; },
   confirmPick(i) { const b = U.confirm.buttons[+i]; U.confirm = null; b.run(); },
   toastClose() { U.toast = null; },
@@ -7429,7 +7429,7 @@ const A = {
     if (LIVE) { if (!U.login.busy) liveLogin(a, p); return; }
     // 用帳號代號（例如 cocoa）或登入帳號 email 都可以
     const acc = ACCOUNTS.find(x => (x.id === a || (x.email || '').toLowerCase() === a) && x.password === p);
-    if (!acc) { U.login.error = '帳號或密碼不正確，可以點上方的測試帳號直接登入。'; return; }
+    if (!acc) { U.login.error = '帳號或密碼不正確，可以點上方的帳號直接登入。'; return; }
     signIn(acc);
   },
   askSignOut() {
@@ -7440,7 +7440,7 @@ const A = {
   // 接資料庫（2026-11-06）
   liveRefreshNow() { liveRefresh(true).then(ok => { if (ok) show('success', '已更新成 Notion 上最新的資料'); else if (LIVE.lastError) show('failure', LIVE.lastError); else if (liveMine().length) show('info', '還有資料在上傳，傳完再更新'); render(); }); },
   liveRetry() { liveFetch('/ops/retry', {}).then(r => { show('info', `已重新排隊 ${r.retried} 筆`); liveStatus(); }).catch(e => show('failure', liveMessage(e))).finally(render); },
-  askReset() { ask('要重設測試資料嗎？', '在網頁上做過的記帳、座位、預約、商品和名冊修改都會清掉，回到一開始的測試資料。', [{ label: '重設', danger: true, run: () => { clearSavedData(); resetData(U.dataset); resetCart(); U.stack = []; U.pickedDay = null; show('success', '已重設測試資料'); } }], '不要'); },
+  askReset() { ask('要重設資料嗎？', '在網頁上做過的記帳、座位、預約、商品和名冊修改都會清掉，回到一開始的資料。', [{ label: '重設', danger: true, run: () => { clearSavedData(); resetData(U.dataset); resetCart(); U.stack = []; U.pickedDay = null; show('success', '已重設資料'); } }], '不要'); },
 
   // 導覽
   tab(s) { goSection(s); },
