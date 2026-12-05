@@ -6185,10 +6185,10 @@ function maidRank(maidID) {
   return { now: MAID_RANKS[i], next: MAID_RANKS[i + 1] || null, hours, months };
 }
 /** 女僕個人帳號的身分顯示（2026-12-05 Yume 定案）：顯示女僕階級、不顯示 Coser。
-    一般帳號回 null（照舊顯示 ROLE label）；maid.000 是合夥人、不給階級，顯示「女僕」（階級稱呼待 Yume 定）。 */
+    一般帳號回 null（照舊顯示 ROLE label）；maid.000 是合夥人（巧巧），身分顯示定為「女僕長」（2026-12-06 Yume 定案，不走年資／時數推導）。 */
 function maidIdentityLabel(u) {
   const m = maidOf(u); if (!m) return null;
-  if (u.id === 'maid.000') return '女僕';
+  if (u.id === 'maid.000') return '女僕長';
   return maidRank(m.id).now.name;
 }
 
@@ -6425,7 +6425,7 @@ function viewMsStory() {
 /** M08＋M09 我的資料（學號、藝名、公式照、分潤明細；不做五階階梯、制服縮圖） */
 function viewMsMe() {
   const m = myMaid(), p = msProfile(m.id), inc = maidIncome(m.id);
-  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${U.user?.id === 'maid.000' ? info('身分', '女僕') : info('階級', maidRank(m.id).now.name)}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
+  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${U.user?.id === 'maid.000' ? info('身分', '女僕長') : info('階級', maidRank(m.id).now.name)}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
   html += card(`<div class="row"><span class="grow stack" style="gap:2px"><b class="sub soft">本月分潤</b><b style="font-size:30px;color:var(--pink-deep)" class="num" id="income-total">${esc(money(inc.total))}</b></span><span class="cap soft">${esc(monthLabel(inc.month))}</span></div>`
     + inc.groups.map(g => `<div class="row" id="income-${esc(g.kind)}"><span class="grow stack" style="gap:2px"><b>${esc(g.kind)}</b><span class="cap soft">${g.kind === '入場費' ? '店家 50%・當班女僕平分 50%' : `女僕 ${Math.round(g.rate * 100)}%`}${g.count ? `・${g.count} 筆` : ''}${g.kind === '送餐儀式' ? '・目前不收費' : ''}</span></span><b class="num">${esc(money(g.share))}</b></div>`).join(HR)
     + (inc.categories.length ? HR + inc.categories.map(c => `<div class="row" id="income-cat-${esc(c.category)}"><span class="grow"><b>其中 ${esc(c.category)}</b></span><b class="num">${esc(money(c.share))}</b></div>`).join(HR) : '')
