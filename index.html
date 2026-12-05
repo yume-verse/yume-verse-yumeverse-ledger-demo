@@ -138,6 +138,8 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--ink-soft);background:var(--gray-pale);padding:5px 9px;border-radius:999px}
 
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}
+.tile.span2{grid-column:span 2}
+.tile.tap{cursor:pointer}
 .tile{border-radius:16px;padding:14px;background:var(--bg,#fff);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0;text-align:left}
 .tile .tl{font-size:14px;font-weight:900;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tv{font-size:24px;font-weight:900;color:var(--fg,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -345,6 +347,8 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .paygrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .paybtn{display:flex;align-items:center;gap:10px;padding:14px;min-height:60px;border-radius:16px;font-weight:900;font-size:14px;color:var(--fg);background:color-mix(in srgb,var(--fg) 10%,transparent)}
 .paybtn.on{background:var(--fg);color:#fff}
+.paybadge{display:inline-flex;align-items:center;justify-content:center;height:24px;padding:0 7px;border:1.8px solid currentColor;border-radius:7px;font-size:11px;font-weight:900;letter-spacing:.03em;line-height:1;flex:none}
+.pm .paybadge{height:20px;padding:0 5px;border-width:1.5px;border-radius:6px;font-size:9.5px}
 .bigbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .bigbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:110px;border-radius:20px;color:#fff;font-weight:900;font-size:17px;background:var(--b)}
 .venue-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -3141,12 +3145,14 @@ const vPayload = b => `YUMEVERSE|${b.id}|${VENUES[b.venue].label}|${b.day} ${vTi
 const PAY = {
   cash: { label: '現金', icon: 'banknote', fg: 'var(--green-deep)' },
   transfer: { label: '轉帳', icon: 'arrow-left-right', fg: 'var(--blue-deep)' },
-  linePay: { label: 'LINE Pay', icon: 'qr-code', fg: 'var(--line-pay)' },
-  jkoPay: { label: '街口支付', icon: 'credit-card', fg: '#F04E23' },
+  linePay: { label: 'LINE Pay', icon: 'qr-code', badge: 'LINE', fg: 'var(--line-pay)' },
+  jkoPay: { label: '街口支付', icon: 'credit-card', badge: '街口', fg: '#F04E23' },
   credit: { label: '賒帳', icon: 'file-text', fg: 'var(--orange-deep)' }
 };
 const UNRECORDED = { label: '收款方式未記', icon: 'clipboard', fg: 'var(--ink-soft)' };
 const payOf = s => PAY[s.payment] || UNRECORDED;
+// 收款方式圖示（全站共用這一個）：品牌錢包顯示文字徽章，其餘顯示線條圖示；顏色吃外層 currentColor（選取時轉白）
+const payIcon = (pm, size = 22, sw) => pm.badge ? `<span class="paybadge">${pm.badge}</span>` : icon(pm.icon, size, sw);
 const payKey = label => Object.keys(PAY).find(k => PAY[k].label === label) || null;
 const KIND = { photobook: { label: '寫真集', icon: 'book' }, goods: { label: '周邊', icon: 'sparkles' } };
 const kindKey = label => label === '寫真集' ? 'photobook' : 'goods';
@@ -4491,8 +4497,8 @@ const qtyInCart = id => U.cart.find(i => i.productID === id)?.quantity ?? 0;
 function sectionsFor() {
   switch (role()) {
     case 'company': return ['home', 'costumes', 'records', 'cosers', 'memberSpend', 'more'];
-    case 'maidManager': return ['home', 'schedule', 'maids', 'redeem', 'guestBookings', 'more'];
-    case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'redeem', 'guestBookings', 'reconcile', 'maidStats', 'more'];
+    case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'redeem', 'guestBookings', 'more'];
+    case 'shopManager': return ['seats', 'reconcile', 'schedule', 'redeem', 'guestBookings', 'shopMembers', 'more'];
     default: return ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), ...(isMaidUser() ? MAID_SECTIONS : []), 'more'];
   }
 }
@@ -4508,23 +4514,23 @@ function tabsFor() {
 const MAID_SECTIONS = ['mHome', 'mSched', 'mGuests', 'mMsg', 'mMe', 'redeem'];
 const moreSectionsFor = () => sectionsFor().filter(s => !tabsFor().includes(s) && s !== 'more');
 const SEC_ICON = { maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
-const SEC_GROUP = { maidStats: '店鋪', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
+const SEC_GROUP = { maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
 function secTitle(s) {
   const c = role() === 'coser';
   if (role() === 'maidManager' && s === 'home') return '營業額';
   if (s === 'maids') return '女僕名冊';
   if (s === 'schedule') return '女僕班表';
-  if (s === 'shopMembers') return '店鋪會員';
+  if (s === 'shopMembers') return '會員管理';
   if (s === 'memberSpend') return '會員消費';
   if (s === 'redeem') return '兌換道具';
   if (s === 'guestBookings') return '客人預約';
-  if (s === 'maidStats') return '女僕業績';
+  if (s === 'maidStats') return role() === 'maidManager' ? '業績排名' : '女僕業績';
   const ms = { mHome: '女僕首頁', mSched: '排班', mGuests: '我的來賓', mMsg: '訊息與書信', mMe: '我的資料' }[s]; if (ms) return ms;
   return { home: '首頁', costumes: '服裝', records: '預約紀錄', bookings: '預約', checkout: '記帳', mySales: '我的銷售', inventory: c ? '我的商品' : '商品庫存', reconcile: '收銀對帳', members: '會員', cosers: 'Coser 名冊', seats: '座位圖', more: '更多' }[s];
 }
 function secShort(s) {
   const c = role() === 'coser';
-  return { maidStats: '業績', mHome: '首頁', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
+  return { maidStats: '業績', mHome: '首頁', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
 }
 
 // ================= 小元件 =================
@@ -4536,7 +4542,8 @@ Object.assign(ICONS, {
   'id-card': '<path d="M16 10h2" /> <path d="M16 14h2" /> <path d="M6.17 15a3 3 0 0 1 5.66 0" /> <circle cx="9" cy="11" r="2" /> <rect x="2" y="5" width="20" height="14" rx="2" />',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /> <circle cx="12" cy="13" r="3" />',
   image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />',
-  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" />'
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" />',
+  'wifi-off': '<line x1="2" x2="22" y1="2" y2="22" /> <path d="M8.5 16.5a5 5 0 0 1 7 0" /> <path d="M2 8.82a15 15 0 0 1 4.17-2.65" /> <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" /> <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" /> <path d="M5 13a10 10 0 0 1 5.24-2.76" /> <line x1="12" x2="12.01" y1="20" y2="20" />'
 });
 const icon = (n, s = 20, sw = 2.2) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const act = (a, p, q) => ` data-a="${a}"${p != null ? ` data-p="${esc(p)}"` : ''}${q != null ? ` data-q="${esc(q)}"` : ''}`;
@@ -4548,7 +4555,7 @@ const chip = (title, on, a, p, count) => `<button class="chip${on ? ' on' : ''}"
 const testNotice = () => LIVE ? '' : `<div class="notice">${icon('info', 14)}<span>本機模式：不會真的收款，也不會寫回營運總表。</span></div>`;
 const HR = '<hr class="divider">';
 const joinRows = (arr, fn) => arr.map(fn).join(HR);
-const btn = (label, a, p, { kind = 'primary', ic, dis, cls = '', style = '' } = {}) => `<button class="btn ${kind} ${cls}"${act(a, p)}${dis ? ' disabled' : ''}${style ? ` style="${style}"` : ''}>${ic ? icon(ic, 20, 2.6) : ''}<span>${esc(label)}</span></button>`;
+const btn = (label, a, p, { kind = 'primary', ic, ich, dis, cls = '', style = '' } = {}) => `<button class="btn ${kind} ${cls}"${act(a, p)}${dis ? ' disabled' : ''}${style ? ` style="${style}"` : ''}>${ich || (ic ? icon(ic, 20, 2.6) : '')}<span>${esc(label)}</span></button>`;
 const tb = (label, a, p, dis) => `<button class="tb"${act(a, p)}${dis ? ' disabled' : ''}>${esc(label)}</button>`;
 const link = (label, a, p, q) => `<button class="link"${act(a, p, q)}>${esc(label)}</button>`;
 function inp(bind, { ph = '', cls = '', num = false, type = 'text', enter = null, area = false, upper = false } = {}) {
@@ -4642,7 +4649,7 @@ function saleRow(s, showDay = false) {
   if (s.at != null) parts.push(dayKey(new Date(s.at)) === s.day ? clockText(s.at) : `補記於 ${timeText(s.at)}`);
   parts.push(pm.label); if (s.debtor) parts.push(s.debtor); if (s.memberID) parts.push('會員 ' + s.memberID);
   const p = s.status === 'outstanding' ? pill('待收', 'var(--orange-deep)', 'var(--orange-pale)') : s.scope === 'personal' ? pill('個人收入', 'var(--ink-soft)', 'var(--gray-pale)') : '';
-  return `<div class="sale-row"><span class="pm" style="--fg:${pm.fg}">${icon(pm.icon, 18)}</span><div class="grow"><div class="bold sub">${esc(s.summary)}</div><div class="cap soft">${esc(parts.join('・'))}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none"><b class="sub num" style="color:${s.scope === 'personal' ? 'var(--ink-soft)' : 'var(--ink)'}">${money(s.total, s.currency)}</b>${p}</div></div>`;
+  return `<div class="sale-row"><span class="pm" style="--fg:${pm.fg}">${payIcon(pm, 18)}</span><div class="grow"><div class="bold sub">${esc(s.summary)}</div><div class="cap soft">${esc(parts.join('・'))}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none"><b class="sub num" style="color:${s.scope === 'personal' ? 'var(--ink-soft)' : 'var(--ink)'}">${money(s.total, s.currency)}</b>${p}</div></div>`;
 }
 function loanSubtitle(l) {
   if (l.status === 'returned') return `${dayText(dayKey(new Date(l.returnedAt ?? dayDate(l.lentDay))))} 歸還`;
@@ -4823,6 +4830,9 @@ function entryTitle(e) {
   if (e.type === 'maidToggles') return '互動菜單';
   if (e.type === 'maidInteract') return '互動設定';
   if (e.type === 'maidStory') return '限動發布';
+  if (e.type === 'coserDay') return 'Coser 業績';
+  if (e.type === 'coserDayDetail') return `${coser(e.id)?.shortName ?? ''} 業績`;
+  if (e.type === 'productDay') return '商品販售數量';
   return '';
 }
 function currentContent() {
@@ -4838,6 +4848,9 @@ function currentContent() {
   else if (top.type === 'maidToggles') r = viewMsToggles(top.id);
   else if (top.type === 'maidInteract') r = viewMsInteractSettings();
   else if (top.type === 'maidStory') r = viewMsStory();
+  else if (top.type === 'coserDay') r = viewCoserDay();
+  else if (top.type === 'coserDayDetail') r = viewCoserDayDetail(top.id);
+  else if (top.type === 'productDay') r = viewProductDay();
   else r = viewMemberDetail(top.id);
   r.key = top ? `${top.type}-${top.id || top.section}` : U.section;
   if (top) r.backLabel = entryTitle(U.stack[U.stack.length - 2]);
@@ -4886,12 +4899,16 @@ function viewCompanyHome() {
   const sc = coser(cid); const dn = isToday() ? '今天' : '當天';
   const cosers = sellerCosers(u);
   const filter = cosers.length > 1 ? `<div class="hscroll">${[null, ...cosers].map(c => { const on = U.homeCoserID === (c?.id ?? null); return `<button class="coser-chip${on ? ' on' : ''}"${act('homeCoser', c?.id ?? '')} aria-pressed="${on}">${c ? avatar(c, 28) : `<span style="width:28px;height:28px;display:grid;place-items:center">${icon('package', 18)}</span>`}${esc(c ? c.shortName : '全部')}</button>`; }).join('')}</div>` : '';
-  const numTile = (t, v, fg, bg) => `<div class="tile" style="--fg:${fg};--bg:${bg}"><span class="tl">${esc(t)}</span><span class="tv">${esc(v)}</span></div>`;
+  const numTile = (t, v, fg, bg, cls = '', actName = null) => `<div class="tile${cls ? ' ' + cls : ''}${actName ? ' tap' : ''}" style="--fg:${fg};--bg:${bg}"${actName ? act(actName) : ''}><span class="tl">${esc(t)}</span><span class="tv">${esc(v)}</span></div>`;
   // 2026-12-05：公司不再有錢箱格子（錢箱是各 Coser 個人的，在個人帳號對帳）；首頁數字改純顯示、不跳對帳
+  // 「全部」時當天有銷售的 Coser 人數：與交易筆數同一口徑（已付款・公司 scope・彙總幣別），逐位 Coser 摘要裡交易筆數 > 0 的人數
+  const activeCosers = cid == null ? coserSummaries(day, u, s.currency).filter(r => r.transactionCount > 0).length : 0;
+  // 「全部」時收入格佔兩欄寬（字才顯示得完整），下一列是交易筆數＋Coser 人數；選到個人時維持原三格（2026-12-05）
+  // 「全部」時三格可鑽取：收入／Coser 人數 → 每位 Coser 業績；交易筆數 → 當日商品販售數量（2026-12-05）
   const tiles = [
-    numTile(cid == null ? (isToday() ? '今日 Cosplay 收入' : '當天 Cosplay 收入') : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'),
-    numTile('交易筆數', `${s.transactionCount} 筆`, 'var(--ink)', '#fff'),
-    numTile('售出件數', `${s.itemCount} 件`, 'var(--ink)', '#fff')
+    numTile(cid == null ? (isToday() ? '今日 Cosplay 收入' : '當天 Cosplay 收入') : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)', cid == null ? 'span2' : '', cid == null ? 'openCoserDay' : null),
+    numTile('交易筆數', `${s.transactionCount} 筆`, 'var(--ink)', '#fff', '', cid == null ? 'openProductDay' : null),
+    cid == null ? numTile('Coser 人數', `${activeCosers} 人`, 'var(--ink)', '#fff', '', 'openCoserDay') : numTile('售出件數', `${s.itemCount} 件`, 'var(--ink)', '#fff')
   ].join('');
   let ranking = '';
   if (cid == null) {
@@ -4914,6 +4931,34 @@ function viewCompanyHome() {
     card(stitle('最近交易') + (recent.length ? joinRows(recent, x => saleRow(x)) : empty('inbox', cid == null ? `${dn}還沒有交易` : `${dn}還沒有 ${sc?.shortName ?? ''} 的交易`)))
   ].join('');
   return { title: '首頁', html };
+}
+// ================= 公司首頁彙總格鑽取（2026-12-05） =================
+/** 每位 Coser 在選定日期的業績金額（收入格／Coser 人數格點入）。口徑照首頁彙總（已付款・公司 scope・彙總幣別），金額高的在前。 */
+function viewCoserDay() {
+  const u = U.user, day = selDay(), cur = reportCurrency(null);
+  const rows = coserSummaries(day, u, cur);
+  const list = rows.length ? rows.map(r => `<button class="todo"${act('openCoserDayDetail', r.coser.id)}>${avatar(r.coser, 40)}<span class="grow"><b>${esc(r.coser.shortName)}</b><span class="cap soft">${r.transactionCount} 筆・${r.itemCount} 件</span></span><b class="num" style="color:var(--pink-deep);font-size:16px">${money(r.companySales, cur)}</b><span class="soft">${icon('chevron-right', 16, 3)}</span></button>`).join('') : empty('inbox', '還沒有 Coser');
+  return { title: 'Coser 業績', html: card(stitle(isToday() ? '各 Coser 今天業績' : '各 Coser 當天業績') + list), cls: 'narrowcol' };
+}
+/** 一位 Coser 某天賣了什麼：逐筆列品項、數量、金額；日期用既有日期選擇器切換（跟全站同一個選定日期）。 */
+function viewCoserDayDetail(id) {
+  const u = U.user, c = coser(id);
+  if (!c) return { title: '業績明細', html: empty('search', '找不到這位 Coser') };
+  const day = selDay(), s = reconcile(day, u, id, reportCurrency(id));
+  const sales = visibleSales(u, day, id).filter(x => x.status === 'paid' && x.scope === 'company' && x.currency === s.currency);
+  const sum = card(stitle('業績彙總') + info('收入', money(s.companySales, s.currency)) + info('交易筆數', `${s.transactionCount} 筆`) + info('售出件數', `${s.itemCount} 件`));
+  const lines = sales.length ? sales.map(x => `<div style="padding:8px 0"><div class="row"><b class="grow sub">${esc(x.summary)}</b><b class="num">${money(x.total, x.currency)}</b></div>${x.lines.map(l => `<div class="row" style="padding:3px 0"><span class="grow soft sub">${esc(l.name)}</span><b class="sub">×${l.quantity}</b><b class="num sub" style="min-width:76px;text-align:right">${money(l.unitPrice * l.quantity, x.currency)}</b></div>`).join('')}${x.discount ? `<div class="row" style="padding:3px 0"><span class="grow soft sub">折扣</span><b class="num sub">−${money(x.discount, x.currency)}</b></div>` : ''}</div>`).join(HR) : empty('inbox', isToday() ? '今天還沒有銷售' : '這天還沒有銷售');
+  return { title: `${c.shortName} 業績`, html: card(dayPicker('', false)) + sum + card(stitle('賣了什麼') + lines), cls: 'narrowcol' };
+}
+/** 當日各商品販售數量（全部 Coser 合計）。只算單一商品明細（與售出件數同一口徑，不含整天彙總列），數量多的在前。 */
+function viewProductDay() {
+  const u = U.user, day = selDay(), cur = reportCurrency(null);
+  const sales = visibleSales(u, day, null).filter(x => x.status === 'paid' && x.scope === 'company' && x.currency === cur);
+  const map = new Map();
+  for (const x of sales) for (const l of x.lines) { if (!l.productID) continue; const r = map.get(l.productID) || { name: l.name, qty: 0, amount: 0 }; r.qty += l.quantity; r.amount += l.unitPrice * l.quantity; map.set(l.productID, r); }
+  const rows = [...map.values()].sort((a, b) => b.qty - a.qty || b.amount - a.amount);
+  const list = rows.length ? rows.map(r => `<div class="row" style="padding:8px 0"><b class="grow sub">${esc(r.name)}</b><b style="color:var(--pink-deep)">×${r.qty}</b><b class="num sub" style="min-width:76px;text-align:right">${money(r.amount, cur)}</b></div>`).join(HR) : empty('inbox', isToday() ? '今天還沒有銷售' : '這天還沒有銷售');
+  return { title: '商品販售數量', html: card(stitle(isToday() ? '今天各商品販售數量' : '當天各商品販售數量') + list), cls: 'narrowcol' };
 }
 const todoRow = (ic, t, d, fg) => `<span class="todo" style="--fg:${fg}"><span class="tic">${icon(ic, 20)}</span><span class="grow" style="text-align:left"><b>${esc(t)}</b><span class="cap soft">${esc(d)}</span></span><span class="soft">${icon('chevron-right', 16, 3)}</span></span>`;
 function paymentBreakdown(s) {
@@ -5380,7 +5425,7 @@ function viewShopMembers() {
   else body = card(list.map(m => { const v = shopMemberVisits(m.id); return `<button class="row" id="shop-member-${m.id}" style="width:100%;padding:10px 0"${act('pushShopMember', m.id)}><span style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pink-pale);color:var(--pink)">${icon('heart', 20)}</span><span class="grow"><b style="display:block;font-size:16px">${esc(m.name || '（沒有稱呼）')}</b><span class="cap soft num">${esc(memberNoText(m.id))}・${esc(maskPhone(m.phone))}</span></span><span class="stack" style="align-items:flex-end;gap:2px"><b class="num">${money(shopMemberSpend(m.id))}</b><span class="cap soft">來店 ${v.length} 次</span></span><span class="soft">${icon('chevron-right', 16, 3)}</span></button>`; }).join(HR), 'p10');
   // 2026-11-10：登記按鈕放在頁面上（右上角的小圖示拿掉）
   const addBtn = all.length ? btn('登記會員', 'openShopMember', '', { ic: 'user-plus', cls: 'shop-member-add-big' }) : '';
-  return { title: '店鋪會員', html: addBtn + `<div class="search">${icon('search', 18)}${inp('shopMemberSearch', { ph: '搜尋編號、稱呼或電話末碼' })}</div>${body}`, cls: 'narrowcol' };
+  return { title: '會員管理', html: offlineBanner() + addBtn + `<div class="search">${icon('search', 18)}${inp('shopMemberSearch', { ph: '搜尋編號、稱呼或電話末碼' })}</div>${body}`, cls: 'narrowcol' };
 }
 function viewShopMemberDetail(id) {
   const m = shopMemberByID(id); if (!m) return { title: '會員', html: empty('search', '找不到這位會員') };
@@ -5444,7 +5489,7 @@ function viewSeats() {
   // 門口投放區（2026-12-04）：平常低調，拖東西靠近時亮起來（.hot 由拖放程式切換）
   const door = `<div class="seat-door" id="seat-door">${icon('log-out', 20)}<div class="grow" style="text-align:left"><b>門口</b><div class="cap">結帳後把客人拖到這裡離店</div></div></div>`;
   const html = card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}</div><div class="seat-map">${colHeads}${rows}</div>${door}${legend}`);
-  return { title: '座位圖', cls: 'narrowcol', html };
+  return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html };
 }
 
 // ================= 座位圖拖動（2026-12-04）：Pointer Events，滑鼠＋觸控都可拖 =================
@@ -5540,9 +5585,10 @@ function viewShopReconcile() {
     + cashRow('下班前清點', box.actual, 'actual', box.actualRegistrar) + `<div class="row" id="shop-cash-diff" style="padding:12px;border-radius:12px;background:${vbg};color:${vfg};font-weight:900;justify-content:center">${vt}</div>`);
   // 2026-12-05：原「待收款項」卡隨賒帳廢除整項移除（歷史賒帳資料保留在後端）
   html += card(stitle('當天座位結帳', list.length) + (list.length ? list.map(scRow).join(HR) : empty('armchair', '這天還沒有座位結帳')));
-  return { title: '收銀對帳', cls: 'narrowcol', html: html + testNotice() };
+  return { title: '收銀對帳', cls: 'narrowcol', html: offlineBanner() + html + testNotice() };
 }
-// ================= 女僕業績統計／結算／發薪交接（店家管理，2026-12-05 Yume 定案） =================
+// ================= 女僕業績統計／結算／發薪交接（女僕管理，2026-12-05 Yume 定案；同日追加定案由店家管理搬來） =================
+// 入口：女僕管理「更多」的「業績排名」（本頁）＋女僕名冊點人進個人頁看個人業績（viewMaidRoster 的個人頁）
 // 數字口徑跟女僕個人側同一套：本機模式用 maidIncome()（LIVE 模式改打後端 /link/shop/maid-stats，同一個 incomeFor）。
 // 組成照營業分類顯示：座位費（入場費）／基礎加購／個人互動／道具核銷／線上服務；
 // 「賣了什麼」另列座位加購全部品項（店內加購不在分潤組成內，只列件數與金額，跟後端口徑一致）。
@@ -5634,9 +5680,17 @@ function statsDayBreakdown(d) {
 }
 
 function viewMaidRoster() {
+  // 個人頁（2026-12-05 追加定案）：基本資料＋編輯入口＋「看個人業績」（跳業績明細，返回回個人頁）
+  const prof = U.rosterMaid ? seatBoard().maids.find(m => m.id === U.rosterMaid) : null;
+  if (prof) {
+    const pr = maidPrices(prof.id);
+    const html = btn('回名冊', 'rosterMaidBack', null, { ic: 'chevron-left' })
+      + card(`<div class="row g8"><span class="swatch" style="background:#${prof.colorHex};width:44px;height:44px;border-radius:10px"></span><div class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:18px">${esc(prof.name)}</b>${prof.active === false ? '<span class="pill-off">停用</span>' : ''}${creditPill(prof.coserID)}</span><span class="cap soft">${prof.studentNo ? `學號 ${esc(prof.studentNo)}・` : ''}${prof.coserID ? `Coser 帳號：${esc(prof.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span></div></div><div class="row g8" style="margin-top:12px">${btn('編輯資料', 'openMaidForm', prof.id, { kind: 'secondary', ic: 'pencil', cls: 'maid-profile-edit' })}${btn('看個人業績', 'rosterMaidStats', prof.id, { ic: 'chart-column', cls: 'maid-profile-stats' })}</div>`);
+    return { title: prof.name, cls: 'narrowcol', html: html + testNotice() };
+  }
   const maids = seatBoard().maids;
   let html = ''; // 2026-12-05：不在 App 裡新增女僕（名冊由後台直接維護）
-  html += card(joinRows(maids, m => { const pr = maidPrices(m.id); return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openMaidForm', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${creditPill(m.coserID)}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `Coser 帳號：${esc(m.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');
+  html += card(joinRows(maids, m => { const pr = maidPrices(m.id); return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openRosterMaid', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${creditPill(m.coserID)}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `Coser 帳號：${esc(m.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');
   return { title: '女僕名冊', cls: 'narrowcol', html: html + testNotice() };
 }
 
@@ -6638,7 +6692,7 @@ function sheetSeatPay(sh) {
   if (total > 0) {
     // 載具（2026-12-04，只記錄）：在選收款方式之前先刷／輸入；存進結帳紀錄，不即時開立電子發票。可略過。
     body += `<div class="field"><label for="f-sheet-carrier">載具（選填，客人的手機條碼）</label><div class="row g8"><span class="grow">${inp('sheet.carrier', { ph: '例如 /AB12C+3', cls: carrierBad ? 'bad' : '' })}</span><button class="cbtn ghost seat-carrier-scan"${act('seatCarrierScan')}>${icon('camera', 16)}${sh.carrierScan ? '停止掃描' : '掃描載具'}</button></div>${sh.carrierScan ? '<video id="seat-carrier-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}${carrierBad ? '<div class="cap bold" style="color:var(--danger)">格式不對：要是「/」開頭加 7 碼（數字、大寫英文字母或 . + -）。</div>' : ''}</div>`;
-    body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${SEAT_PAY.map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" id="seat-pay-${k}" style="--fg:${PAY[k].fg}"${act('seatPayMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${PAY[k].label}</button>`).join('')}</div></div>`;
+    body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${SEAT_PAY.map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" id="seat-pay-${k}" style="--fg:${PAY[k].fg}"${act('seatPayMethod', k)} aria-pressed="${sh.payment === k}">${payIcon(PAY[k])}${PAY[k].label}</button>`).join('')}</div></div>`;
     if (sh.payment === 'cash') {
       const given = parseInt(sh.cashGiven || '0', 10), change = given - total;
       body += `<div class="field"><label for="f-sheet-cashGiven">客人給多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: '例如 1000（NT$）', num: true, cls: 'big num' })}${given > 0 ? `<b id="seat-change" style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${money(change)}` : `還差 ${money(-change)}`}</b>` : ''}</div>`;
@@ -6706,7 +6760,7 @@ function sheetPayment(sh) {
   if (!U.cart.length) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('shopping-bag', '購物車是空的，回到結帳畫面選商品。'), cls: 'short' });
   const total = cartTotal(U.cart), owner = activeCheckoutCoser(), mc = isMemberCardOn(owner), cur = menuCurrency();
   let body = card(`<div class="row g8 heavy sub" style="color:${isToday() ? 'var(--ink-soft)' : 'var(--orange-deep)'}">${icon('calendar', 16)}${esc(isToday() ? `記在今天・${dayText(selDay())}` : `補記在 ${dayText(selDay())}`)}</div><div class="row g8 heavy sub" id="pay-currency" style="color:${cur === 'TWD' ? 'var(--ink-soft)' : 'var(--pink-deep)'}">${icon('coins', 16)}幣別：${CUR[cur].label}（${CUR[cur].symbol}）</div>${cartLines()}${HR}<div class="row"><b class="grow">應收</b><b class="num" style="font-size:34px;font-weight:900;color:var(--pink-deep)">${mmoney(total)}</b></div>`);
-  body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${['cash', 'transfer', 'linePay', 'jkoPay', 'credit'].map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" style="--fg:${PAY[k].fg}"${act('payMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${PAY[k].label}</button>`).join('')}</div></div>`;
+  body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${['cash', 'transfer', 'linePay', 'jkoPay', 'credit'].map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" style="--fg:${PAY[k].fg}"${act('payMethod', k)} aria-pressed="${sh.payment === k}">${payIcon(PAY[k])}${PAY[k].label}</button>`).join('')}</div></div>`;
   if (sh.payment === 'cash') {
     const given = parseInt(sh.cashGiven || '0', 10); const change = given - total;
     body += `<div class="field"><label for="f-sheet-cashGiven">客人給多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: `例如 2000（${CUR[cur].symbol}）`, num: true, cls: 'big num' })}${given > 0 ? `<b style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${mmoney(change)}` : `還差 ${mmoney(-change)}`}</b>` : ''}</div>`;
@@ -6727,7 +6781,7 @@ function sheetPayment(sh) {
 function sheetSettle(sh) {
   const s = saleByID(sh.saleID);
   if (!s) return sheetFrame({ title: '登記已收到', left: tb('取消', 'closeSheet'), body: empty('search', '找不到這筆款項'), cls: 'short' });
-  const body = card(saleRow(s, true)) + `<b style="font-size:17px">用什麼方式收到的？</b>` + ['cash', 'transfer', 'linePay'].map(k => btn(PAY[k].label, 'settleWith', k, { ic: PAY[k].icon, style: `--b:${PAY[k].fg};--bs:rgba(0,0,0,.25)` })).join('');
+  const body = card(saleRow(s, true)) + `<b style="font-size:17px">用什麼方式收到的？</b>` + ['cash', 'transfer', 'linePay'].map(k => btn(PAY[k].label, 'settleWith', k, { ich: payIcon(PAY[k], 20, 2.6), style: `--b:${PAY[k].fg};--bs:rgba(0,0,0,.25)` })).join('');
   return sheetFrame({ title: '登記已收到', left: tb('取消', 'closeSheet'), body, cls: 'short' });
 }
 // 2026-12-05 定案：App 內不再登記新 Coser、不建立登入帳號、不設定／重設 Coser 密碼——帳號密碼一律由後台直接分配。
@@ -7036,7 +7090,7 @@ function bootHost() {
   select(cur);
 }
 // ================= 動作 =================
-function goSection(s) { if (s !== 'redeem') stopRedeemScan(); U.section = s; U.stack = []; U.sideCollapsed = s === 'checkout'; scrollTop(); }
+function goSection(s) { if (s !== 'redeem') stopRedeemScan(); U.section = s; U.stack = []; U.rosterMaid = null; U.sideCollapsed = s === 'checkout'; scrollTop(); }
 function push(entry) { U.stack.push(entry); scrollTop(); }
 let wantScrollTop = false;
 function scrollTop() { wantScrollTop = true; }
@@ -7102,7 +7156,7 @@ const LIVE = (() => {
   if (q === 'off') lsSet(LIVE_KEY.api, null);
   else if (q && (/^https:\/\/[^\s/]+/.test(q) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(q))) lsSet(LIVE_KEY.api, q.replace(/\/+$/, ''));
   const api = lsGet(LIVE_KEY.api);
-  return api ? { api, gen: 0, token: null, outbox: [], rejected: [], sending: false, lastError: null, notionLabel: '', refreshedAt: null, serverSync: null, refreshing: false } : null;
+  return api ? { api, gen: 0, token: null, outbox: [], rejected: [], sending: false, lastError: null, notionLabel: '', refreshedAt: null, serverSync: null, refreshing: false, stale: false } : null;
 })();
 // 還沒接的會改資料的先擋下來，請直接在 Notion 改
 // 已接：結帳、收款、錢箱、今日幣別（第一批）；商品、作品・角色、補貨盤點、會員、會員卡（第二批）；店鋪座位、女僕名冊、店鋪錢箱、座位賒帳登記已收（第三批）
@@ -7156,6 +7210,13 @@ function liveApply(tables) {
     socials: T('Coser 社群帳號').filter(x => x['CoserID'] === r['CoserID']).map(x => ({ platform: x['平台'] || '其他', custom: x['平台名稱（其他）'] || null, handle: x['帳號'], followers: x['粉絲數'] ?? null })),
     photos: [], notionPhotos: typeof r['合約照片'] === 'number' ? r['合約照片'] : 0, photosLoaded: false, hasLogin: true, createdAt: Date.parse(r['建立時間'] || '') || 0 })).filter(r => r.id);
 }
+/** 離線暫存標示（2026-12-05）：LIVE 模式且畫面顯示的是本機暫存（還原後尚未成功向後端刷新）時，
+ * 店家三頁（座位圖／會員管理／收銀對帳）頂部顯示「離線資料・最後同步 HH:MM」；刷新成功自動消失。
+ * 本機（非 LIVE）模式不顯示——那是測試模式，本來就有本機模式提示。 */
+function offlineBanner() {
+  if (!LIVE || !LIVE.stale || !LIVE.refreshedAt) return '';
+  return `<div style="margin-bottom:12px"><span class="pill" style="background:var(--orange-pale,#FDEBD3);color:var(--orange-deep,#9A5B00)">${icon('wifi-off', 13)} 離線資料・最後同步 ${clockText(LIVE.refreshedAt)}</span></div>`;
+}
 function liveSave() {
   if (!LIVE || !U.user) return;
   lsSet(LIVE_KEY.data, JSON.stringify({ user: U.user.id, savedAt: nowMs(), refreshedAt: LIVE.refreshedAt, cosers: COSERS,
@@ -7169,6 +7230,7 @@ function liveRestore(userID) {
   S.sales.memberCard = new Set(o.S.sales.memberCard || []);
   COSERS.splice(0, Infinity, ...(o.cosers || []));
   LIVE.refreshedAt = o.refreshedAt || null;
+  LIVE.stale = true; // 還原的是本機暫存：先標離線，liveRefresh 成功才清掉
   return true;
 }
 const liveSaveOutbox = () => { lsSet(LIVE_KEY.outbox, JSON.stringify(LIVE.outbox)); lsSet(LIVE_KEY.rejected, JSON.stringify(LIVE.rejected)); };
@@ -7191,11 +7253,13 @@ async function liveRefresh(force) {
     liveAccounts();
     LIVE.refreshedAt = nowMs();
     LIVE.lastError = null;
+    LIVE.stale = false;
     liveSave();
     return true;
   } catch (e) {
     if (e.status === 401) return liveExpired();
     LIVE.lastError = liveMessage(e);
+    if (LIVE.refreshedAt) LIVE.stale = true; // 有暫存可看：維持暫存並亮離線標示
     return false;
   } finally { LIVE.refreshing = false; render(); }
 }
@@ -7589,7 +7653,11 @@ const A = {
   // 女僕業績統計／結算／發薪（2026-12-05）
   statsMonth(d) { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); const [y, m] = st.month.split('-').map(Number); const dt = new Date(y, m - 1 + Number(d), 1); st.month = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; st.day = null; },
   statsOpen(maidID) { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.maidID = maidID; st.day = null; },
-  statsBack() { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.maidID = null; st.day = null; },
+  statsBack() { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.maidID = null; st.day = null; if (st.fromRoster) { const back = st.fromRoster; st.fromRoster = null; U.section = 'maids'; U.stack = []; U.rosterMaid = back; scrollTop(); } },
+  // 女僕名冊個人頁（2026-12-05 追加定案：點女僕看基本資料＋個人業績；編輯表單改從個人頁開）
+  openRosterMaid(id) { U.rosterMaid = id; },
+  rosterMaidBack() { U.rosterMaid = null; },
+  rosterMaidStats(id) { U.stats = { month: today().slice(0, 7), maidID: id, day: null, payroll: false, fromRoster: id }; U.section = 'maidStats'; U.stack = []; scrollTop(); },
   statsDay(day) { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.day = st.day === day ? null : day; },
   statsPayroll() { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.payroll = true; st.maidID = null; },
   statsPayrollBack() { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.payroll = false; },
@@ -7782,6 +7850,9 @@ const A = {
 
   // 首頁、結帳
   homeCoser(id) { U.homeCoserID = id || null; },
+  openCoserDay() { push({ type: 'coserDay' }); },
+  openProductDay() { push({ type: 'productDay' }); },
+  openCoserDayDetail(id) { push({ type: 'coserDayDetail', id }); },
   themeFilter(id) { U.themeFilter = !id || U.themeFilter === id ? null : id; },
   toggleSide() { U.sideCollapsed = !U.sideCollapsed; },
   addCart(id) { const p = productByID(id); if (p) addToCart(p); },
