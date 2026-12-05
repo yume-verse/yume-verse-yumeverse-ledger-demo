@@ -4021,7 +4021,7 @@ const isCoserUser = () => U.user?.role === 'coser';
 // 帳號角色（2026-11-02）：company＝Coser 管理帳號（原公司管理員）、maidManager＝女僕管理、shopManager＝店鋪管理、coser
 const ROLE = {
   company: { label: 'Coser 管理', icon: 'building-2', initial: '管', summary: '可以依日期對帳、管理 Coser 名冊，查看服裝狀態與預約紀錄。記帳、商品庫存、預約、會員由各 Coser 自己管理。' },
-  maidManager: { label: '女僕管理', icon: 'coffee', initial: '僕', summary: '管店裡的營業額：依日期看營業額和各女僕業績、收銀對帳（錢箱、待收款項）、維護女僕名冊和價格。不操作座位。' },
+  maidManager: { label: '女僕管理', icon: 'coffee', initial: '僕', summary: '管店裡的營業額：依日期看營業額和各女僕業績、收銀對帳（錢箱）、維護女僕名冊和價格。不操作座位。' },
   shopManager: { label: '店鋪管理', icon: 'armchair', initial: '店', summary: '可以操作店鋪座位：點空位入座計時 90 分鐘（可以帶客人的會員編號，客人 App 會看到自己的座位），已入座的座位可以加購（女僕的表演、拍立得、豪華照片組）、續座、結帳。其他功能待補充。' },
   coser: { label: 'Coser', icon: 'user-round', initial: 'C', summary: '可以記帳、管理自己的商品和庫存、預約服裝和場地、查看自己的銷售。' }
 };
@@ -4048,7 +4048,7 @@ const carrierNorm = v => (v || '').trim().toUpperCase();
 const carrierValid = v => { const c = carrierNorm(v); return !c || CARRIER_RE.test(c); };
 const SEAT_PRICE_TEXT = `開桌 90 分鐘 ${'NT$'}200・續座 1 小時 ${'NT$'}200・續座 30 分鐘 ${'NT$'}100`;
 const extLabel = m => m === 60 ? '1 小時' : `${m} 分鐘`;
-const SEAT_PAY = ['cash', 'transfer', 'linePay', 'credit']; // 跟 Coser 收款一樣四種（2026-11-03）；賒帳要填客人名字
+const SEAT_PAY = ['cash', 'transfer', 'linePay']; // 2026-12-05 定案：賒帳廢除，座位結帳只剩三種（PAY 的 credit 只供歷史紀錄顯示）
 // LINE Pay 固定收款連結（夢次元 Yume Verse；固定式，金額由付款人輸入；2026-11-19 Yume 提供）
 // 座位結帳選 LINE Pay 時，用這個連結產生 QR Code 並提供「開啟 LINE Pay 付款頁」按鈕；全站只放這一份，要換連結改這裡（2026-11-20）
 const LINE_PAY_URL = 'https://qrcodepay.line.me/qr/payment/HRWzUD4zbOuKOdBosAmGllNFOZwSPQnDCwYQYUTP2g00UTOL5wtgHuhhVo1BbZNl';
@@ -4177,7 +4177,12 @@ function shopSummary(day) {
   const total = list.reduce((n, r) => n + r.total, 0), receivable = list.filter(r => r.payment === 'credit').reduce((n, r) => n + r.total, 0);
   const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
   const seatFees = list.reduce((n, r) => n + (r.seatFee ?? 0), 0);
-  return { day, list, total, seatFees, addOnTotal: total - seatFees, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
+  // 加購拆兩類（2026-12-05）：個人互動＝女僕抽 80% 的品項照名單分（後端 SHARE 是單一來源）；座位加購沒有類別欄位，只能照名單對應，其餘算基礎加購
+  const PERSONAL_ADDON_NAMES = ['信紙', '告白信紙', '送餐儀式', '付費訊息'];
+  const personalAddOns = list.flatMap(r => r.addOns).filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
+  // 已收款照方式拆（固定三列）：結帳方式是三種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進三列
+  const received = ['cash', 'transfer', 'linePay'].map(k => { const hit = list.filter(r => r.payment === k || (r.payment === 'credit' && r.settledPayment === k)); return { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) }; });
+  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
 const shopCashIncome = day => shopCheckoutsOn(day).filter(r => r.payment === 'cash').reduce((n, r) => n + r.total, 0)
@@ -4444,8 +4449,8 @@ function tabsFor() {
     default: return ['home', 'checkout', 'inventory', 'bookings', 'more'];
   }
 }
-// 女僕端（2026-11-12）：有簽約當女僕的 Coser 帳號多一組分頁
-const MAID_SECTIONS = ['mHome', 'mSched', 'mGuests', 'mMsg', 'mMe'];
+// 女僕端（2026-11-12）：有簽約當女僕的 Coser 帳號多一組分頁；2026-12-05 起加 redeem（兌換道具）——女僕個人帳號也能核銷客人道具，跟店鋪／女僕管理同一個端點，核銷後資料庫一律標示已兌換
+const MAID_SECTIONS = ['mHome', 'mSched', 'mGuests', 'mMsg', 'mMe', 'redeem'];
 const moreSectionsFor = () => sectionsFor().filter(s => !tabsFor().includes(s) && s !== 'more');
 const SEC_ICON = { redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
 const SEC_GROUP = { redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
@@ -4531,10 +4536,11 @@ const primaryLabel = (t, ic) => `<span class="btn primary">${icon(ic, 20, 2.6)}<
 
 function dayPicker(title = '日期', arrows = true) {
   const d = selDay(); const label = dayInfo(d)?.label;
+  const cap = title ? (isToday() ? `${title}・今天` : title) : ''; // title 傳空字串＝不顯示標籤（2026-12-05 女僕管理拿掉「營業日期」）
   return `<div class="stack g8"><div class="daypick">
     ${arrows ? `<button class="arrow"${act('dayShift', -1)} aria-label="前一天">${icon('chevron-left', 22, 3)}</button>` : ''}
     <button class="mid"${act('openCalendar')}><span style="color:var(--pink)">${icon('calendar', 22)}</span>
-      <span class="grow" style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="cap bold soft">${esc(isToday() ? `${title}・今天` : title)}</span>
+      <span class="grow" style="display:flex;flex-direction:column;gap:1px;min-width:0">${cap ? `<span class="cap bold soft">${esc(cap)}</span>` : ''}
       <b class="ellip" style="font-size:17px;font-weight:900">${esc(dayText(d))}</b>
       ${label ? `<span class="cap bold ellip" style="color:var(--pink-deep)">${esc(label)}</span>` : ''}</span>
       ${arrows ? '' : `<span class="cap bold" style="color:var(--pink)">選日期</span>`}<span class="soft chev">${icon('chevron-down', 16, 2.8)}</span></button>
@@ -4714,7 +4720,7 @@ function viewLiveLogin() {
 function badgeFor(s) {
   const u = U.user;
   switch (s) {
-    case 'home': return outstandingSales(u).length;
+    case 'home': return 0; // 2026-12-05：賒帳廢除，首頁不再用待收款項數當徽章
     case 'checkout': return cartCount();
     case 'inventory': return isCoserUser() ? lowStockProducts(u).length : 0;
     case 'bookings': return activeLoans(u).filter(l => { const st = dueState(l); return isOverdue(st) || isDueSoon(st); }).length;
@@ -4820,8 +4826,7 @@ function viewCompanyHome() {
   const tiles = [
     numTile(cid == null ? `${dn}公司收入` : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'),
     numTile('交易筆數', `${s.transactionCount} 筆`, 'var(--ink)', '#fff'),
-    cid == null ? numTile('錢箱', cashT, cashFg, 'var(--green-pale)') : numTile('售出件數', `${s.itemCount} 件`, 'var(--ink)', '#fff'),
-    numTile(`${dn}待收`, money(s.outstanding, s.currency), s.outstanding > 0 ? 'var(--orange-deep)' : 'var(--ink)', s.outstanding > 0 ? 'var(--orange-pale)' : '#fff')
+    cid == null ? numTile('錢箱', cashT, cashFg, 'var(--green-pale)') : numTile('售出件數', `${s.itemCount} 件`, 'var(--ink)', '#fff')
   ].join('');
   let ranking = '';
   if (cid == null) {
@@ -4829,7 +4834,7 @@ function viewCompanyHome() {
     if (rows.length > 1) ranking = card(stitle(isToday() ? '各 Coser 今天收入' : '各 Coser 當天收入') + rows.map(r => `<button class="todo"${act('homeCoser', r.coser.id)}>${avatar(r.coser, 40)}<span class="grow"><b>${esc(r.coser.shortName)}</b><span class="cap soft">${r.transactionCount} 筆・${r.itemCount} 件</span></span><b class="num" style="color:var(--pink-deep);font-size:16px">${money(r.companySales, cur)}</b><span class="soft">${icon('chevron-right', 16, 3)}</span></button>`).join(''));
   }
   const todos = [];
-  if (outstanding.length) todos.push({ sec: 'reconcile', ic: 'file-text', t: `待收款項 ${outstanding.length} 筆`, d: '收到後到對帳頁登記', fg: 'var(--orange-deep)' });
+  // 2026-12-05：賒帳廢除，原「待收款項」待辦已移除
   if (cid == null) {
     const od = overdueLoans(u); if (od.length) todos.push({ sec: 'costumes', ic: 'triangle-alert', t: `逾期未還 ${od.length} 套`, d: unique(od.map(l => l.renter.name)).join('、'), fg: 'var(--danger)', before: 'filter:overdue' });
     const ds = dueSoonLoans(u); if (ds.length) todos.push({ sec: 'costumes', ic: 'bell', t: `今明兩天要歸還 ${ds.length} 套`, d: unique(ds.map(l => l.renter.name)).join('、'), fg: 'var(--blue)', before: 'filter:onLoan' });
@@ -4849,7 +4854,6 @@ const todoRow = (ic, t, d, fg) => `<span class="todo" style="--fg:${fg}"><span c
 function paymentBreakdown(s) {
   const rows = [['現金', s.byMethod.cash || 0, PAY.cash.fg], ['轉帳', s.byMethod.transfer || 0, PAY.transfer.fg], ['LINE Pay', s.byMethod.linePay || 0, PAY.linePay.fg]];
   if (s.unrecorded > 0) rows.push([UNRECORDED.label, s.unrecorded, UNRECORDED.fg]);
-  rows.push(['賒帳待收', s.outstanding, PAY.credit.fg]);
   const total = Math.max(1, rows.reduce((n, r) => n + r[1], 0));
   return stitle('收款方式') + rows.map(([t, a, fg]) => `<div class="stack" style="gap:4px"><div class="row"><span class="grow bold sub">${esc(t)}</span><b class="sub num">${money(a, s.currency)}</b></div><div class="bar" style="--fg:${fg}"><i style="width:${a === 0 ? 0 : Math.max(2, a / total * 100)}%"></i></div></div>`).join('');
 }
@@ -4862,7 +4866,6 @@ function viewCoserHome() {
   const vn = upcomingBookings(u), cn = activeLoans(u); const dn = isToday() ? '今天' : '這天';
   const tiles = [mtile(`${dn}商品收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'), mtile(`${dn}售出`, `${s.itemCount} 件`, 'var(--ink)', '#fff')];
   if (s.personalSales > 0) tiles.push(mtile('個人互動收入', money(s.personalSales, s.currency), 'var(--ink-soft)', '#fff'));
-  if (s.outstanding > 0) tiles.push(mtile('賒帳待收', money(s.outstanding, s.currency), 'var(--orange-deep)', 'var(--orange-pale)'));
   const html = [
     `<div class="row" style="gap:14px">${avatar(c, 54)}<div class="grow"><div class="t-big">嗨，${esc(c?.shortName ?? u.displayName)}</div><div class="sub bold soft">${hasProducts ? '今天也一起把帳記清楚' : '先新增商品，就可以開始記帳'}</div></div></div>`,
     card(dayPicker('記帳日期') + currencySwitch() + (hasProducts ? jump('checkout', primaryLabel(cartCount() > 0 ? `繼續記帳（購物車 ${cartCount()} 件）` : '開始記帳', 'shopping-bag')) : jump('inventory', primaryLabel('新增第一個商品', 'plus'))) + testNotice()),
@@ -4980,7 +4983,6 @@ function viewReconcile() {
   if (s.personalSales > 0) tiles.push(mtile('個人互動收入（不列公司損益）', m(s.personalSales), 'var(--ink-soft)'));
   for (const k of ['cash', 'transfer', 'linePay']) tiles.push(mtile(PAY[k].label, m(s.byMethod[k] || 0), PAY[k].fg));
   if (s.unrecorded > 0) tiles.push(mtile(UNRECORDED.label, m(s.unrecorded), UNRECORDED.fg));
-  tiles.push(mtile('當天待收', m(s.outstanding), s.outstanding > 0 ? 'var(--orange-deep)' : 'var(--ink)', s.outstanding > 0 ? 'var(--orange-pale)' : 'var(--cream)'));
   const html = [
     dayPicker('對帳日期') + currencySwitch(),
     card(stitle('現金箱') + `<div class="cap soft">錢箱每位 Coser 每天各一個，金額用那天的今日幣別（${CUR[ccur].label}）。只有明確記為「現金」的收款會算進錢箱；收款方式沒記的不算。</div>` +
@@ -4990,7 +4992,7 @@ function viewReconcile() {
       (s.currency !== 'TWD' ? `<div class="notice">${icon('info', 14)}目前合計的是${CUR[s.currency].label}（${CUR[s.currency].symbol}）。</div>` : '') +
       (s.otherCurrencyCount > 0 ? `<div class="notice">${icon('info', 14)}另有 ${s.otherCurrencyCount} 筆其他幣別的交易沒算進這個合計，可以在上面切換幣別。</div>` : '') +
       (inf && (inf.label || inf.note) ? `<div class="cap soft">${esc([inf.label, inf.note].filter(Boolean).join('：'))}</div>` : '')),
-    card(stitle('待收款項（所有日期）', out.length, 'var(--orange-deep)') + (out.length ? out.map(x => `<div class="stack g8">${saleRow(x, true)}<button class="cbtn green" style="align-self:flex-end"${act('openSettle', x.id)}>登記已收到</button></div>`).join(HR) : empty('circle-check', '沒有待收的款項'))),
+    // 2026-12-05：原「待收款項」卡隨賒帳廢除移除（歷史待收資料保留在後端）
     card(stitle('當天交易明細', daySales.length) + (daySales.length ? joinRows(daySales, x => saleRow(x)) : empty('inbox', '這天還沒有交易')))
   ].join('');
   return { title: '收銀對帳', html, cls: 'narrowcol' };
@@ -5002,7 +5004,6 @@ function viewSalesHistory() {
   const others = activeDays(u).filter(d => d !== day).slice(0, 14);
   const tiles = [mtile('商品收入', money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'), mtile('App 售出件數', `${s.itemCount} 件`)];
   if (s.personalSales > 0) tiles.push(mtile('個人互動收入', money(s.personalSales, s.currency), 'var(--ink-soft)'));
-  if (s.outstanding > 0) tiles.push(mtile('賒帳待收', money(s.outstanding, s.currency), 'var(--orange-deep)', 'var(--orange-pale)'));
   const html = [dayPicker() + currencySwitch(), `<div class="tiles">${tiles.join('')}</div>`,
     card(stitle('交易紀錄', list.length) + (list.length ? joinRows(list, x => saleRow(x)) : empty('inbox', '這天還沒有你的交易'))),
     others.length ? card(stitle('其他有記帳的日子') + others.map(d => { const r = reconcile(d, u); return `<button class="row" style="min-height:48px;width:100%"${act('pickDay', d)}><span class="grow"><b class="sub" style="display:block">${esc(relDay(d))}</b><span class="cap soft">${r.transactionCount} 筆・${r.itemCount} 件</span></span><b class="sub num" style="color:var(--pink-deep)">${money(r.companySales + r.personalSales, r.currency)}</b><span class="soft">${icon('chevron-right', 16, 3)}</span></button>`; }).join(HR)) : ''
@@ -5445,26 +5446,25 @@ const scPayText = r => !r.payment ? '不用收錢' : r.payment === 'credit' ? (r
 const scItemsText = r => [...(r.seatFee ? [`座位費 ${money(r.seatFee)}`] : []), ...r.addOns.map(a => `${a.maidName}・${a.name}${a.quantity > 1 ? ` ×${a.quantity}` : ''}`)].join('、') || '沒有加購';
 const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${clockText(r.closedAt)}・${esc(scPayText(r))}${r.debtor ? `・${esc(r.debtor)}` : ''}</span></div><b class="num">${money(r.total)}</b></div>`;
 function viewMaidHome() {
-  const day = selDay(), s = shopSummary(day), out = shopOutstanding();
-  let html = dayPicker('營業日期', false);
-  html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span><span class="cap bold soft" id="maid-home-split">座位費 ${money(s.seatFees)}・加購 ${money(s.addOnTotal)}</span>${HR}${info('已收（現金、轉帳、LINE Pay）', money(s.paid))}${info('記成應收（賒帳）', money(s.receivable), s.receivable ? 'var(--orange-deep)' : '')}<div class="cap soft row g8">${icon('info', 14)}營業額＝座位費＋加購。</div>`);
+  const day = selDay(), s = shopSummary(day);
+  let html = dayPicker('', false);
+  html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span>${info('座位費', money(s.seatFees))}${info('基礎加購', money(s.basicAddOns))}${info('個人互動', money(s.personalAddOns))}${HR}<div class="row" id="maid-home-paid"><b class="sub grow">已收款</b><b class="sub num">${money(s.paid)}</b></div>${s.received.map(x => info(PAY[x.payment].label, money(x.amount))).join('')}`);
   html += card(stitle(isToday() ? '各女僕今天業績' : '各女僕當天業績', s.maids.length) + (s.maids.length ? joinRows(s.maids, r => `<div class="row" id="maid-row-${esc(r.maidID)}" style="min-height:52px"><i class="dot" style="background:#${r.colorHex}"></i><div class="grow stack" style="gap:2px"><span class="row g8"><b>${esc(r.name)}</b>${creditPill(maidCoserOf(r.maidID))}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${r.q[k] || 0}`).join('・')}</span></div><b class="num">${money(r.amount)}</b></div>`) : empty('user-round', '這天還沒有加購')));
-  if (s.payments.length) html += card(stitle('收款方式') + s.payments.map(x => `<div class="row" style="min-height:40px"><span style="color:${PAY[x.payment].fg};display:flex">${icon(PAY[x.payment].icon, 18)}</span><b class="sub">${x.payment === 'credit' ? '賒帳（記應收）' : PAY[x.payment].label}</b><span class="cap soft">${x.count} 筆</span><span class="grow"></span><b class="num">${money(x.amount)}</b></div>`).join(''));
-  html += card(stitle('待處理') + (out.length ? `<button class="row" id="maid-home-outstanding" style="width:100%;min-height:44px;color:var(--orange-deep)"${act('jump', 'reconcile')}>${icon('file-text', 18)}<b class="grow" style="text-align:left">待收款項 ${out.length} 筆（${money(out.reduce((n, r) => n + r.total, 0))}）</b>${icon('chevron-right', 18, 3)}</button>` : empty('circle-check', '沒有待收款項')));
+  // 2026-12-05：原「收款方式」卡併入上方總覽（已收款底下三列）；原「待處理／待收款項」卡隨賒帳廢除移除
   html += card(stitle('最近座位結帳', s.list.length) + (s.list.length ? s.list.slice(0, 5).map(scRow).join(HR) + (s.list.length > 5 ? link('看全部（收銀對帳）', 'jump', 'reconcile') : '') : empty('armchair', '這天還沒有座位結帳')));
   return { title: '營業額', cls: 'narrowcol', html: html + testNotice() };
 }
 function viewShopReconcile() {
-  const day = selDay(), box = shopCashBox(day), income = shopCashIncome(day), exp = shopExpected(day), diff = shopDiff(day), out = shopOutstanding(), list = shopCheckoutsOn(day);
-  const cashRow = (t, v, kind) => `<button class="row" id="shop-cash-${kind}" style="padding:12px;min-height:50px;border-radius:12px;background:var(--cream);width:100%"${act('openShopCash', kind)}><span class="grow bold sub">${t}</span><b style="color:${v == null ? 'var(--pink)' : 'var(--ink)'}">${v == null ? '點這裡填' : money(v)}</b>${icon('chevron-right', 16, 3)}</button>`;
+  const day = selDay(), box = shopCashBox(day), income = shopCashIncome(day), exp = shopExpected(day), diff = shopDiff(day), list = shopCheckoutsOn(day);
+  const cashRow = (t, v, kind) => `<button class="row" id="shop-cash-${kind}" style="padding:12px;min-height:50px;border-radius:12px;background:var(--cream);width:100%"${act('openShopCash', kind)}><span class="grow bold sub">${t}</span><b style="color:${v == null ? 'var(--pink)' : 'var(--ink)'}">${v == null ? '（未填）' : money(v)}</b>${icon('chevron-right', 16, 3)}</button>`;
   let vt, vfg, vbg;
-  if (diff == null) { vt = exp == null ? '輸入起始現金和實點後，自動算差額' : '輸入收攤實點後，自動算差額'; vfg = 'var(--ink-soft)'; vbg = 'var(--gray-pale)'; }
+  if (diff == null) { vt = exp == null ? '輸入起始現金和實點後，自動算差額' : '輸入下班前清點後，自動算差額'; vfg = 'var(--ink-soft)'; vbg = 'var(--gray-pale)'; }
   else { vt = diff === 0 ? '✓ 現金完全相符' : diff > 0 ? `多 ${money(diff)}` : `少 ${money(-diff)}`; vfg = diff === 0 ? 'var(--green-deep)' : 'var(--orange-deep)'; vbg = diff === 0 ? 'var(--green-pale)' : 'var(--orange-pale)'; }
-  let html = dayPicker('營業日期', false);
-  html += card(stitle('現金箱') + `<div class="cap soft">店裡整天一個錢箱。只有「現金」收款（含當天用現金收回的賒帳）算進錢箱。</div>` + cashRow('起始現金', box.opening, 'opening')
+  let html = dayPicker('', false);
+  html += card(stitle('現金箱') + cashRow('起始現金', box.opening, 'opening')
     + `<div class="row"><span class="grow sub">＋ 當天現金收入</span><b class="num">${money(income)}</b></div>${HR}<div class="row"><b class="grow">應有現金</b><b class="num" id="shop-expected">${exp == null ? '先填起始現金' : money(exp)}</b></div>`
-    + cashRow('收攤實點現金', box.actual, 'actual') + `<div class="row" id="shop-cash-diff" style="padding:12px;border-radius:12px;background:${vbg};color:${vfg};font-weight:900;justify-content:center">${vt}</div>`);
-  html += card(stitle('待收款項（所有日期）', out.length, 'var(--orange-deep)') + (out.length ? out.map(r => `<div class="stack g8" id="outstanding-${esc(r.id)}"><div class="row" style="align-items:flex-start"><div class="grow stack" style="gap:2px"><b>${esc(r.debtor || '（沒填名字）')}</b><span class="cap soft">${esc(relDay(scDay(r)))} ${clockText(r.closedAt)}・座位 ${esc(r.seatID)}</span><span class="cap soft">${esc(scItemsText(r))}</span></div><b class="num" style="color:var(--orange-deep)">${money(r.total)}</b></div><button class="cbtn green" style="align-self:flex-end" id="settle-${esc(r.id)}"${act('askShopSettle', r.id)}>登記已收到</button></div>`).join(HR) : empty('circle-check', '沒有待收款項')));
+    + cashRow('下班前清點', box.actual, 'actual') + `<div class="row" id="shop-cash-diff" style="padding:12px;border-radius:12px;background:${vbg};color:${vfg};font-weight:900;justify-content:center">${vt}</div>`);
+  // 2026-12-05：原「待收款項」卡隨賒帳廢除整項移除（歷史賒帳資料保留在後端）
   html += card(stitle('當天座位結帳', list.length) + (list.length ? list.map(scRow).join(HR) : empty('armchair', '這天還沒有座位結帳')));
   return { title: '收銀對帳', cls: 'narrowcol', html: html + testNotice() };
 }
@@ -5596,7 +5596,7 @@ function sheetSlot(sh) {
 function sheetCredit(sh) {
   const m = seatBoard().maids.find(x => x.id === sh.maidID); if (!m) return '';
   const ev = creditEvents(m.coserID);
-  let body = card(`<div class="row"><b class="grow">${esc(m.name)}</b><b style="font-size:28px" class="num" id="credit-score">${creditScore(m.coserID)}</b></div><div class="cap soft">信用分＝100＋所有紀錄（最低 0、最高 100）。班前 24 小時內請假 −5、4 小時內 −10、未到 −20。</div>`
+  let body = card(`<div class="row"><b class="grow">${esc(m.name)}</b><b style="font-size:28px" class="num" id="credit-score">${creditScore(m.coserID)}</b></div>` // 2026-12-05 定案：拿掉「分數計算方式」說明；分數本身與下方更正功能保留
     + (ev.length ? ev.map(e => `<div class="row cap" style="min-height:36px"><span class="grow stack" style="gap:2px"><b class="sub">${esc(e.kind)}</b><span class="soft">${esc(dayKey(new Date(e.at)))} ${clockText(e.at)}・${esc(e.note || '')}・${esc(accountName(e.by))}</span></span><b style="color:${e.points < 0 ? 'var(--orange-deep)' : 'var(--green-deep)'}">${e.points > 0 ? '+' : ''}${e.points}</b></div>`).join(HR) : empty('circle-check', '沒有紀錄')));
   body += card(stitle('更正、預約放鳥') + `<div class="row g8">${['更正', '預約放鳥'].map(k => `<button class="chip${sh.kind === k ? ' on' : ''}"${act('creditKind', k)}>${k}</button>`).join('')}</div>`
     + `<div class="field"><label for="f-sheet-points">分數（扣分填負數，例如 -20；更正加回填正數）</label>${inp('sheet.points', { ph: '例如 -20 或 20', type: 'text' })}</div>`
@@ -6424,16 +6424,15 @@ function sheetSeatBind(sh) {
 // LINE Pay（2026-11-20）：選了顯示店家收款 QR（用 LINE_PAY_URL 固定連結產生），客人掃描並輸入相同金額付款；店員確認收到才按「已收款，完成結帳」。
 function sheetSeatPay(sh) {
   if (sh.finished) {
-    const r = sh.finished, paid = r.payment !== 'credit', n = r.addOns.reduce((k, a) => k + a.quantity, 0);
+    const r = sh.finished, n = r.addOns.reduce((k, a) => k + a.quantity, 0);
     let d = `座位 ${r.seatID}`; if (r.payment) d += `・${PAY[r.payment].label}`; if (n) d += `・加購 ${n} 件`; if (r.debtor) d += `・${r.debtor}`; if (r.memberID) d += `・會員 ${memberNoText(r.memberID)}`; if (r.carrier) d += `・載具 ${r.carrier}`;
-    const title = r.total === 0 ? '結帳完成' : paid ? '收款完成' : '已記成應收';
-    const body = `<div class="success" id="seat-pay-done"><span class="mark" style="--b:${paid ? 'var(--green)' : 'var(--orange)'}">${icon(paid ? 'check' : 'file-text', 40, 3)}</span><div class="t-big" style="font-size:28px">${title}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(r.total)}</div><div class="sub bold soft">${esc(d)}</div><div class="cap soft">座位已經空出來了。</div></div>`;
+    const title = r.total === 0 ? '結帳完成' : '收款完成';
+    const body = `<div class="success" id="seat-pay-done"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">${title}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(r.total)}</div><div class="sub bold soft">${esc(d)}</div><div class="cap soft">座位已經空出來了。</div></div>`;
     return sheetFrame({ title: '完成', body, footer: btn('完成', 'closeSheet', null, { ic: 'arrow-right', cls: 'seat-pay-finish' }), cls: 'short' });
   }
   const ss = seatSession(sh.id);
   if (!ss) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('armchair', `${sh.id} 目前是空位`), cls: 'short' });
   const total = seatTotal(ss), lv = seatLevel(seatRemain(ss));
-  const needsName = total > 0 && sh.payment === 'credit' && !(sh.debtor || '').trim();
   const carrierBad = total > 0 && !carrierValid(sh.carrier);
   const feeLines = seatFeeLines(ss).map(([t, v], i) => `<div class="row" id="seat-fee-line-${i}"><div class="grow"><div class="bold sub">座位費・${esc(t)}</div></div><b class="num">${money(v)}</b></div>`).join('');
   const lines = feeLines + (ss.addOns.length ? ss.addOns.map(a => `<div class="row"><div class="grow"><div class="bold sub">${esc(`${a.maidName}・${a.name}`)}</div><div class="cap soft num">${money(a.unitPrice)} × ${a.quantity}</div></div><b class="num">${money(a.unitPrice * a.quantity)}</b></div>`).join('') : `<div class="sub soft">沒有加購。</div>`);
@@ -6441,26 +6440,25 @@ function sheetSeatPay(sh) {
   if (total > 0) {
     // 載具（2026-12-04，只記錄）：在選收款方式之前先刷／輸入；存進結帳紀錄，不即時開立電子發票。可略過。
     body += `<div class="field"><label for="f-sheet-carrier">載具（選填，客人的手機條碼）</label><div class="row g8"><span class="grow">${inp('sheet.carrier', { ph: '例如 /AB12C+3', cls: carrierBad ? 'bad' : '' })}</span><button class="cbtn ghost seat-carrier-scan"${act('seatCarrierScan')}>${icon('camera', 16)}${sh.carrierScan ? '停止掃描' : '掃描載具'}</button></div>${sh.carrierScan ? '<video id="seat-carrier-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}${carrierBad ? '<div class="cap bold" style="color:var(--danger)">格式不對：要是「/」開頭加 7 碼（數字、大寫英文字母或 . + -）。</div>' : '<div class="cap soft">先刷載具再選收款方式；沒有載具可以直接略過。這一步只記錄，不會即時開立發票。</div>'}</div>`;
-    body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${SEAT_PAY.map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" id="seat-pay-${k}" style="--fg:${PAY[k].fg}"${act('seatPayMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${k === 'credit' ? '賒帳（記應收）' : PAY[k].label}</button>`).join('')}</div></div>`;
+    body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${SEAT_PAY.map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" id="seat-pay-${k}" style="--fg:${PAY[k].fg}"${act('seatPayMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${PAY[k].label}</button>`).join('')}</div></div>`;
     if (sh.payment === 'cash') {
       const given = parseInt(sh.cashGiven || '0', 10), change = given - total;
       body += `<div class="field"><label for="f-sheet-cashGiven">客人給多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: '例如 1000（NT$）', num: true, cls: 'big num' })}${given > 0 ? `<b id="seat-change" style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${money(change)}` : `還差 ${money(-change)}`}</b>` : ''}</div>`;
     }
-    if (sh.payment === 'credit') body += `<div class="field"><label for="f-sheet-debtor">客人名字或聯絡方式（必填）</label>${inp('sheet.debtor', { ph: '例如 小雪・IG @snow', cls: needsName ? 'bad' : '' })}</div>`;
     if (sh.payment === 'linePay') body += `<div class="stack g8"><b class="sub">請客人掃描 QR Code，並輸入相同金額付款。</b><div class="qr" id="seat-linepay-qr" role="img" aria-label="LINE Pay 收款 QR code">${qrSvg(LINE_PAY_URL)}<div class="sub heavy" style="text-align:center;margin-top:8px">${LINE_PAY_MERCHANT}</div></div><a class="btn secondary" style="text-decoration:none;--b:var(--line-pay)" href="${LINE_PAY_URL}" target="_blank" rel="noopener">${icon('arrow-up-right', 20, 2.6)}<span>開啟 LINE Pay 付款頁</span></a><div class="cap soft">客人付完款，確認收到再按下方「已收款，完成結帳」。</div></div>`;
     // 2026-11-10：店鋪會員（選填），消費記在這位會員名下。現場通常問客人電話：輸入電話（完整號碼）或會員編號都可以
     body += seatMemberField(sh, 'seatMemberPick');
   }
   const memberBad = total > 0 && !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
-  body += btn(total === 0 ? '確認結帳（不用收錢）' : sh.payment === 'credit' ? `記成應收 ${money(total)}` : sh.payment === 'linePay' ? '已收款，完成結帳' : `確認收款 ${money(total)}`, 'seatDoCheckout', null, { ic: 'check', dis: needsName || memberBad || carrierBad, cls: 'seat-confirm' })
+  body += btn(total === 0 ? '確認結帳（不用收錢）' : sh.payment === 'linePay' ? '已收款，完成結帳' : `確認收款 ${money(total)}`, 'seatDoCheckout', null, { ic: 'check', dis: memberBad || carrierBad, cls: 'seat-confirm' })
     + `<div class="cap soft">座位費：這桌開桌 ${money(ss.openFee ?? SEAT_FEE_OPEN)}（${ss.openedBy === 'guest-app' ? `客人 App 選 ${ss.openFee >= 520 ? '520 女僕套餐' : ss.openFee >= 300 ? '300 方案' : '200 方案'}` : `店員開桌・${seatPlanOf(ss.openFee ?? 0).label}`}）・續座 1 小時 ${money(200)}・續座 30 分鐘 ${money(100)}。${lv === 'overtime' ? '已超時，超時不另外加收。' : ''}</div>` + testNotice();
   return sheetFrame({ title: '收款', left: tb('返回', 'seatPayBack'), body });
 }
 
 // ----- 女僕管理帳號：錢箱、女僕表單（2026-11-05） -----
 function sheetShopCash(sh) {
-  const t = sh.kind === 'opening' ? '起始現金' : '收攤實點現金';
-  const body = `<b>${esc(relDay(selDay()))}</b><div class="sub soft">${sh.kind === 'opening' ? '開店前錢箱裡的找零金額。' : '收攤後把錢箱裡的現金全部點一遍。'}</div><div class="field">${inp('sheet.amount', { ph: '例如 2000（NT$）', num: true, cls: 'big num', enter: 'saveShopCash' })}</div>` + btn('儲存', 'saveShopCash', null, { ic: 'check', dis: sh.amount === '', cls: 'shop-cash-save' });
+  const t = sh.kind === 'opening' ? '起始現金' : '下班前清點';
+  const body = `<b>${esc(relDay(selDay()))}</b><div class="sub soft">${sh.kind === 'opening' ? '開店前錢箱裡的找零金額。' : '下班前把錢箱裡的現金全部點一遍。'}</div><div class="field">${inp('sheet.amount', { ph: '例如 2000（NT$）', num: true, cls: 'big num', enter: 'saveShopCash' })}</div>` + btn('儲存', 'saveShopCash', null, { ic: 'check', dis: sh.amount === '', cls: 'shop-cash-save' });
   return sheetFrame({ title: t, left: tb('取消', 'closeSheet'), body, cls: 'short' });
 }
 function sheetMaidForm(sh) {
@@ -6499,29 +6497,27 @@ function sheetCalendar(sh) {
 // ----- 收款 -----
 function sheetPayment(sh) {
   if (sh.finished) {
-    const s = sh.finished; const paid = s.status === 'paid';
+    const s = sh.finished;
     let d = `${payOf(s).label}・${saleItems(s)} 件`;
     if (s.day !== today()) d += `・記在 ${dayText(s.day)}`; if (s.debtor) d += `・${s.debtor}`; if (s.memberID) d += `・會員 ${memberNoText(s.memberID)}`;
-    const body = `<div class="success"><span class="mark" style="--b:${paid ? 'var(--green)' : 'var(--orange)'}">${icon(paid ? 'check' : 'file-text', 40, 3)}</span><div class="t-big" style="font-size:28px">${paid ? '收款完成' : '已記成應收'}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total, s.currency)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
+    const body = `<div class="success"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">收款完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total, s.currency)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
     return sheetFrame({ title: '完成', body, footer: btn('下一位客人', 'closeSheet', null, { ic: 'arrow-right' }), cls: 'short' });
   }
   if (!U.cart.length) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('shopping-bag', '購物車是空的，回到結帳畫面選商品。'), cls: 'short' });
   const total = cartTotal(U.cart), owner = activeCheckoutCoser(), mc = isMemberCardOn(owner), cur = menuCurrency();
-  const needsName = sh.payment === 'credit' && !(mc && coserMemberLookup(U.cartMember, U.cartMemberPick).st === 'ok') && !U.cartDebtor.trim();
   let body = card(`<div class="row g8 heavy sub" style="color:${isToday() ? 'var(--ink-soft)' : 'var(--orange-deep)'}">${icon('calendar', 16)}${esc(isToday() ? `記在今天・${dayText(selDay())}` : `補記在 ${dayText(selDay())}`)}</div><div class="row g8 heavy sub" id="pay-currency" style="color:${cur === 'TWD' ? 'var(--ink-soft)' : 'var(--pink-deep)'}">${icon('coins', 16)}幣別：${CUR[cur].label}（${CUR[cur].symbol}）</div>${cartLines()}${HR}<div class="row"><b class="grow">應收</b><b class="num" style="font-size:34px;font-weight:900;color:var(--pink-deep)">${mmoney(total)}</b></div>`);
-  body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${['cash', 'transfer', 'linePay', 'credit'].map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" style="--fg:${PAY[k].fg}"${act('payMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${k === 'credit' ? '賒帳（記應收）' : PAY[k].label}</button>`).join('')}</div></div>`;
+  body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${['cash', 'transfer', 'linePay'].map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" style="--fg:${PAY[k].fg}"${act('payMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${PAY[k].label}</button>`).join('')}</div></div>`;
   if (sh.payment === 'cash') {
     const given = parseInt(sh.cashGiven || '0', 10); const change = given - total;
     body += `<div class="field"><label for="f-sheet-cashGiven">客人給多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: `例如 2000（${CUR[cur].symbol}）`, num: true, cls: 'big num' })}${given > 0 ? `<b style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${mmoney(change)}` : `還差 ${mmoney(-change)}`}</b>` : ''}</div>`;
   }
-  if (sh.payment === 'credit') body += `<div class="field"><label for="f-cartDebtor">${mc ? '客人名字或聯絡方式（沒有會員編號時必填）' : '客人名字或聯絡方式（必填）'}</label>${inp('cartDebtor', { ph: '例如 小雪・IG @snow', cls: needsName ? 'bad' : '' })}</div>`;
   if (mc) {
     // 2026-11-10：輸入客人電話或店鋪會員編號（店鋪登記過的才行）；第一次在你這裡消費會自動加入你的會員
     const look = coserMemberLookup(U.cartMember, U.cartMemberPick);
     body += `<div class="field"><label for="f-cartMember">會員（選填，輸入客人電話或會員編號）</label>${inp('cartMember', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' })}${coserMemberHint(look, owner, 'cartMemberPick')}</div>`;
   }
   const memberBad = mc && !['none', 'ok'].includes(coserMemberLookup(U.cartMember, U.cartMemberPick).st);
-  body += btn(sh.payment === 'credit' ? `記成應收 ${mmoney(total)}` : `確認收款 ${mmoney(total)}`, 'doCheckout', null, { ic: 'check', dis: needsName || memberBad }) + testNotice();
+  body += btn(`確認收款 ${mmoney(total)}`, 'doCheckout', null, { ic: 'check', dis: memberBad }) + testNotice();
   return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body });
 }
 function sheetSettle(sh) {
@@ -7364,7 +7360,7 @@ const A = {
   },
   // 女僕管理帳號（2026-11-05）
   openShopCash(kind) { const v = shopCashBox(selDay())[kind]; U.sheet = { type: 'shopCash', kind, amount: v == null ? '' : String(v) }; },
-  saveShopCash() { const sh = U.sheet; if (sh.amount === '') return; if (perform(() => shopSetCash(sh.kind, selDay(), parseInt(sh.amount, 10), U.user), `已儲存${sh.kind === 'opening' ? '起始現金' : '收攤實點現金'}`)) U.sheet = null; },
+  saveShopCash() { const sh = U.sheet; if (sh.amount === '') return; if (perform(() => shopSetCash(sh.kind, selDay(), parseInt(sh.amount, 10), U.user), `已儲存${sh.kind === 'opening' ? '起始現金' : '下班前清點'}`)) U.sheet = null; },
   askShopSettle(id) {
     const r = seatBoard().history.find(x => x.id === id);
     ask(`${r.debtor || '這筆'} ${money(r.total)} 用什麼方式收到？`, null, ['cash', 'transfer', 'linePay'].map(k => ({ label: PAY[k].label, run: () => perform(() => shopSettle(id, k, U.user), `已登記收到（${PAY[k].label}）`) })), '取消');
