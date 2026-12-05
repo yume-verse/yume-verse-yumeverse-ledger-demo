@@ -3155,8 +3155,6 @@ const UNRECORDED = { label: '收款方式未記', icon: 'clipboard', fg: 'var(--
 const payOf = s => PAY[s.payment] || UNRECORDED;
 // 收款方式圖示（全站共用這一個）：品牌錢包顯示文字徽章，其餘顯示線條圖示；顏色吃外層 currentColor（選取時轉白）
 const payIcon = (pm, size = 22, sw) => pm.badge ? `<span class="paybadge">${pm.badge}</span>` : icon(pm.icon, size, sw);
-// 列表／彙總列用的小號收款方式標記（照 .pm 尺寸：徽章高 20px）：品牌色小徽章或線條圖示，嵌在文字前（2026-12-05 街口徽章盤點補齊）
-const payMark = k => PAY[k] ? `<span class="pm" style="color:${PAY[k].fg};display:inline-flex;vertical-align:-5px;margin-right:6px">${payIcon(PAY[k], 17)}</span>` : '';
 const payKey = label => Object.keys(PAY).find(k => PAY[k].label === label) || null;
 const KIND = { photobook: { label: '寫真集', icon: 'book' }, goods: { label: '周邊', icon: 'sparkles' } };
 const kindKey = label => label === '寫真集' ? 'photobook' : 'goods';
@@ -4059,8 +4057,7 @@ const SEAT_LAYOUT = SEAT_ROWS.map(r => Array.from({ length: SEATS_PER_ROW }, (_,
 // 客人 App 會照會員編號看到自己的座位，結帳後就不再顯示入座。剩 30 分鐘以上綠色、30 分鐘內黃色、5 分鐘內紅色，時間到之後紅色閃爍＋「超時 +MM:SS」。
 // 已入座：加購、續座（2026-12-05 定案：一律 90 分鐘，從原本的到期時間往後加）、結帳（座位費＋加購；超時只記錄不加收）。
 // 座位費（2026-11-06）：開桌照套餐（200／520）、續座一律 90 分鐘 NT$200（2026-12-05 定案，不分套餐）。入座、續座當下記價格，之後改價不影響已開的桌。
-// 加購（2026-12-05 定案＋晚間改版）：紀錄品項六種 — 拍立得（一般）獨照／合照各 200、拍立得（數位）獨照／合照各 200、畫盤 150、施魔法 50，固定價；
-// 畫面是女僕資料夾＋色塊格子，但資料夾只列正在上班的女僕（今天已報到未下班）；拍立得收成兩個入口格子，點了跳懸浮視窗選獨照／合照＋張數，畫盤／施魔法維持點格子 +1、已加購清單 －／＋ 調整；不算庫存。
+// 加購（2026-12-05 定案）：目錄六項基本款 — 拍立得（一般）獨照／合照各 200、拍立得（數位）獨照／合照各 200、畫盤 150、施魔法 50，固定價；畫面跟 Coser 記帳畫面一樣（女僕資料夾＋色塊格子，點格子 +1、數量圓點 -1）；不算庫存。
 // 女僕名單、價格先用測試資料（照 ShopMockData.swift）。
 const SEAT_MIN = 60 * 1000;
 const SEAT_LEN = 90 * SEAT_MIN, SEAT_HALF = 30 * SEAT_MIN, SEAT_LOW = 5 * SEAT_MIN;
@@ -4088,17 +4085,9 @@ function seatClock(ms) {
   const body = h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
   return ms < 0 && t > 0 ? '+' + body : body;
 }
-// 店家加購紀錄品項（2026-12-05 定案）：六種固定價（皆 50% 抽成項目）；畫面入口見 SHOP_ENTRIES（拍立得收成兩個入口）
+// 店家加購目錄（2026-12-05 定案）：只留四項基本款，固定價（皆 50% 抽成項目）
 const SHOP_KINDS = [['polaroidSolo', '拍立得（一般）・獨照'], ['polaroidDuo', '拍立得（一般）・合照'], ['digitalSolo', '拍立得（數位）・獨照'], ['digitalDuo', '拍立得（數位）・合照'], ['drawingPlate', '畫盤'], ['magicSpell', '施魔法']];
 const SHOP_KIND_PRICE = { polaroidSolo: 200, polaroidDuo: 200, digitalSolo: 200, digitalDuo: 200, drawingPlate: 150, magicSpell: 50 };
-// 加購目錄入口（2026-12-05 晚間改版）：拍立得收成兩個入口，點了跳懸浮視窗選獨照／合照＋張數；畫盤、施魔法維持點格子 +1。
-// 入帳 kind 仍是四變體（polaroidSolo 等）、SHOP_KINDS／價格不動，舊紀錄解析不變。
-const SHOP_ENTRIES = [
-  { type: 'polaroid', base: 'polaroid', solo: 'polaroidSolo', duo: 'polaroidDuo', label: '拍立得（一般）', price: 200 },
-  { type: 'polaroid', base: 'digitalPhoto', solo: 'digitalSolo', duo: 'digitalDuo', label: '拍立得（數位）', price: 200 },
-  { type: 'single', kind: 'drawingPlate', label: '畫盤', price: 150 },
-  { type: 'single', kind: 'magicSpell', label: '施魔法', price: 50 },
-];
 // 舊品項：只供舊紀錄解析／寫回，不進店家目錄（2026-12-05 目錄改版後）
 const LEGACY_SHOP_KINDS = [['performance', '表演'], ['deluxePhotoSet', '豪華照片組']];
 /** 2026-12-05 獨照／合照改版前的拍立得品項：只供舊紀錄解析（kindLabel／kindOf），不進名冊合成（合成照固定價會誤建） */
@@ -4111,12 +4100,8 @@ const SHOP_TEST_PRICE = { ...SHOP_KIND_PRICE };
 const SHOP_MAIDS = [{ id: 'yuki', name: '小雪', colorHex: '79B0DC', coserID: 'momo', studentNo: '07' }, { id: 'maid-cocoa', name: 'ここあ', colorHex: 'E8477F', coserID: 'cocoa', studentNo: '01' }, { id: 'aoi', name: '小葵', colorHex: 'F3A23F', coserID: 'aoi-test' }, { id: 'suzu', name: '小鈴', colorHex: 'B4A7E6', coserID: 'suzu-test' }];
 const shopTestItems = () => SHOP_MAIDS.flatMap(m => SHOP_KINDS.map(([k, label]) => ({ id: `${m.id}-${k}`, maidID: m.id, kind: k, name: label, price: SHOP_TEST_PRICE[k], active: true })));
 const freshSeats = () => ({ sessions: {}, history: [], leaving: {}, cashBoxes: {}, maids: SHOP_MAIDS.map(m => ({ ...m, active: true })), items: shopTestItems(), serial: 0 });
-/** 正在上班的女僕（2026-12-05 定案）：今天的班已報到、還沒下班。座位加購選單只列這些人 */
-const onDutyMaidIDs = () => new Set(schedule().shifts.filter(x => x.day === today() && x.status === '已報到' && !x.checkOutAt).map(x => x.maidID));
-/** 加購畫面的女僕資料夾：只列正在上班的女僕（沒上班的不出現、無人上班回空陣列，畫面顯示空狀態）；
- * 品項照目錄入口組裝（拍立得（一般）、拍立得（數位）、畫盤、施魔法）；停售的不列，沒有品項的女僕不列。
- * items 是入口底下品項攤平的清單（順序同舊目錄，彙總／檢查照舊用） */
-const maidFolders = () => { const onDuty = onDutyMaidIDs(); return seatBoard().maids.filter(m => m.active !== false && onDuty.has(m.id)).map(m => { const find = k => seatBoard().items.find(i => i.maidID === m.id && i.kind === k && i.active); const entries = SHOP_ENTRIES.map(e => e.type === 'single' ? { ...e, item: find(e.kind) } : { ...e, soloItem: find(e.solo), duoItem: find(e.duo) }).filter(e => e.type === 'single' ? e.item : (e.soloItem || e.duoItem)); return { maid: m, entries, items: entries.flatMap(e => e.type === 'single' ? [e.item] : [e.soloItem, e.duoItem].filter(Boolean)) }; }).filter(f => f.entries.length); };
+/** 加購畫面的女僕資料夾：照女僕順序，品項照目錄順序（拍立得（一般）・獨照、拍立得（一般）・合照、拍立得（數位）・獨照、拍立得（數位）・合照、畫盤、施魔法）；停售的不列，沒有品項的女僕不列 */
+const maidFolders = () => seatBoard().maids.filter(m => m.active !== false).map(m => ({ maid: m, items: SHOP_KINDS.map(([k]) => seatBoard().items.find(i => i.maidID === m.id && i.kind === k && i.active)).filter(Boolean) })).filter(f => f.items.length);
 const seatQty = (ss, itemID) => ss.addOns.filter(a => a.itemID === itemID).reduce((n, a) => n + a.quantity, 0);
 const seatBoard = () => (S.seats ||= freshSeats());
 const seatSession = id => seatBoard().sessions[id] || null;
@@ -4708,7 +4693,7 @@ function viewLogin() {
   const demo = a => {
     const co = a.role !== 'coser';
     return `<button class="demo" id="demo-${esc(a.id)}"${act('demoLogin', a.id)}>${co ? `<span class="avatar" style="width:44px;height:44px;border-radius:14px;background:var(--pink-deep);color:#fff">${icon(ROLE[a.role].icon, 22)}</span>` : avatar(coser(a.coserID), 44)}
-      <span class="grow"><span class="row g8"><b style="font-size:16px">${esc(a.displayName)}</b>${pill(ROLE[a.role].label, co ? 'var(--pink-deep)' : 'var(--green-deep)', co ? 'var(--pink-pale)' : 'var(--green-pale)')}</span></span>
+      <span class="grow"><span class="row g8"><b style="font-size:16px">${esc(a.displayName)}</b>${pill(maidIdentityLabel(a) ?? ROLE[a.role].label, co ? 'var(--pink-deep)' : 'var(--green-deep)', co ? 'var(--pink-pale)' : 'var(--green-pale)')}</span></span>
       <span style="color:var(--pink)">${icon('chevron-right', 20, 3)}</span></button>`;
   };
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
@@ -4835,8 +4820,8 @@ function sidebar() {
       h += `<button class="side-item${U.section === s ? ' on' : ''}"${act('tab', s)}><span style="color:var(--pink)">${icon(SEC_ICON[s], 22)}</span>${esc(secTitle(s))}${b ? `<span class="bdg">${b}</span>` : ''}</button>`;
     }
   }
-  const initial = isCoserUser() ? (coser(u.coserID)?.initial ?? 'C') : ROLE[u.role].initial;
-  h += `<div class="side-foot"><span class="avatar" style="width:38px;height:38px;border-radius:12px;background:var(--pink);color:#fff;font-size:17px">${esc(initial)}</span><div class="grow"><div class="heavy sub ellip">${esc(u.displayName)}</div><div class="cap soft">${ROLE[u.role].label}帳號</div></div></div></aside>`;
+  const mm = maidOf(u), initial = mm ? mm.name[0] : (isCoserUser() ? (coser(u.coserID)?.initial ?? 'C') : ROLE[u.role].initial);
+  h += `<div class="side-foot"><span class="avatar" style="width:38px;height:38px;border-radius:12px;background:var(--pink);color:#fff;font-size:17px">${esc(initial)}</span><div class="grow"><div class="heavy sub ellip">${esc(u.displayName)}</div><div class="cap soft">${maidIdentityLabel(u) ?? (ROLE[u.role].label + '帳號')}</div></div></div></aside>`;
   return h;
 }
 function entryTitle(e) {
@@ -4987,12 +4972,12 @@ function viewProductDay() {
 }
 const todoRow = (ic, t, d, fg) => `<span class="todo" style="--fg:${fg}"><span class="tic">${icon(ic, 20)}</span><span class="grow" style="text-align:left"><b>${esc(t)}</b><span class="cap soft">${esc(d)}</span></span><span class="soft">${icon('chevron-right', 16, 3)}</span></span>`;
 function paymentBreakdown(s) {
-  const rows = [['現金', s.byMethod.cash || 0, PAY.cash.fg, 'cash'], ['轉帳', s.byMethod.transfer || 0, PAY.transfer.fg, 'transfer'], ['LINE Pay', s.byMethod.linePay || 0, PAY.linePay.fg, 'linePay'], ['街口支付', s.byMethod.jkoPay || 0, PAY.jkoPay.fg, 'jkoPay']];
+  const rows = [['現金', s.byMethod.cash || 0, PAY.cash.fg], ['轉帳', s.byMethod.transfer || 0, PAY.transfer.fg], ['LINE Pay', s.byMethod.linePay || 0, PAY.linePay.fg], ['街口支付', s.byMethod.jkoPay || 0, PAY.jkoPay.fg]];
   if (s.unrecorded > 0) rows.push([UNRECORDED.label, s.unrecorded, UNRECORDED.fg]);
   const total = Math.max(1, rows.reduce((n, r) => n + r[1], 0));
   // 賒帳是待收、不算進已收款：另外一列顯示（照 Coser 對帳的待收口徑）
   const out = s.outstanding > 0 ? `<div class="row"><span class="grow bold sub" style="color:${PAY.credit.fg}">賒帳（待收）</span><b class="sub num" style="color:${PAY.credit.fg}">${money(s.outstanding, s.currency)}</b></div>` : '';
-  return stitle('收款方式') + rows.map(([t, a, fg, k]) => `<div class="stack" style="gap:4px"><div class="row"><span class="grow bold sub" style="display:flex;align-items:center">${k ? payMark(k) : ''}${esc(t)}</span><b class="sub num">${money(a, s.currency)}</b></div><div class="bar" style="--fg:${fg}"><i style="width:${a === 0 ? 0 : Math.max(2, a / total * 100)}%"></i></div></div>`).join('') + out;
+  return stitle('收款方式') + rows.map(([t, a, fg]) => `<div class="stack" style="gap:4px"><div class="row"><span class="grow bold sub">${esc(t)}</span><b class="sub num">${money(a, s.currency)}</b></div><div class="bar" style="--fg:${fg}"><i style="width:${a === 0 ? 0 : Math.max(2, a / total * 100)}%"></i></div></div>`).join('') + out;
 }
 
 // ================= Coser 首頁 =================
@@ -5118,7 +5103,7 @@ function viewReconcile() {
   else { vt = cs.variance === 0 ? '✓ 現金完全相符' : cs.variance > 0 ? `多 ${cm(cs.variance)}` : `少 ${cm(-cs.variance)}`; vfg = cs.variance === 0 ? 'var(--green-deep)' : 'var(--orange-deep)'; vbg = cs.variance === 0 ? 'var(--green-pale)' : 'var(--orange-pale)'; }
   const tiles = [mtile('公司商品收入', m(s.companySales), 'var(--pink-deep)', 'var(--pink-pale)')];
   if (s.personalSales > 0) tiles.push(mtile('個人互動收入（不列公司損益）', m(s.personalSales), 'var(--ink-soft)'));
-  for (const k of ['cash', 'transfer', 'linePay', 'jkoPay']) tiles.push(`<div class="mtile" style="--fg:${PAY[k].fg};--bg:var(--cream)"><span class="tl" style="display:flex;align-items:center">${payMark(k)}${esc(PAY[k].label)}</span><span class="tv">${m(s.byMethod[k] || 0)}</span></div>`);
+  for (const k of ['cash', 'transfer', 'linePay', 'jkoPay']) tiles.push(mtile(PAY[k].label, m(s.byMethod[k] || 0), PAY[k].fg));
   if (s.outstanding > 0) tiles.push(mtile('賒帳（待收）', m(s.outstanding), PAY.credit.fg));
   if (s.unrecorded > 0) tiles.push(mtile(UNRECORDED.label, m(s.unrecorded), UNRECORDED.fg));
   const outCard = out.length ? card(stitle('待收款項', out.length) + joinRows(out, x => saleRow(x, true) + `<div class="row" style="justify-content:flex-end"><button class="cbtn" style="color:${PAY.credit.fg};font-weight:900"${act('openSettle', x.id)}>登記已收</button></div>`)) : '';
@@ -5459,7 +5444,7 @@ function viewShopMemberDetail(id) {
     ${info('稱呼', m.name || '（沒有）')}${info('生日', birthdayText(m.birthday))}${info('電話', m.phone || '')}${info('登記', m.registeredAt ? `${dayText(dayKey(new Date(m.registeredAt)))}・${m.registeredBy || ''}` : '')}
     ${info('店內累積消費', money(shopMemberSpend(id)))}${info('來店次數', `${v.length} 次`)}${m.note ? info('備註', m.note) : ''}
     ${btn('編輯資料', 'openShopMember', m.id, { kind: 'secondary', ic: 'pencil' })}`);
-  const rows = v.length ? v.map(r => `<div class="row" style="padding:8px 0"><div class="grow"><div class="bold sub">${esc(dayText(scDay(r)))} ${esc(clockText(r.closedAt))}・座位 ${esc(r.seatID)}</div><div class="cap soft">${r.payment ? payMark(r.payment) + esc(PAY[r.payment].label) : '不用收錢'}${r.payment === 'credit' ? (r.settledAt ? '・已收' : '・待收') : ''}</div></div><b class="num">${money(r.total)}</b></div>`).join(HR) : empty('inbox', '還沒有店內消費紀錄');
+  const rows = v.length ? v.map(r => `<div class="row" style="padding:8px 0"><div class="grow"><div class="bold sub">${esc(dayText(scDay(r)))} ${esc(clockText(r.closedAt))}・座位 ${esc(r.seatID)}</div><div class="cap soft">${r.payment ? esc(PAY[r.payment].label) : '不用收錢'}${r.payment === 'credit' ? (r.settledAt ? '・已收' : '・待收') : ''}</div></div><b class="num">${money(r.total)}</b></div>`).join(HR) : empty('inbox', '還沒有店內消費紀錄');
   return { title: '會員', cls: 'narrowcol', html: head + card(stitle('店內消費紀錄', v.length) + rows) };
 }
 function sheetShopMember(sh) {
@@ -5586,13 +5571,13 @@ document.addEventListener('click', e => { if (Date.now() - seatDragMovedAt < 350
 // ================= 女僕管理帳號：營業額、收銀對帳、女僕名冊（2026-11-05） =================
 const scPayText = r => !r.payment ? '不用收錢' : r.payment === 'credit' ? (r.settledPayment ? `賒帳（已收：${PAY[r.settledPayment].label}）` : '賒帳（未收）') : PAY[r.payment].label;
 const scItemsText = r => [...(r.seatFee ? [`座位費 ${money(r.seatFee)}`] : []), ...r.addOns.map(a => `${a.maidName}・${a.name}${a.quantity > 1 ? ` ×${a.quantity}` : ''}`)].join('、') || '沒有加購';
-const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${clockText(r.closedAt)}・${r.payment ? payMark(r.payment) : ''}${esc(scPayText(r))}${r.debtor ? `・${esc(r.debtor)}` : ''}</span></div><b class="num">${money(r.total)}</b></div>`;
+const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${clockText(r.closedAt)}・${esc(scPayText(r))}${r.debtor ? `・${esc(r.debtor)}` : ''}</span></div><b class="num">${money(r.total)}</b></div>`;
 function viewMaidHome() {
   const day = selDay(), s = shopSummary(day), ex = dayExtrasOf(day);
   // 道具核銷＝書信＋客人道具核銷（核銷時才計入）；線上服務＝付費訊息（線上拍立得尚未上架，上架後同列；座位加購「拍立得（數位）」是現場品項、算基礎加購）
   const redemptionTotal = ex.letters.amount + ex.itemRedemptions.amount, onlineTotal = ex.paidMessages.amount;
   let html = dayPicker('', false);
-  html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span>${info('座位費', money(s.seatFees))}${info('基礎加購', money(s.basicAddOns))}${info('個人互動', money(s.personalAddOns))}<span id="maid-home-online">${info('線上服務', money(onlineTotal))}</span><span id="maid-home-redemption">${info('道具核銷', money(redemptionTotal))}</span>${ex.itemRedemptions.unpricedCount ? `<span class="cap soft">道具核銷另有 ${ex.itemRedemptions.unpricedCount} 件沒有定價，只計件數、未計金額</span>` : ''}${HR}<div class="row" id="maid-home-paid"><b class="sub grow">已收款</b><b class="sub num">${money(s.paid)}</b></div>${s.received.map(x => `<div class="info"><span style="display:inline-flex;align-items:center">${payMark(x.payment)}${esc(PAY[x.payment].label)}</span><b>${money(x.amount)}</b></div>`).join('')}`);
+  html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span>${info('座位費', money(s.seatFees))}${info('基礎加購', money(s.basicAddOns))}${info('個人互動', money(s.personalAddOns))}<span id="maid-home-online">${info('線上服務', money(onlineTotal))}</span><span id="maid-home-redemption">${info('道具核銷', money(redemptionTotal))}</span>${ex.itemRedemptions.unpricedCount ? `<span class="cap soft">道具核銷另有 ${ex.itemRedemptions.unpricedCount} 件沒有定價，只計件數、未計金額</span>` : ''}${HR}<div class="row" id="maid-home-paid"><b class="sub grow">已收款</b><b class="sub num">${money(s.paid)}</b></div>${s.received.map(x => info(PAY[x.payment].label, money(x.amount))).join('')}`);
   html += card(stitle(isToday() ? '各女僕今天業績' : '各女僕當天業績', s.maids.length) + (s.maids.length ? joinRows(s.maids, r => `<div class="row" id="maid-row-${esc(r.maidID)}" style="min-height:52px"><i class="dot" style="background:#${r.colorHex}"></i><div class="grow stack" style="gap:2px"><span class="row g8"><b>${esc(r.name)}</b>${creditPill(maidCoserOf(r.maidID))}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${r.q[k] || 0}`).join('・')}</span></div><b class="num">${money(r.amount)}</b></div>`) : empty('user-round', '這天還沒有加購')));
   // 2026-12-05：原「收款方式」卡併入上方總覽（已收款底下三列）；原「待處理／待收款項」卡隨賒帳廢除移除
   html += card(stitle('最近座位結帳', s.list.length) + (s.list.length ? s.list.slice(0, 5).map(scRow).join(HR) + (s.list.length > 5 ? `<div class="cap soft" style="padding-top:6px">全部紀錄在店家管理的「收銀對帳」</div>` : '') : empty('armchair', '這天還沒有座位結帳')));
@@ -6199,6 +6184,13 @@ function maidRank(maidID) {
   let i = 0; for (let k = 0; k < MAID_RANKS.length; k++) if (months >= MAID_RANKS[k].months && hours >= MAID_RANKS[k].hours) i = k;
   return { now: MAID_RANKS[i], next: MAID_RANKS[i + 1] || null, hours, months };
 }
+/** 女僕個人帳號的身分顯示（2026-12-05 Yume 定案）：顯示女僕階級、不顯示 Coser。
+    一般帳號回 null（照舊顯示 ROLE label）；maid.000 是合夥人、不給階級，顯示「女僕」（階級稱呼待 Yume 定）。 */
+function maidIdentityLabel(u) {
+  const m = maidOf(u); if (!m) return null;
+  if (u.id === 'maid.000') return '女僕';
+  return maidRank(m.id).now.name;
+}
 
 // ---------- 畫面 ----------
 const heartPill = (n, small) => `<span class="pill" style="background:var(--pink-pale);color:var(--pink-deep)">${icon('heart', small ? 12 : 14, 2.6)} 好感 ${n}</span>`;
@@ -6433,7 +6425,7 @@ function viewMsStory() {
 /** M08＋M09 我的資料（學號、藝名、公式照、分潤明細；不做五階階梯、制服縮圖） */
 function viewMsMe() {
   const m = myMaid(), p = msProfile(m.id), inc = maidIncome(m.id);
-  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${info('階級', maidRank(m.id).now.name)}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
+  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${U.user?.id === 'maid.000' ? info('身分', '女僕') : info('階級', maidRank(m.id).now.name)}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
   html += card(`<div class="row"><span class="grow stack" style="gap:2px"><b class="sub soft">本月分潤</b><b style="font-size:30px;color:var(--pink-deep)" class="num" id="income-total">${esc(money(inc.total))}</b></span><span class="cap soft">${esc(monthLabel(inc.month))}</span></div>`
     + inc.groups.map(g => `<div class="row" id="income-${esc(g.kind)}"><span class="grow stack" style="gap:2px"><b>${esc(g.kind)}</b><span class="cap soft">${g.kind === '入場費' ? '店家 50%・當班女僕平分 50%' : `女僕 ${Math.round(g.rate * 100)}%`}${g.count ? `・${g.count} 筆` : ''}${g.kind === '送餐儀式' ? '・目前不收費' : ''}</span></span><b class="num">${esc(money(g.share))}</b></div>`).join(HR)
     + (inc.categories.length ? HR + inc.categories.map(c => `<div class="row" id="income-cat-${esc(c.category)}"><span class="grow"><b>其中 ${esc(c.category)}</b></span><b class="num">${esc(money(c.share))}</b></div>`).join(HR) : '')
@@ -6496,7 +6488,7 @@ function sheetMsMsg(sh) {
 // ================= 更多 =================
 function viewMore() {
   const u = U.user, extra = moreSectionsFor();
-  let html = card(`<div class="t-title">${esc(u.displayName)}</div>${info('帳號', u.id)}${info('身分', ROLE[u.role].label)}${ROLE[u.role].summary ? `<div class="cap soft">${ROLE[u.role].summary}</div>` : ''}`);
+  let html = card(`<div class="t-title">${esc(u.displayName)}</div>${info('帳號', u.id)}${info('身分', maidIdentityLabel(u) ?? ROLE[u.role].label)}${ROLE[u.role].summary ? `<div class="cap soft">${ROLE[u.role].summary}</div>` : ''}`);
   if (isCoserUser()) html += card(`<button class="switch" role="switch" aria-checked="${memberCardOn()}"${act('toggleMemberCard')}><span class="row g8 heavy" style="font-size:17px"><span style="color:var(--pink)">${icon('heart', 20)}</span>會員卡</span><span class="knob"></span></button>`);
   if (extra.length) html += card(extra.map(s => `<button class="row" style="width:100%;min-height:56px;gap:14px"${act('pushSection', s)}><span style="color:var(--pink);width:32px;display:grid;place-items:center">${icon(SEC_ICON[s], 22)}</span><b class="grow" style="font-size:16px">${esc(secTitle(s))}</b><span class="soft">${icon('chevron-right', 18, 3)}</span></button>`).join(HR), 'p10');
   if (LIVE) {
@@ -6550,7 +6542,6 @@ function viewSheet() {
     case 'seatOpen': return sheetSeatOpen(sh);
     case 'seatBind': return sheetSeatBind(sh);
     case 'seatRedeem': return sheetSeatRedeem(sh);
-    case 'polaroidPick': return sheetPolaroidPick(sh);
     case 'maidScan': return sheetMaidScan(sh);
     case 'shopCash': return sheetShopCash(sh);
     case 'maidForm': return sheetMaidForm(sh);
@@ -6584,9 +6575,8 @@ function sheetSeat(sh) {
     body += `<div class="stack g8">${[['addOn', '加購', 'shopping-bag'], ['extend', '續座', 'history'], ...(ss.memberID ? [] : [['bind', '綁定會員', 'user-plus']]), ['checkout', '結帳', 'circle-check']].map(([k, t, ic]) => btn(t, k === 'checkout' ? 'seatAskCheckout' : k === 'bind' ? 'seatOpenBind' : 'seatStep', k, { kind: 'secondary', ic, cls: `seat-act-${k}`, style: '--b:var(--pink-deep)' })).join('')}</div>` + (LIVE ? '' : tools); // 接資料庫時不顯示測試工具
   } else if (sh.step === 'addOn') {
     // 跟 Coser 記帳畫面一樣：一位女僕一個資料夾，點開是色塊格子；點格子 +1，下方「已加購」清單用 －／＋ 調整
-    // 2026-12-05 定案：資料夾只列正在上班的女僕；無人上班顯示空狀態（不列全名冊充數）
     const folders = maidFolders();
-    body += folders.length ? `<div class="folders">${folders.map(f => maidFolder(f, ss, folders.length === 1, sh)).join('')}</div>` : card(`<div id="${onDutyMaidIDs().size ? 'seat-items-pending' : 'seat-no-onduty'}">${empty('user-round', onDutyMaidIDs().size ? '還沒有可以加購的品項' : '目前沒有正在上班的女僕')}</div>`);
+    body += folders.length ? `<div class="folders">${folders.map(f => maidFolder(f, ss, folders.length === 1, sh)).join('')}</div>` : card(`<div id="seat-items-pending">${empty('package', '還沒有可以加購的品項')}</div>`);
     // S03（2026-11-13）：點格子就直接加在這桌（沒有另外的送單），點錯用 － 減回來；接資料庫時顯示有沒有存好
     body += `<div class="cap soft" id="addon-hint">點一下就直接加在這桌（不用另外送單）；點錯了在下面「已加購」按 － 減回來。</div>`;
     if (addOnList) body += card(addOnList + HR + info('加購合計', money(total)) + seatSyncNote(ss));
@@ -6622,24 +6612,6 @@ function sheetSeatOpen(sh) {
    
     + btn(`入座，開始計時 90 分鐘（${plan.label} ${money(plan.fee)}）`, 'seatDoOpen', null, { ic: 'check', dis: bad, cls: 'seat-open-confirm' });
   return sheetFrame({ title: `${sh.id} 開始入座`, left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
-}
-
-// 拍立得懸浮視窗（2026-12-05 晚間改版）：點拍立得入口開這個視窗，選獨照／合照＋張數（stepper 與數字輸入併用），
-// 金額照單價×張數；確認後記一筆（kind 照選的款式 polaroidSolo／polaroidDuo／digitalSolo／digitalDuo、張數進數量），回到座位加購畫面。
-function sheetPolaroidPick(sh) {
-  const ss = seatSession(sh.seatID), maid = seatBoard().maids.find(m => m.id === sh.maidID), entry = SHOP_ENTRIES.find(e => e.type === 'polaroid' && e.base === sh.base);
-  if (!ss || !maid || !entry) return sheetFrame({ title: '拍立得', left: tb('返回', 'polaroidBack'), cls: 'short seat-sheet', body: empty('circle-x', '找不到這個品項') });
-  const find = k => seatBoard().items.find(i => i.maidID === maid.id && i.kind === k && i.active);
-  const soloItem = find(entry.solo), duoItem = find(entry.duo);
-  const mode = sh.mode === 'duo' && duoItem ? 'duo' : (soloItem ? 'solo' : 'duo');
-  const qty = Math.max(1, Math.min(99, parseInt(sh.qty || '1', 10) || 1));
-  const modeBtn = (k, item, t) => `<button class="paybtn${mode === k ? ' on' : ''}" id="polaroid-mode-${k}"${item ? act('polaroidMode', k) : ' disabled'} aria-pressed="${mode === k}">${t}</button>`;
-  const body = card(`<div class="stack g8"><b class="sub">獨照／合照</b><div class="row g8">${modeBtn('solo', soloItem, '獨照')}${modeBtn('duo', duoItem, '合照')}</div></div>
-    <div class="stack g8"><b class="sub">張數</b><div class="row g8"><button class="stepbtn minus" id="polaroid-qty-minus"${act('polaroidQtyStep', -1)} aria-label="減少 1 張">${icon('minus', 18, 3)}</button><span style="width:120px">${inp('sheet.qty', { num: true, cls: 'num', ph: '張數' })}</span><button class="stepbtn plus" id="polaroid-qty-plus"${act('polaroidQtyStep', 1)} aria-label="增加 1 張">${icon('plus', 18, 3)}</button></div></div>
-    ${info('金額', `${money(entry.price)} × ${qty} ＝ ${money(entry.price * qty)}`)}`, 'polaroid-pick')
-    + btn(`加購 ${money(entry.price * qty)}`, 'polaroidConfirm', null, { ic: 'check', cls: 'polaroid-confirm' })
-    + btn('返回', 'polaroidBack', null, { kind: 'secondary', ic: 'chevron-left', cls: 'seat-back' });
-  return sheetFrame({ title: `${maid.name}・${entry.label}`, left: tb('返回', 'polaroidBack'), right: tb('關閉', 'closeSheet'), cls: 'short seat-sheet', body });
 }
 
 // ----- 店鋪座位：客人打卡核銷（2026-11-20） -----
@@ -6888,15 +6860,12 @@ function sheetMaidForm(sh) {
 function maidFolder(f, ss, only, sh) {
   const m = f.maid, open = sh.openMaids?.[m.id] ?? only;
   const picked = f.items.reduce((n, i) => n + seatQty(ss, i.id), 0);
-  const label = [m.name, `${f.entries.length} 項`, picked ? `已選 ${picked} 件` : '', open ? '已展開' : '已收起'].filter(Boolean).join('，');
-  const hex = m.colorHex, bar = shadeHex(hex);
-  const tiles = f.entries.map(e => {
-    if (e.type === 'single') { const it = e.item, qty = seatQty(ss, it.id); return `<div class="ptile-wrap${qty ? ' has' : ''}" id="seat-item-${esc(it.id)}"><button class="ptile${qty ? ' has' : ''}" style="--pbg:#${hex};--pink-on:${readableInk(hex)};--pbar:#${bar};--pbar-on:${readableInk(bar)}"${act('seatAddItem', it.id)} aria-label="${esc(`${it.name}，${money(it.price)}`)}"><span class="pn">${esc(it.name)}</span><span class="pb"><b>${money(it.price)}</b></span></button>${qty ? `<span class="pbadge" id="seat-qty-${esc(it.id)}" style="pointer-events:none" aria-label="已選 ${qty} 件">${qty}</span>` : ''}</div>`; }
-    // 拍立得入口（2026-12-05 晚間改版）：格子只寫種類＋單價，點了開懸浮視窗選獨照／合照＋張數；圓點是獨照＋合照已選合計
-    const qty = [e.soloItem, e.duoItem].filter(Boolean).reduce((n, it) => n + seatQty(ss, it.id), 0);
-    return `<div class="ptile-wrap${qty ? ' has' : ''}" id="seat-entry-${esc(m.id)}-${esc(e.base)}"><button class="ptile${qty ? ' has' : ''}" style="--pbg:#${hex};--pink-on:${readableInk(hex)};--pbar:#${bar};--pbar-on:${readableInk(bar)}"${act('seatPolaroidOpen', `${m.id}|${e.base}`)} aria-label="${esc(`${e.label}，${money(e.price)}，點開選獨照或合照`)}"><span class="pn">${esc(e.label)}</span><span class="pb"><b>${money(e.price)}</b></span></button>${qty ? `<span class="pbadge" id="seat-entry-qty-${esc(m.id)}-${esc(e.base)}" style="pointer-events:none" aria-label="已選 ${qty} 件">${qty}</span>` : ''}</div>`;
+  const label = [m.name, `${f.items.length} 項`, picked ? `已選 ${picked} 件` : '', open ? '已展開' : '已收起'].filter(Boolean).join('，');
+  const tiles = f.items.map(it => {
+    const qty = seatQty(ss, it.id), hex = m.colorHex, bar = shadeHex(hex);
+    return `<div class="ptile-wrap${qty ? ' has' : ''}" id="seat-item-${esc(it.id)}"><button class="ptile${qty ? ' has' : ''}" style="--pbg:#${hex};--pink-on:${readableInk(hex)};--pbar:#${bar};--pbar-on:${readableInk(bar)}"${act('seatAddItem', it.id)} aria-label="${esc(`${it.name}，${money(it.price)}`)}"><span class="pn">${esc(it.name)}</span><span class="pb"><b>${money(it.price)}</b></span></button>${qty ? `<span class="pbadge" id="seat-qty-${esc(it.id)}" style="pointer-events:none" aria-label="已選 ${qty} 件">${qty}</span>` : ''}</div>`;
   }).join('');
-  return `<section class="folder${open ? ' open' : ''}" style="${tintVars(m.colorHex)}"><button class="folder-h" id="maid-folder-${esc(m.id)}"${act('seatMaidFolder', m.id, only ? 1 : 0)} aria-expanded="${open}" aria-label="${esc(label)}"><span class="grow stack" style="min-width:0"><span class="c ellip">${esc(m.name)}</span></span>${picked ? `<span class="sel num">已選 ${picked}</span>` : ''}<span class="cnt">${f.entries.length} 項</span><span class="chev">${icon('chevron-down', 22, 3)}</span></button>${open ? `<div class="folder-b"><div class="tile-grid">${tiles}</div></div>` : ''}</section>`;
+  return `<section class="folder${open ? ' open' : ''}" style="${tintVars(m.colorHex)}"><button class="folder-h" id="maid-folder-${esc(m.id)}"${act('seatMaidFolder', m.id, only ? 1 : 0)} aria-expanded="${open}" aria-label="${esc(label)}"><span class="grow stack" style="min-width:0"><span class="c ellip">${esc(m.name)}</span></span>${picked ? `<span class="sel num">已選 ${picked}</span>` : ''}<span class="cnt">${f.items.length} 項</span><span class="chev">${icon('chevron-down', 22, 3)}</span></button>${open ? `<div class="folder-b"><div class="tile-grid">${tiles}</div></div>` : ''}</section>`;
 }
 
 function sheetCalendar(sh) {
@@ -7824,12 +7793,6 @@ const A = {
   seatExtend(m) { const id = U.sheet.id; if (perform(() => seatExtend(id, +m, U.user), `${id} 已續座 ${extLabel(+m)}（${money(SEAT_FEE_EXT[+m])}）`)) U.sheet.step = 'menu'; },
   seatAddItem(itemID) { perform(() => seatAddOn(U.sheet.id, itemID, U.user)); },
   seatRemoveItem(itemID) { perform(() => seatRemoveAddOn(U.sheet.id, itemID, U.user)); },
-  // 拍立得懸浮視窗（2026-12-05 晚間改版）：開視窗選獨照／合照＋張數，確認才入帳
-  seatPolaroidOpen(key) { const [maidID, base] = String(key).split('|'); const e = SHOP_ENTRIES.find(x => x.type === 'polaroid' && x.base === base); if (!e || U.sheet?.type !== 'seat') return; U.sheet = { type: 'polaroidPick', seatID: U.sheet.id, maidID, base, mode: seatBoard().items.some(i => i.maidID === maidID && i.kind === e.solo && i.active) ? 'solo' : 'duo', qty: '1' }; },
-  polaroidMode(k) { if (U.sheet?.type === 'polaroidPick') U.sheet.mode = k; },
-  polaroidQtyStep(d) { const sh = U.sheet; if (sh?.type !== 'polaroidPick') return; sh.qty = String(Math.max(1, Math.min(99, (parseInt(sh.qty || '1', 10) || 1) + Number(d)))); },
-  polaroidBack() { const sh = U.sheet; if (sh?.type === 'polaroidPick') U.sheet = { type: 'seat', id: sh.seatID, step: 'addOn', openMaids: { [sh.maidID]: true } }; },
-  polaroidConfirm() { const sh = U.sheet; if (sh?.type !== 'polaroidPick') return; const e = SHOP_ENTRIES.find(x => x.type === 'polaroid' && x.base === sh.base); const item = e && seatBoard().items.find(i => i.maidID === sh.maidID && i.kind === (sh.mode === 'duo' ? e.duo : e.solo) && i.active); if (!item) return; const qty = Math.max(1, Math.min(99, parseInt(sh.qty || '1', 10) || 1)); if (perform(() => seatAddOn(sh.seatID, item.id, U.user, qty))) U.sheet = { type: 'seat', id: sh.seatID, step: 'addOn', openMaids: { [sh.maidID]: true } }; },
   seatMaidFolder(maidID, only) { const o = (U.sheet.openMaids ||= {}); o[maidID] = !(o[maidID] ?? only === '1'); },
   // 結帳防呆：先問一次，確定才開收款畫面（2026-11-03）
   seatAskCheckout() {
