@@ -4178,14 +4178,38 @@ function shopSummary(day) {
   const total = list.reduce((n, r) => n + r.total, 0), receivable = list.filter(r => r.payment === 'credit').reduce((n, r) => n + r.total, 0);
   const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
   const seatFees = list.reduce((n, r) => n + (r.seatFee ?? 0), 0);
-  // 加購拆兩類（2026-12-05）：個人互動＝女僕抽 80% 的品項照名單分（後端 SHARE 是單一來源）；座位加購沒有類別欄位，只能照名單對應，其餘算基礎加購
-  const PERSONAL_ADDON_NAMES = ['信紙', '告白信紙', '送餐儀式', '付費訊息'];
-  const personalAddOns = list.flatMap(r => r.addOns).filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
+  // 加購分類（2026-12-05 Yume 定案，與後端 link.ts incomeCategoryOf 同一份規則）：
+  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩送餐儀式；線上服務（座位部分）＝拍立得（數位）＝線上拍立得；
+  // 付費訊息與書信、道具核銷不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。其餘算基礎加購。
+  const PERSONAL_ADDON_NAMES = ['送餐儀式'];
+  const ONLINE_ADDON_NAMES = ['拍立得（數位）'];
+  const allAddOns = list.flatMap(r => r.addOns);
+  const personalAddOns = allAddOns.filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
+  const onlineAddOns = allAddOns.filter(a => ONLINE_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
   // 已收款照方式拆（固定四列）：結帳方式是四種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進四列
   const received = ['cash', 'transfer', 'linePay', 'jkoPay'].map(k => { const hit = list.filter(r => r.payment === k || (r.payment === 'credit' && r.settledPayment === k)); return { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) }; });
-  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
+  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns - onlineAddOns, personalAddOns, onlineAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
+// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息→線上服務；送餐儀式→個人互動；其餘→現場
+const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '送餐儀式': '個人互動' })[kind] || '現場';
+// 店鋪當日的連動分類彙總：書信（照收到時間）→道具核銷、付費訊息（照傳送時間）→線上服務、客人道具核銷（照兌換時間）→道具核銷。
+// 本地模式照 MS() 即時算（本地沒有道具核銷紀錄，道具核銷只含書信）；LIVE 模式打後端 /link/shop/day-extras（全店、含道具核銷件數與有定價金額），抓回來前先回零值墊著。
+const dayExtrasCache = {};
+function dayExtrasOf(day) {
+  if (!LIVE) {
+    const letters = MS().letters.filter(l => dayKey(new Date(l.at)) === day);
+    const msgs = MS().messages.filter(m => dayKey(new Date(m.at)) === day);
+    return { letters: { count: letters.length, amount: letters.reduce((n, l) => n + (LETTER_PRICE[l.kind] || 0), 0) }, paidMessages: { count: msgs.length, amount: msgs.length * MSG_PRICE }, itemRedemptions: { count: 0, amount: 0, pricedCount: 0, unpricedCount: 0 } };
+  }
+  if (dayExtrasCache[day]) return dayExtrasCache[day];
+  liveDayExtras(day);
+  return { letters: { count: 0, amount: 0 }, paidMessages: { count: 0, amount: 0 }, itemRedemptions: { count: 0, amount: 0, pricedCount: 0, unpricedCount: 0 } };
+}
+async function liveDayExtras(day) {
+  try { const d = await liveFetch(`/link/shop/day-extras?day=${day}`); dayExtrasCache[day] = { letters: d.letters, paidMessages: d.paidMessages, itemRedemptions: d.itemRedemptions }; render(); }
+  catch (e) { /* 拿不到就維持零值，不擋既有畫面 */ }
+}
 const shopCashIncome = day => shopCheckoutsOn(day).filter(r => r.payment === 'cash').reduce((n, r) => n + r.total, 0)
   + seatBoard().history.filter(r => r.settledPayment === 'cash' && r.settledAt && dayKey(new Date(r.settledAt)) === day).reduce((n, r) => n + r.total, 0);
 const shopExpected = day => shopCashBox(day).opening == null ? null : shopCashBox(day).opening + shopCashIncome(day);
@@ -5252,7 +5276,9 @@ const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center
 function viewRedeem() {
   if (!LIVE) return liveOnly('兌換道具', '兌換');
   const r = U.redeem || (U.redeem = { code: '', busy: false, last: null, scanning: false });
-  let html = card(`<div class="stack g8"><b class="sub">客人出示的兌換碼</b>${inp('redeem.code', { ph: '例如 AB12CD34', upper: true, enter: 'redeemSubmit' })}
+  const ex = dayExtrasOf(today());
+  let html = ex.itemRedemptions.count ? card(`<div class="stack g8" id="redeem-today">${stitle('今日道具核銷', ex.itemRedemptions.count)}${info('核銷金額（有定價的）', money(ex.itemRedemptions.amount))}${ex.itemRedemptions.unpricedCount ? `<span class="cap soft">另有 ${ex.itemRedemptions.unpricedCount} 件沒有定價，只計件數</span>` : ''}</div>`) : '';
+  html += card(`<div class="stack g8"><b class="sub">客人出示的兌換碼</b>${inp('redeem.code', { ph: '例如 AB12CD34', upper: true, enter: 'redeemSubmit' })}
     <div class="row g8 wrap">${btn(r.busy ? '兌換中…' : '兌換', 'redeemSubmit', null, { ic: 'check', dis: r.busy || (r.code || '').replace(/[^A-Za-z0-9]/g, '').length < 6 })}<button class="cbtn ghost"${act('redeemScan')}>${icon('camera', 16)}${r.scanning ? '停止掃描' : '用相機掃描'}</button></div>
     ${r.scanning ? '<video id="redeem-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
     <div class="cap soft">客人在 App「我的道具」按「使用」會出現兌換碼；兌換一次就不能再用。</div></div>`);
@@ -5447,9 +5473,11 @@ const scPayText = r => !r.payment ? '不用收錢' : r.payment === 'credit' ? (r
 const scItemsText = r => [...(r.seatFee ? [`座位費 ${money(r.seatFee)}`] : []), ...r.addOns.map(a => `${a.maidName}・${a.name}${a.quantity > 1 ? ` ×${a.quantity}` : ''}`)].join('、') || '沒有加購';
 const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${clockText(r.closedAt)}・${esc(scPayText(r))}${r.debtor ? `・${esc(r.debtor)}` : ''}</span></div><b class="num">${money(r.total)}</b></div>`;
 function viewMaidHome() {
-  const day = selDay(), s = shopSummary(day);
+  const day = selDay(), s = shopSummary(day), ex = dayExtrasOf(day);
+  // 道具核銷＝書信＋客人道具核銷（核銷時才計入）；線上服務＝拍立得（數位）座位加購＋付費訊息
+  const redemptionTotal = ex.letters.amount + ex.itemRedemptions.amount, onlineTotal = s.onlineAddOns + ex.paidMessages.amount;
   let html = dayPicker('', false);
-  html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span>${info('座位費', money(s.seatFees))}${info('基礎加購', money(s.basicAddOns))}${info('個人互動', money(s.personalAddOns))}${HR}<div class="row" id="maid-home-paid"><b class="sub grow">已收款</b><b class="sub num">${money(s.paid)}</b></div>${s.received.map(x => info(PAY[x.payment].label, money(x.amount))).join('')}`);
+  html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span>${info('座位費', money(s.seatFees))}${info('基礎加購', money(s.basicAddOns))}${info('個人互動', money(s.personalAddOns))}<span id="maid-home-online">${info('線上服務', money(onlineTotal))}</span><span id="maid-home-redemption">${info('道具核銷', money(redemptionTotal))}</span>${ex.itemRedemptions.unpricedCount ? `<span class="cap soft">道具核銷另有 ${ex.itemRedemptions.unpricedCount} 件沒有定價，只計件數、未計金額</span>` : ''}${HR}<div class="row" id="maid-home-paid"><b class="sub grow">已收款</b><b class="sub num">${money(s.paid)}</b></div>${s.received.map(x => info(PAY[x.payment].label, money(x.amount))).join('')}`);
   html += card(stitle(isToday() ? '各女僕今天業績' : '各女僕當天業績', s.maids.length) + (s.maids.length ? joinRows(s.maids, r => `<div class="row" id="maid-row-${esc(r.maidID)}" style="min-height:52px"><i class="dot" style="background:#${r.colorHex}"></i><div class="grow stack" style="gap:2px"><span class="row g8"><b>${esc(r.name)}</b>${creditPill(maidCoserOf(r.maidID))}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${r.q[k] || 0}`).join('・')}</span></div><b class="num">${money(r.amount)}</b></div>`) : empty('user-round', '這天還沒有加購')));
   // 2026-12-05：原「收款方式」卡併入上方總覽（已收款底下三列）；原「待處理／待收款項」卡隨賒帳廢除移除
   html += card(stitle('最近座位結帳', s.list.length) + (s.list.length ? s.list.slice(0, 5).map(scRow).join(HR) + (s.list.length > 5 ? link('看全部（收銀對帳）', 'jump', 'reconcile') : '') : empty('armchair', '這天還沒有座位結帳')));
@@ -5875,7 +5903,7 @@ const monthOf = ms => dayKey(new Date(ms)).slice(0, 7);
 /** 本月分潤明細（假資料版：照來店、書信、付費訊息、座位加購的拍立得算） */
 function maidIncome(maidID, mk = today().slice(0, 7)) {
   const lines = [];
-  if (LIVE) for (const l of LMx()?.income?.lines || []) lines.push({ kind: l.kind, gross: l.gross, share: l.share, at: isoMs(l.at), note: l.note, live: true });
+  if (LIVE) for (const l of LMx()?.income?.lines || []) lines.push({ kind: l.kind, category: l.category || incomeCategoryOf(l.kind), gross: l.gross, share: l.share, at: isoMs(l.at), note: l.note, live: true });
   else {
   // 入場費：當班女僕平分 50%（這裡用指名她的來店的開桌費估；連動版照座位紀錄＋班表算當班人數）
   for (const v of MS().visits.filter(x => x.maidID === maidID && x.closedAt && monthOf(x.closedAt) === mk)) lines.push({ kind: '入場費', gross: v.seatFee || 0, at: v.closedAt, note: guestName(v.memberID) });
@@ -5883,9 +5911,11 @@ function maidIncome(maidID, mk = today().slice(0, 7)) {
   for (const l of MS().letters.filter(x => x.maidID === maidID && monthOf(x.at) === mk)) lines.push({ kind: l.kind, gross: LETTER_PRICE[l.kind], at: l.at, note: guestName(l.memberID) });
   for (const x of MS().messages.filter(x => x.maidID === maidID && monthOf(x.at) === mk)) lines.push({ kind: '付費訊息', gross: MSG_PRICE, at: x.at, note: guestName(x.memberID) });
   }
-  for (const l of lines) if (!l.live) l.share = Math.round(l.gross * SHARE[l.kind]);
+  for (const l of lines) { if (!l.live) l.share = Math.round(l.gross * SHARE[l.kind]); if (!l.category) l.category = incomeCategoryOf(l.kind); }
   const groups = ['入場費', '拍立得', '信紙', '告白信紙', '送餐儀式', '付費訊息'].map(k => ({ kind: k, rate: SHARE[k], gross: lines.filter(l => l.kind === k).reduce((n, l) => n + l.gross, 0), share: lines.filter(l => l.kind === k).reduce((n, l) => n + l.share, 0), count: lines.filter(l => l.kind === k).length }));
-  return { month: mk, total: lines.reduce((n, l) => n + l.share, 0), groups, lines: lines.sort((a, b) => b.at - a.at) };
+  // 營業分類小計（2026-12-05）：道具核銷／線上服務／個人互動（我的分潤）
+  const categories = ['道具核銷', '線上服務', '個人互動'].map(c => ({ category: c, share: lines.filter(l => l.category === c).reduce((n, l) => n + l.share, 0), gross: lines.filter(l => l.category === c).reduce((n, l) => n + l.gross, 0) })).filter(x => x.share > 0);
+  return { month: mk, total: lines.reduce((n, l) => n + l.share, 0), groups, categories, lines: lines.sort((a, b) => b.at - a.at) };
 }
 function maidHours(maidID) {
   const p = msProfile(maidID);
@@ -6089,6 +6119,7 @@ function viewMsMe() {
   let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${info('階級', maidRank(m.id).now.name)}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
   html += card(`<div class="row"><span class="grow stack" style="gap:2px"><b class="sub soft">本月分潤</b><b style="font-size:30px;color:var(--pink-deep)" class="num" id="income-total">${esc(money(inc.total))}</b></span><span class="cap soft">${esc(monthLabel(inc.month))}</span></div>`
     + inc.groups.map(g => `<div class="row" id="income-${esc(g.kind)}"><span class="grow stack" style="gap:2px"><b>${esc(g.kind)}</b><span class="cap soft">${g.kind === '入場費' ? '店家 50%・當班女僕平分 50%' : `女僕 ${Math.round(g.rate * 100)}%`}${g.count ? `・${g.count} 筆` : ''}${g.kind === '送餐儀式' ? '・目前不收費' : ''}</span></span><b class="num">${esc(money(g.share))}</b></div>`).join(HR)
+    + (inc.categories.length ? HR + inc.categories.map(c => `<div class="row" id="income-cat-${esc(c.category)}"><span class="grow"><b>其中 ${esc(c.category)}</b></span><b class="num">${esc(money(c.share))}</b></div>`).join(HR) : '')
     + `<div class="cap soft">現金券、道歉券的分潤未載明（待確認）。</div>`);
   html += card(stitle('明細', inc.lines.length) + (inc.lines.length ? inc.lines.slice(0, 30).map(l => `<div class="row cap"><span class="grow soft">${esc(timeText(l.at))}・${esc(l.kind)}・${esc(l.note)}</span><span class="soft">${esc(money(l.gross))}</span><b class="num" style="min-width:76px;text-align:right">${esc(money(l.share))}</b></div>`).join('') : empty('coins', '這個月還沒有分潤')));
   return { title: '我的資料', html, cls: 'narrowcol' };
@@ -7372,7 +7403,7 @@ const A = {
     const code = (r.code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(); if (code.length < 6) return;
     r.busy = true; r.last = null;
     liveFetch('/link/shop/redeem', { code })
-      .then(x => { r.last = x; r.code = ''; if (x.result === 'redeemed') show('success', `已兌換 ${x.name}`); })
+      .then(x => { r.last = x; r.code = ''; if (x.result === 'redeemed') { show('success', `已兌換 ${x.name}`); delete dayExtrasCache[today()]; liveDayExtras(today()); } })
       .catch(e => { r.last = { result: 'notFound', message: e.status === 404 ? '找不到這個兌換碼' : liveMessage(e) }; })
       .finally(() => { r.busy = false; render(); });
   },
