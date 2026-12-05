@@ -4179,20 +4179,19 @@ function shopSummary(day) {
   const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
   const seatFees = list.reduce((n, r) => n + (r.seatFee ?? 0), 0);
   // 加購分類（2026-12-05 Yume 定案，與後端 link.ts incomeCategoryOf 同一份規則）：
-  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩送餐儀式；線上服務（座位部分）＝拍立得（數位）＝線上拍立得；
-  // 付費訊息與書信、道具核銷不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。其餘算基礎加購。
+  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩送餐儀式；
+  // 線上服務（付費訊息＋線上拍立得）與書信、道具核銷都不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。
+  // 座位加購「拍立得（數位）」是現場品項、不是線上拍立得（線上拍立得是獨立品項、尚未上架），算基礎加購。其餘也算基礎加購。
   const PERSONAL_ADDON_NAMES = ['送餐儀式'];
-  const ONLINE_ADDON_NAMES = ['拍立得（數位）'];
   const allAddOns = list.flatMap(r => r.addOns);
   const personalAddOns = allAddOns.filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
-  const onlineAddOns = allAddOns.filter(a => ONLINE_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
   // 已收款照方式拆（固定四列）：結帳方式是四種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進四列
   const received = ['cash', 'transfer', 'linePay', 'jkoPay'].map(k => { const hit = list.filter(r => r.payment === k || (r.payment === 'credit' && r.settledPayment === k)); return { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) }; });
-  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns - onlineAddOns, personalAddOns, onlineAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
+  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
-// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息→線上服務；送餐儀式→個人互動；其餘→現場
-const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '送餐儀式': '個人互動' })[kind] || '現場';
+// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息・線上拍立得→線上服務；送餐儀式→個人互動；其餘→現場
+const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '線上拍立得': '線上服務', '送餐儀式': '個人互動' })[kind] || '現場';
 // 店鋪當日的連動分類彙總：書信（照收到時間）→道具核銷、付費訊息（照傳送時間）→線上服務、客人道具核銷（照兌換時間）→道具核銷。
 // 本地模式照 MS() 即時算（本地沒有道具核銷紀錄，道具核銷只含書信）；LIVE 模式打後端 /link/shop/day-extras（全店、含道具核銷件數與有定價金額），抓回來前先回零值墊著。
 const dayExtrasCache = {};
@@ -4634,12 +4633,12 @@ const kindLabel = k => `<div class="kind">${icon(KIND[k].icon, 16)}${KIND[k].lab
 function seriesChip(t, on, a, p) { return `<button class="schip${on ? ' on' : ''}" style="${tintVars(t.tintHex)}"${act(a, p)} aria-pressed="${on}" aria-label="${esc(themeName(t))}"><i></i>${esc(t.character || t.work)}</button>`; }
 
 // ================= 頁面：登入 =================
-/** 快速登入（2026-12-05，多筆版）：登出後點清單裡的帳號一鍵回來，每列可移除；測試版直接用測試帳號登入，不另外存密碼 */
+/** 快速登入（2026-12-05）：登出後用上次帳號一鍵回來；測試版直接用測試帳號登入，不另外存密碼 */
 function quickLoginCard() {
-  const ids = quickAccounts();
-  if (!ids.length) return '';
-  const row = id => { const acc = ACCOUNTS.find(a => a.id === id); return `<div class="row g8"><button class="demo" style="flex:1" id="quick-login-${esc(id)}"${act('quickLogin', id)}><span class="avatar" style="width:44px;height:44px;border-radius:14px;background:var(--pink-deep);color:#fff">${icon('history', 22)}</span><span class="grow"><b style="font-size:16px">${esc(acc.id)}</b></span><span style="color:var(--pink)">${icon('chevron-right', 20, 3)}</span></button><button class="cbtn ghost" ${act('forgetQuick', id)} aria-label="移除已存的帳號 ${esc(id)}">移除</button></div>`; };
-  return card(`<b style="font-size:17px">快速登入</b>${ids.map(row).join('')}`);
+  const last = lsGet(LAST_ACCOUNT_KEY);
+  const acc = last ? ACCOUNTS.find(a => a.id === last) : null;
+  if (!acc) return '';
+  return card(`<b style="font-size:17px">快速登入</b><button class="demo" id="quick-login"${act('quickLogin')}><span class="avatar" style="width:44px;height:44px;border-radius:14px;background:var(--pink-deep);color:#fff">${icon('history', 22)}</span><span class="grow"><b style="font-size:16px">${esc(acc.id)}</b></span><span style="color:var(--pink)">${icon('chevron-right', 20, 3)}</span></button>`);
 }
 function viewLogin() {
   const L = U.login;
@@ -4714,8 +4713,7 @@ async function forgotReset() {
   try {
     if (LIVE) {
       const r = await liveFetch('/auth/reset', { account: F.account.trim().toLowerCase(), code, password: pw });
-      U.login.forgot = null; await liveStart(r); saveLiveQuick(F.account.trim().toLowerCase(), pw); // 快速登入清單裡這筆的密碼跟著換新
-      show('success', '密碼已重設，已登入');
+      U.login.forgot = null; await liveStart(r); show('success', '密碼已重設，已登入');
     } else {
       const L = F.local;
       if (!L || L.until < nowMs()) throw new Error('驗證碼過期了，請重新申請。');
@@ -4728,19 +4726,11 @@ async function forgotReset() {
   render();
 }
 
-/** LIVE 快速登入清單（2026-12-05，多筆版）：帳密只存這台瀏覽器，點一列直接登入，每列可移除；清單空就不顯示 */
-function liveQuickCard() {
-  const list = liveQuickList();
-  if (!list.length) return '';
-  const row = q => `<div class="row g8"><button class="demo" style="flex:1" id="live-quick-${esc(q.account)}"${act('liveQuickLogin', q.account)}><span class="avatar" style="width:44px;height:44px;border-radius:14px;background:var(--pink-deep);color:#fff">${icon('history', 22)}</span><span class="grow"><b style="font-size:16px">${esc(q.account)}</b></span><span style="color:var(--pink)">${icon('chevron-right', 20, 3)}</span></button><button class="cbtn ghost" ${act('forgetLiveQuick', q.account)} aria-label="移除已存的帳號 ${esc(q.account)}">移除</button></div>`;
-  return card(`<b style="font-size:17px">快速登入</b>${list.map(row).join('')}`);
-}
 function viewLiveLogin() {
   const L = U.login, pending = LIVE.outbox.length;
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
     <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元APP</div></div>
     ${pending ? `<div class="live-bar live-warn" id="login-pending">${icon('triangle-alert', 16, 2.4)}<span class="grow">這台還有 ${pending} 筆沒上傳到 Notion，用記帳的那個帳號登入就會自動補送。</span></div>` : ''}
-    ${liveQuickCard()}
     ${card(`<b style="font-size:17px">登入</b>
       <div class="field"><label for="f-login-account" class="cap soft">帳號</label>${inp('login.account', { ph: '帳號代號或 email', enter: 'doLogin' })}</div>
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
@@ -5483,8 +5473,8 @@ const scItemsText = r => [...(r.seatFee ? [`座位費 ${money(r.seatFee)}`] : []
 const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${clockText(r.closedAt)}・${esc(scPayText(r))}${r.debtor ? `・${esc(r.debtor)}` : ''}</span></div><b class="num">${money(r.total)}</b></div>`;
 function viewMaidHome() {
   const day = selDay(), s = shopSummary(day), ex = dayExtrasOf(day);
-  // 道具核銷＝書信＋客人道具核銷（核銷時才計入）；線上服務＝拍立得（數位）座位加購＋付費訊息
-  const redemptionTotal = ex.letters.amount + ex.itemRedemptions.amount, onlineTotal = s.onlineAddOns + ex.paidMessages.amount;
+  // 道具核銷＝書信＋客人道具核銷（核銷時才計入）；線上服務＝付費訊息（線上拍立得尚未上架，上架後同列；座位加購「拍立得（數位）」是現場品項、算基礎加購）
+  const redemptionTotal = ex.letters.amount + ex.itemRedemptions.amount, onlineTotal = ex.paidMessages.amount;
   let html = dayPicker('', false);
   html += card(`<span class="sub heavy soft">${isToday() ? '今天營業額' : '當天營業額'}</span><b class="num" id="maid-home-total" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total)}</b><span class="sub bold soft">座位結帳 ${s.list.length} 筆・加購 ${s.items} 件</span>${info('座位費', money(s.seatFees))}${info('基礎加購', money(s.basicAddOns))}${info('個人互動', money(s.personalAddOns))}<span id="maid-home-online">${info('線上服務', money(onlineTotal))}</span><span id="maid-home-redemption">${info('道具核銷', money(redemptionTotal))}</span>${ex.itemRedemptions.unpricedCount ? `<span class="cap soft">道具核銷另有 ${ex.itemRedemptions.unpricedCount} 件沒有定價，只計件數、未計金額</span>` : ''}${HR}<div class="row" id="maid-home-paid"><b class="sub grow">已收款</b><b class="sub num">${money(s.paid)}</b></div>${s.received.map(x => info(PAY[x.payment].label, money(x.amount))).join('')}`);
   html += card(stitle(isToday() ? '各女僕今天業績' : '各女僕當天業績', s.maids.length) + (s.maids.length ? joinRows(s.maids, r => `<div class="row" id="maid-row-${esc(r.maidID)}" style="min-height:52px"><i class="dot" style="background:#${r.colorHex}"></i><div class="grow stack" style="gap:2px"><span class="row g8"><b>${esc(r.name)}</b>${creditPill(maidCoserOf(r.maidID))}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${r.q[k] || 0}`).join('・')}</span></div><b class="num">${money(r.amount)}</b></div>`) : empty('user-round', '這天還沒有加購')));
@@ -6879,7 +6869,6 @@ let wantScrollTop = false;
 function scrollTop() { wantScrollTop = true; }
 function signIn(acc) {
   lsSet(LAST_ACCOUNT_KEY, acc.id); // 快速登入：記住上次帳號
-  if (!LIVE) rememberQuick(acc.id); // 快速登入清單（多筆）：本機模式登入成功就把這筆加到最前面
   U.user = { ...acc }; U.section = acc.role === 'shopManager' ? 'seats' : 'home'; U.stack = []; U.rateSnooze = []; U.maidStoryDraft = null; S.liveMaid = null; if (LIVE) LIVE.maidAt = null; U.sideCollapsed = false; U.costumeFilter = 'all'; U.pickedDay = null;
   U.cart = []; U.cartMember = ''; U.cartMemberPick = null; U.cartDebtor = ''; U.login = { account: '', password: '', error: null }; U.reportCur = null; U.openFolders = {}; U.justOpened = null; U.cashCoserID = null;
   // 2026-11-05：登入、登出都不重設測試資料（換帳號測試時資料都在）；要從頭開始用「重設測試資料」
@@ -6918,22 +6907,6 @@ const LAST_ACCOUNT_KEY = 'yv-last-account'; // 快速登入：只記上次帳號
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 存不了就只在這個分頁 */ } };
 const lsJSON = k => { try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } };
-// 快速登入清單（2026-12-05 改多筆）：本機模式只存帳號代號（測試帳號登入不用密碼），最近登入的排最前面
-const QUICK_ACCOUNTS_KEY = 'yv-quick-accounts';
-/** 已存的快速登入帳號清單；舊版只有「上次帳號」一筆時自動併入（遷移，不讓那筆消失） */
-const quickAccounts = () => {
-  const v = lsJSON(QUICK_ACCOUNTS_KEY);
-  if (Array.isArray(v)) return [...new Set(v.filter(id => ACCOUNTS.some(a => a.id === id)))];
-  const last = lsGet(LAST_ACCOUNT_KEY);
-  return last && ACCOUNTS.some(a => a.id === last) ? [last] : [];
-};
-function rememberQuick(id) { lsSet(QUICK_ACCOUNTS_KEY, JSON.stringify([id, ...quickAccounts().filter(x => x !== id)].slice(0, 12))); }
-function forgetQuickAccount(id) { lsSet(QUICK_ACCOUNTS_KEY, JSON.stringify(quickAccounts().filter(x => x !== id))); }
-// LIVE 快速登入清單（多筆）：接後端時帳密只存這台瀏覽器，不送後端、不寫 Notion；點一列直接登入，每列可移除
-const LIVE_QUICK_KEY = 'yv-live-quick';
-const liveQuickList = () => { const v = lsJSON(LIVE_QUICK_KEY); return Array.isArray(v) ? v.filter(x => x && x.account && x.password) : []; };
-function saveLiveQuick(account, password) { lsSet(LIVE_QUICK_KEY, JSON.stringify([{ account, password }, ...liveQuickList().filter(x => x.account !== account)].slice(0, 12))); }
-function forgetLiveQuick(account) { lsSet(LIVE_QUICK_KEY, JSON.stringify(liveQuickList().filter(x => x.account !== account))); }
 const LIVE = (() => {
   const q = new URLSearchParams(location.search).get('api');
   if (q === 'off') lsSet(LIVE_KEY.api, null);
@@ -7094,15 +7067,12 @@ async function liveStatus() {
   try { LIVE.serverSync = await liveFetch('/ops/status'); render(); } catch (e) { /* 下次再看 */ }
 }
 
-async function liveLogin(account, password, fromQuick = false) {
+async function liveLogin(account, password) {
   U.login.busy = true; U.login.error = null; render();
   try {
     await liveStart(await liveFetch('/auth/login', { account, password }));
-    saveLiveQuick(account, password); // 登入成功就存進這台的快速登入清單（多筆，同帳號更新密碼）
   } catch (e) {
-    U.login.error = e.status === 401 || e.status === 400
-      ? (fromQuick ? '這筆已存帳號登入失敗，密碼可能已經改過。請把這筆移除，再用新密碼登入一次，就會重新存起來。' : '帳號或密碼不對。')
-      : liveMessage(e);
+    U.login.error = e.status === 401 || e.status === 400 ? '帳號或密碼不對。' : liveMessage(e);
   } finally { U.login.busy = false; render(); }
 }
 /** 登入（或重設密碼）成功後：存登入狀態、補送、抓最新資料 */
@@ -7509,10 +7479,7 @@ const A = {
 
   // 登入
   demoLogin(id) { signIn(ACCOUNTS.find(a => a.id === id)); },
-  quickLogin(id) { const acc = ACCOUNTS.find(a => a.id === id); if (acc) signIn(acc); },
-  forgetQuick(id) { forgetQuickAccount(id); },
-  liveQuickLogin(account) { const q = liveQuickList().find(x => x.account === account); if (q && !U.login.busy) liveLogin(q.account, q.password, true); },
-  forgetLiveQuick(account) { forgetLiveQuick(account); },
+  quickLogin() { const acc = ACCOUNTS.find(a => a.id === lsGet(LAST_ACCOUNT_KEY)); if (acc) signIn(acc); },
   forgotOpen() { U.login.forgot = { step: 'ask', account: U.login.account || '', code: '', password: '', password2: '', busy: false, error: null, info: null, testCode: null }; U.login.error = null; },
   forgotClose() { if (U.login.forgot?.account) U.login.account = U.login.forgot.account; U.login.forgot = null; },
   forgotSend() { if (!U.login.forgot?.busy) forgotSend(); },
