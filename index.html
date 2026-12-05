@@ -2917,7 +2917,7 @@ function checkNotionRow(db, row) {
 // 帳號密碼不在 Notion（正式版由後端處理）；email＝Notion「Coser 名冊 › 登入帳號」，登入時用帳號代號或 email 都可以
 const ACCOUNTS = [
   // Coser 管理帳號：原「公司管理員」，2026-11-02 改名（帳號代號仍是 company，功能不變）
-  { id: 'company', displayName: 'Coser 管理帳號', role: 'company', coserID: null, email: null, password: 'yume2026', hint: '依日期看帳、Coser 名冊，查看服裝狀態與預約紀錄' },
+  { id: 'company', displayName: 'Coser 管理帳號', role: 'company', coserID: null, email: null, password: 'yume2026', hint: '依日期看帳、名冊，查看服裝狀態與預約紀錄' },
   // 2026-11-02 新增：女僕管理帳號（功能待補充）、店鋪管理帳號（先只有座位圖）
   { id: 'maid', displayName: '女僕管理帳號', role: 'maidManager', coserID: null, email: null, password: 'yume2026', hint: '店裡營業額、收銀對帳、女僕名冊' },
   { id: 'shop', displayName: '店鋪管理帳號', role: 'shopManager', coserID: null, email: null, password: 'yume2026', hint: '店鋪座位圖：入座計時、加購、續座、結帳' },
@@ -4496,7 +4496,7 @@ const qtyInCart = id => U.cart.find(i => i.productID === id)?.quantity ?? 0;
 
 function sectionsFor() {
   switch (role()) {
-    case 'company': return ['home', 'costumes', 'records', 'cosers', 'memberSpend', 'more'];
+    case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'more'];
     case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'redeem', 'guestBookings', 'more'];
     case 'shopManager': return ['seats', 'reconcile', 'schedule', 'redeem', 'guestBookings', 'shopMembers', 'more'];
     default: return ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), ...(isMaidUser() ? MAID_SECTIONS : []), 'more'];
@@ -4504,7 +4504,7 @@ function sectionsFor() {
 }
 function tabsFor() {
   switch (role()) {
-    case 'company': return ['home', 'costumes', 'records', 'more'];
+    case 'company': return ['home', 'cosers', 'records', 'more'];
     case 'maidManager': return ['home', 'schedule', 'maids', 'more'];
     case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'more'];
     default: return ['home', 'checkout', 'inventory', 'bookings', 'more'];
@@ -4526,7 +4526,7 @@ function secTitle(s) {
   if (s === 'guestBookings') return '客人預約';
   if (s === 'maidStats') return role() === 'maidManager' ? '業績排名' : '女僕業績';
   const ms = { mHome: '女僕首頁', mSched: '排班', mGuests: '我的來賓', mMsg: '訊息與書信', mMe: '我的資料' }[s]; if (ms) return ms;
-  return { home: '首頁', costumes: '服裝', records: '預約紀錄', bookings: '預約', checkout: '記帳', mySales: '我的銷售', inventory: c ? '我的商品' : '商品庫存', reconcile: '收銀對帳', members: '會員', cosers: 'Coser 名冊', seats: '座位圖', more: '更多' }[s];
+  return { home: '首頁', costumes: 'Cos服倉庫', records: '預約紀錄', bookings: '預約', checkout: '記帳', mySales: '我的銷售', inventory: c ? '我的商品' : '商品庫存', reconcile: '收銀對帳', members: '會員', cosers: '名冊', seats: '座位圖', more: '更多' }[s];
 }
 function secShort(s) {
   const c = role() === 'coser';
@@ -5147,7 +5147,7 @@ function viewCostumes() {
     <div class="hscroll">${COSTUME_FILTERS.map(([k, t]) => chip(t, U.costumeFilter === k, 'costumeFilter', k, S.costumes.filter(c => filterMatch(k, costumeStatus(c))).length)).join('')}</div>
     <div class="hscroll"><span class="soft" style="display:grid;place-items:center">${icon('archive', 18)}</span>${chip('全部位置', U.locationFilter == null, 'locFilter', '')}${locs.map(l => chip(l.length === 1 ? `${l} 區` : l, U.locationFilter === l, 'locFilter', l, S.costumes.filter(c => c.location === l).length)).join('')}</div>
     <div class="cap soft">服裝的借用、預約、歸還由 Coser 在「預約」裡操作，Coser 管理帳號這裡只看。</div>${grid}`;
-  return { title: '服裝', html };
+  return { title: 'Cos服倉庫', html };
 }
 function viewCostumeDetail(id) {
   const c = costumeByID(id); if (!c) return { title: '服裝', html: empty('search', '找不到這套服裝') };
@@ -5303,7 +5303,7 @@ function viewRoster() {
   let html = ''; // 2026-12-05：不在 App 裡登記新 Coser（後台直接建立名冊與帳號）
   if (list.length) html += card(stitle('已登記', list.length) + list.map(r => `<button class="row" style="width:100%;min-height:64px;gap:12px"${act('openProfile', r.id)} id="roster-${esc(r.id)}">${avatar(coser(r.id), 44)}<span class="grow" style="text-align:left"><b style="display:block;font-size:16px">${esc(r.cosName)}</b><span class="cap soft">${esc([r.status !== '合作中' ? r.status : null, r.plan ? planLabel(r.plan) : null, r.contractDate ? `簽約 ${r.contractDate}` : null, `CoserID ${r.id}`].filter(Boolean).join('・'))}</span>${r.hasLogin ? '' : `<br>${pill('登入帳號未建立', 'var(--orange-deep)', 'var(--orange-pale)')}`}</span><span class="cap bold soft">${r.photos.length} 頁</span><span class="soft">${icon('chevron-right', 16, 3)}</span></button>`).join(HR), 'p10');
   if (missing.length) html += card(stitle('名冊資料待補', missing.length) + missing.map(c => `<div class="row" style="min-height:52px;gap:12px">${avatar(c, 40)}<span class="grow"><b class="sub" style="display:block">${esc(c.name)}</b><span class="cap soft">CoserID ${esc(c.id)}・本名、方案、簽約日、合約照片還沒填</span></span></div>`).join(HR));
-  return { title: 'Coser 名冊', html, cls: 'narrowcol' };
+  return { title: '名冊', html, cls: 'narrowcol' };
 }
 
 // ================= 會員（Coser） =================
