@@ -3971,7 +3971,7 @@ function memberOverview(id) {
 /** 店裡（座位結帳）的消費：店鋪管理帳號看得到 */
 const shopMemberVisits = id => seatBoard().history.filter(r => r.memberID === id).sort((a, b) => b.closedAt - a.closedAt);
 const shopMemberSpend = id => shopMemberVisits(id).reduce((n, r) => n + (r.total || 0), 0);
-// ================= Coser 名冊（公司登記新 Coser，2026-10-27；照 CoserRoster.swift） =================
+// ================= Coser 名冊（公司，2026-10-27；照 CoserRoster.swift。2026-12-05 起只檢視，登記／建帳號改由後台） =================
 const PLANS = [['10%方案', '10% 方案'], ['40%方案', '40% 方案'], ['女僕方案', '女僕方案'], ['特殊方案', '特殊方案']];
 const planLabel = v => PLANS.find(p => p[0] === v)?.[1] ?? v;
 const SOCIAL_PLATFORMS = ['Threads', 'Facebook', 'TikTok', 'X', 'YouTube', '小紅書', '其他'];
@@ -3984,60 +3984,7 @@ const socialName = so => so.platform === '其他' ? (so.custom || '其他') : so
 const rosterProfile = id => SB().roster.find(r => r.id === id) || null;
 const rosterFor = u => u.role === 'company' ? SB().roster : [];
 // CoserID（App 內部代號）跟登入帳號（email，照 Notion「Coser 名冊」）分開存；已經用掉的都不能重複
-const takenIDs = () => new Set([...ACCOUNTS.map(a => a.id), ...COSERS.map(c => c.id), ...SB().themes.map(t => t.coserID), ...SB().roster.map(r => r.id)]);
-const takenEmails = () => new Set([...ACCOUNTS.map(a => a.email), ...SB().roster.map(r => r.loginEmail)].filter(Boolean).map(e => e.toLowerCase()));
-function validateRegistration(f, user) {
-  if (user.role !== 'company') fail('只有 Coser 管理帳號可以登記 Coser。');
-  const cosName = (f.cosName || '').trim(), realName = (f.realName || '').trim(), planNote = (f.planNote || '').trim();
-  const account = (f.account || '').trim().toLowerCase(), email = (f.email || '').trim().toLowerCase();
-  const contractEndDate = trimOrNull(f.contractEndDate);
-  if (!cosName) fail('請填 Cos 名。');
-  if (!realName) fail('請填本名。');
-  if (!f.plan) fail('請選方案。');
-  if (f.plan === '特殊方案' && !planNote) fail('特殊方案請寫方案內容。');
-  if (!f.contractDate || !dayDate(f.contractDate)) fail('請選簽約日期。');
-  if (contractEndDate && contractEndDate < f.contractDate) fail('合約到期日不能早於簽約日期。');
-  const nonNeg = v => v === '' || v == null || /^\d+$/.test(String(v));
-  if (!nonNeg(f.igFollowers)) fail('粉絲數請填 0 以上的整數。');
-  const socials = [];
-  for (const so of f.socials || []) {
-    const handle = (so.handle || '').trim();
-    if (!handle) fail('社群帳號沒填，請填上帳號或刪掉這一列。');
-    if (!nonNeg(so.followers)) fail('粉絲數請填 0 以上的整數。');
-    socials.push({ platform: so.platform, custom: so.platform === '其他' ? trimOrNull(so.custom) : null, handle, followers: so.followers === '' || so.followers == null ? null : Number(so.followers) });
-  }
-  if (!isValidAccount(account)) fail('CoserID 請用 3–20 個英文小寫、數字、底線或減號，英文開頭（例如 momo_cos）。');
-  if (takenIDs().has(account)) fail(`CoserID「${account}」已經有人用了，請換一個。`);
-  if (!isValidEmail(email)) fail('登入帳號請填 email，例如 momo@example.com。');
-  if (takenEmails().has(email)) fail(`登入帳號「${email}」已經有人用了。`);
-  if ((f.password || '').length < MIN_PASSWORD) fail(`密碼至少 ${MIN_PASSWORD} 個字。`);
-  return { cosName, realName, plan: f.plan, planNote: planNote || null, contractDate: f.contractDate, contractEndDate, igAccount: trimOrNull(f.igAccount),
-    igFollowers: f.igFollowers === '' || f.igFollowers == null ? null : Number(f.igFollowers), socials, account, email, password: f.password };
-}
-// ①先建名冊資料與 App 用的 Coser ②再建登入帳號；帳號沒建成功資料會留著，可以重試
-function registerCoser(f, user) {
-  const v = validateRegistration(f, user);
-  const used = new Set(COSERS.map(c => c.colorHex));
-  SB().newCosers.push({ id: v.account, name: v.cosName, shortName: v.cosName, initial: [...v.cosName][0] || 'C', colorHex: PALETTE.find(h => !used.has(h)) || PALETTE[COSERS.length % PALETTE.length] });
-  syncPeople();
-  const profile = { id: v.account, cosName: v.cosName, realName: v.realName, loginEmail: v.email, status: '合作中', plan: v.plan, planNote: v.planNote,
-    contractDate: v.contractDate, contractEndDate: v.contractEndDate, igAccount: v.igAccount, igFollowers: v.igFollowers, socials: v.socials,
-    photos: (f.photos || []).map((x, i) => { const o = typeof x === 'string' ? { src: x } : x; return { id: o.id || `${v.account}-${nowMs().toString(36)}-${i + 1}`, page: i + 1, src: o.src }; }),
-    hasLogin: false, createdAt: nowMs() };
-  SB().roster.push(profile);
-  createLogin(profile.id, v.password, user);
-  return profile;
-}
-function createLogin(id, password, user) {
-  if (user.role !== 'company') fail('只有 Coser 管理帳號可以建立登入帳號。');
-  const r = rosterProfile(id); if (!r) fail('名冊裡找不到這位 Coser。');
-  if ((password || '').length < MIN_PASSWORD) fail(`密碼至少 ${MIN_PASSWORD} 個字。`);
-  if (ACCOUNTS.some(a => a.id === id)) fail(`Coser 資料已建立，但登入帳號沒建成功：「${id}」已經有人用了。`);
-  if (r.loginEmail && ACCOUNTS.some(a => (a.email || '').toLowerCase() === r.loginEmail)) fail(`Coser 資料已建立，但登入帳號沒建成功：「${r.loginEmail}」已經有人用了。`);
-  SB().newAccounts.push({ id, displayName: r.cosName, role: 'coser', coserID: id, email: r.loginEmail, password, hint: '公司登記的新 Coser（這次測試新建）' });
-  syncPeople();
-  r.hasLogin = true;
-}
+// 2026-12-05 定案：App 內不再登記新 Coser、不建立登入帳號、不設定／重設 Coser 密碼——帳號密碼一律由後台直接分配。
 function addContractPhotos(id, srcs, user) {
   if (user.role !== 'company') fail('只有 Coser 管理帳號可以登記 Coser。');
   const r = rosterProfile(id); if (!r) fail('名冊裡找不到這位 Coser。');
@@ -4656,9 +4603,17 @@ const kindLabel = k => `<div class="kind">${icon(KIND[k].icon, 16)}${KIND[k].lab
 function seriesChip(t, on, a, p) { return `<button class="schip${on ? ' on' : ''}" style="${tintVars(t.tintHex)}"${act(a, p)} aria-pressed="${on}" aria-label="${esc(themeName(t))}"><i></i>${esc(t.character || t.work)}</button>`; }
 
 // ================= 頁面：登入 =================
+/** 快速登入（2026-12-05）：登出後用上次帳號一鍵回來；測試版直接用測試帳號登入，不另外存密碼 */
+function quickLoginCard() {
+  const last = lsGet(LAST_ACCOUNT_KEY);
+  const acc = last ? ACCOUNTS.find(a => a.id === last) : null;
+  if (!acc) return '';
+  return card(`<b style="font-size:17px">快速登入</b><button class="demo" id="quick-login"${act('quickLogin')}><span class="avatar" style="width:44px;height:44px;border-radius:14px;background:var(--pink-deep);color:#fff">${icon('history', 22)}</span><span class="grow"><b style="font-size:16px">${esc(acc.id)}</b><span class="cap soft" style="display:block">上次登入的帳號，點一下直接登入</span></span><span style="color:var(--pink)">${icon('chevron-right', 20, 3)}</span></button>`);
+}
 function viewLogin() {
   const L = U.login;
   if (L.forgot) return viewForgot();
+  if (!L.account) { const last = lsGet(LAST_ACCOUNT_KEY); if (last) L.account = last; } // 預填上次帳號
   if (LIVE) return viewLiveLogin();
   const demo = a => {
     const co = a.role !== 'coser';
@@ -4670,6 +4625,7 @@ function viewLogin() {
     <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元記帳</div><div class="sub soft">結帳、對帳、庫存、會員，還有服裝租借，都在這裡。</div></div>
     <div class="proto stack g8"><div><b>給測試的人：</b>這是 iOS App 的網頁測試版，畫面和操作跟 App 一樣。測試資料會存在這個瀏覽器：登出、換帳號、重新整理都還在；要從頭開始，按下面的「重設測試資料」。不會動到 Notion 或營運總表。</div>${FB.db ? `<button class="cbtn ghost" style="align-self:flex-start"${act('openFeedback')}>${icon('message-square-text', 16)}留下意見</button>` : ''}</div>
     ${card(`<b style="font-size:17px">點選測試帳號，直接登入</b>${ACCOUNTS.map(demo).join('')}`)}
+    ${quickLoginCard()}
     ${'' /* 2026-11-05：測試資料固定用完整測試情境，登入頁不再顯示選擇 */}
     ${card(`<b style="font-size:17px">或輸入帳號密碼</b>
       <div class="field"><label for="f-login-account" class="cap soft">帳號</label>${inp('login.account', { ph: '例如 company', enter: 'doLogin' })}</div>
@@ -4746,6 +4702,7 @@ function viewLiveLogin() {
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
     <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元記帳</div><div class="sub soft">已連到 Notion${LIVE.notionLabel ? `：${esc(LIVE.notionLabel)}` : ''}</div></div>
     ${pending ? `<div class="live-bar live-warn" id="login-pending">${icon('triangle-alert', 16, 2.4)}<span class="grow">這台還有 ${pending} 筆沒上傳到 Notion，用記帳的那個帳號登入就會自動補送。</span></div>` : ''}
+    ${lsGet(LAST_ACCOUNT_KEY) ? card(`<b style="font-size:17px">快速登入</b><div class="sub soft">上次登入的帳號 <b>${esc(lsGet(LAST_ACCOUNT_KEY))}</b> 已預填在下面，輸入密碼即可登入（密碼不存這個瀏覽器）。</div>`) : ''}
     ${card(`<b style="font-size:17px">登入</b>
       <div class="field"><label for="f-login-account" class="cap soft">帳號</label>${inp('login.account', { ph: '帳號代號或 email', enter: 'doLogin' })}</div>
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
@@ -5231,7 +5188,7 @@ function ownerRow(p, dotHex) {
 function viewRoster() {
   const u = U.user, list = rosterFor(u), inRoster = new Set(list.map(r => r.id));
   const missing = COSERS.filter(c => !inRoster.has(c.id) && SB().themes.some(t => t.coserID === c.id));
-  let html = btn('登記新 Coser', 'openRegister', null, { ic: 'user-plus' });
+  let html = ''; // 2026-12-05：不在 App 裡登記新 Coser（後台直接建立名冊與帳號）
   html += `<div class="row g8 cap bold soft" style="align-items:flex-start">${icon('lock', 14)}<span>名冊有本名與合約照片，只有 Coser 管理帳號看得到。CoserID 是 App 內部代號（商品、交易、會員都用它對應），登入帳號是 email；登入時兩個都可以用。</span></div>`;
   if (list.length) html += card(stitle('已登記', list.length) + list.map(r => `<button class="row" style="width:100%;min-height:64px;gap:12px"${act('openProfile', r.id)} id="roster-${esc(r.id)}">${avatar(coser(r.id), 44)}<span class="grow" style="text-align:left"><b style="display:block;font-size:16px">${esc(r.cosName)}</b><span class="cap soft">${esc([r.status !== '合作中' ? r.status : null, r.plan ? planLabel(r.plan) : null, r.contractDate ? `簽約 ${r.contractDate}` : null, `CoserID ${r.id}`].filter(Boolean).join('・'))}</span>${r.hasLogin ? '' : `<br>${pill('登入帳號未建立', 'var(--orange-deep)', 'var(--orange-pale)')}`}</span><span class="cap bold soft">${r.photos.length} 頁</span><span class="soft">${icon('chevron-right', 16, 3)}</span></button>`).join(HR), 'p10');
   if (missing.length) html += card(stitle('名冊資料待補', missing.length) + missing.map(c => `<div class="row" style="min-height:52px;gap:12px">${avatar(c, 40)}<span class="grow"><b class="sub" style="display:block">${esc(c.name)}</b><span class="cap soft">CoserID ${esc(c.id)}・本名、方案、簽約日、合約照片還沒填</span></span></div>`).join(HR) + `<div class="cap soft">這些 Coser 已經有商品或交易，請到 Notion「Coser 名冊」補齊資料。</div>`);
@@ -5512,7 +5469,7 @@ function viewShopReconcile() {
 }
 function viewMaidRoster() {
   const maids = seatBoard().maids;
-  let html = btn('新增女僕', 'openMaidForm', '', { ic: 'plus', cls: 'add-maid' });
+  let html = ''; // 2026-12-05：不在 App 裡新增女僕（名冊由後台直接維護）
   html += card(joinRows(maids, m => { const pr = maidPrices(m.id); return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openMaidForm', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${creditPill(m.coserID)}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${money(pr[k] ?? 0)}`).join('・')}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `Coser 帳號：${esc(m.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');
   html += `<div class="cap soft row g8">${icon('info', 14)}停用的女僕不會出現在座位加購裡；改價格只影響之後的加購。</div>`;
   return { title: '女僕名冊', cls: 'narrowcol', html: html + testNotice() };
@@ -5550,6 +5507,21 @@ function maidScheduleCard() {
     + (ev.length ? `<div class="stack" style="gap:4px" id="my-credit"><b class="sub">信用分 ${credit}</b>${ev.map(e => `<div class="row cap"><span class="grow soft">${esc(dayKey(new Date(e.at)))}・${esc(e.kind)}${e.note ? `・${esc(e.note)}` : ''}</span><b style="color:${e.points < 0 ? 'var(--orange-deep)' : 'var(--green-deep)'}">${e.points > 0 ? '+' : ''}${e.points}</b></div>`).join('')}</div>` : ''), 'maid-sched-card');
 }
 
+/** 時段資訊（2026-12-05）：填空閒時顯示「已預約 X 人 · 預計入店 Y 人」幫忙選班。
+ * 接資料庫時用後端 /link/maid/slot-stats（開表單時抓）；測試版用照日期＋班別算的固定假資料，不另外存密碼或個資。 */
+let SLOT_STATS = {};
+function slotStatFake(day, period) {
+  let h = 7; for (const ch of `${day}|${period}`) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return { booked: h % 8, expected: h % 4 === 0 ? null : 2 + (h % 10) };
+}
+function slotStat(day, period) {
+  if (SLOT_STATS[day]?.[period]) return SLOT_STATS[day][period];
+  return LIVE ? null : slotStatFake(day, period); // LIVE 還沒抓到先不顯示，抓到會重畫
+}
+async function liveSlotStats(month) {
+  const days = monthDays(month); if (!days.length) return;
+  try { const r = await liveFetch(`/link/maid/slot-stats?from=${days[0]}&to=${days[days.length - 1]}`); if (r?.days) { SLOT_STATS = r.days; render(); } } catch (e) { /* 抓不到就照舊不顯示 */ }
+}
 function sheetAvail(sh) {
   const days = monthDays(sh.month), t = today();
   const mark = { 0: '', 1: '可以', 2: '優先' };
@@ -5564,7 +5536,7 @@ function sheetAvail(sh) {
   body += `<div class="cal card p10 av-cal"><div class="cal-h"><span>${monthLabel(sh.month)}</span><span class="av-legend"><span><i style="background:var(--pink)"></i>可以</span><span><i style="background:var(--green-deep, #2E7D32)"></i>優先</span><span>圓點：左早班・右晚班</span></span></div><div class="cal-g">${WD_SHORT.map(w => `<span class="wd">${w}</span>`).join('')}${blanks}${cells}</div></div>`;
   const i = days.indexOf(pick);
   body += card(`<div class="av-pick" id="av-pick"><div class="row g8"><button class="icon-btn"${act('availPick', days[i - 1] || pick)}${i > 0 ? '' : ' disabled'} aria-label="前一天">${icon('chevron-left', 20, 3)}</button><b class="grow" style="text-align:center;font-size:17px">${esc(dayText(pick))}</b><button class="icon-btn"${act('availPick', days[i + 1] || pick)}${i < days.length - 1 ? '' : ' disabled'} aria-label="後一天">${icon('chevron-right', 20, 3)}</button></div>
-    <div class="row g8">${PERIODS.map(p => { const v = sh.sel[`${pick}|${p}`] || 0; return `<button class="av-btn v${v}" id="av-${pick}-${p === '早班' ? 'E' : 'L'}"${act('availToggle', pick, p)} aria-label="${esc(`${dayText(pick)} ${p} ${['不行', '可以上班', '優先希望'][v]}`)}"><span>${p} ${periodTime(p)}</span><small>${mark[v] || '—'}</small></button>`; }).join('')}</div></div>`, 'p12');
+    <div class="row g8">${PERIODS.map(p => { const v = sh.sel[`${pick}|${p}`] || 0; const st = slotStat(pick, p); return `<button class="av-btn v${v}" id="av-${pick}-${p === '早班' ? 'E' : 'L'}"${act('availToggle', pick, p)} aria-label="${esc(`${dayText(pick)} ${p} ${['不行', '可以上班', '優先希望'][v]}`)}"><span>${p} ${periodTime(p)}</span><small>${mark[v] || '—'}</small>${st ? `<small class="av-stat">已預約 ${st.booked} 人 · 預計入店 ${st.expected == null ? '累積中' : `${st.expected} 人`}</small>` : ''}</button>`; }).join('')}</div></div>`, 'p12');
   const n = Object.values(sh.sel).filter(Boolean).length;
   const footer = `<div class="stack g8" style="width:100%"><div class="cap bold soft" id="avail-summary">已選 ${n} 個時段・${n * 3.5} 小時</div>${btn(`送出 ${monthLabel(sh.month)} 可以上班的時間`, 'availSubmit', null, { ic: 'check', cls: 'avail-submit' })}</div>`;
   return sheetFrame({ title: '填寫可以上班的時間', left: tb('返回', 'closeSheet'), right: tb('清除', 'availClear'), body, footer });
@@ -6181,11 +6153,7 @@ function viewMore() {
     const m = LIVE.refreshedAt ? Math.max(0, Math.round((nowMs() - LIVE.refreshedAt) / 60000)) : null;
     html += card(`<div class="row g8">${icon('circle-check', 18, 2.4)}<span class="grow"><b>已連到 Notion${LIVE.notionLabel ? '・' + esc(LIVE.notionLabel.replace(/（.*$/, '')) : ''}</b><span class="cap soft" style="display:block">${m != null ? `${m ? m + ' 分鐘前' : '剛剛'}更新・` : ''}每 5 分鐘自動更新</span></span><button class="cbtn ghost" id="more-live-refresh"${act('liveRefreshNow')}${LIVE.refreshing ? ' disabled' : ''}>${LIVE.refreshing ? '更新中…' : '重新整理'}</button></div>`);
   }
-  if (LIVE && u.role === 'company') {
-    const set = LIVE.accounts || [];
-    html += card(`<b>Coser 登入帳號</b><div class="cap soft">Coser 的密碼存在後端，在這裡設定或重設。名單照 Notion「Coser 名冊」。</div>
-      ${COSERS.length ? COSERS.map(c => `<div class="row g8" style="min-height:52px">${avatar(c, 32)}<span class="grow"><b>${esc(c.name)}</b><span class="cap soft" style="display:block">${esc(c.id)}・${set.includes(c.id) ? '已設定密碼' : '還沒設定'}</span></span><button class="cbtn ghost" id="live-pw-${esc(c.id)}"${act('liveCoserPw', c.id)}>${set.includes(c.id) ? '重設密碼' : '設定密碼'}</button></div>`).join('') : '<div class="sub soft">Notion 的 Coser 名冊還沒有人。</div>'}`);
-  }
+  // 2026-12-05：拿掉「Coser 登入帳號」設密碼卡——帳號密碼由後台直接分配，App 不設密碼、不建帳號
   if (!LIVE) html += card(`<b>測試工具</b><div class="cap soft">測試資料存在這個瀏覽器，登出、重新整理都會保留。重設會清掉在網頁上做過的所有操作，回到一開始的測試資料。</div><div class="row g8 wrap">${FB.db ? `<button class="cbtn ghost"${act('openFeedback')}>${icon('message-square-text', 16)}意見回饋</button>` : ''}<button class="cbtn ghost" style="--b:var(--orange-deep)"${act('askReset')}>${icon('rotate-ccw', 16)}重設測試資料</button></div>`);
   html += btn('登出', 'askSignOut', null, { kind: 'secondary', ic: 'log-out', style: '--b:var(--danger)' });
   html += `<div class="cap soft" style="text-align:center">${LIVE ? `Yumeverse 夢次元 App・網頁版（已接 Notion${LIVE.notionLabel ? '・' + esc(LIVE.notionLabel) : ''}）` : 'Yumeverse 夢次元 App・網頁測試版（資料不保存）'}</div>`;
@@ -6214,7 +6182,6 @@ function viewSheet() {
     case 'payment': return sheetPayment(sh);
     case 'settle': return sheetSettle(sh);
     case 'cash': return sheetCash(sh);
-    case 'livePw': return sheetLivePassword(sh);
     case 'lend': return sheetLend(sh);
     case 'return': return sheetReturn(sh);
     case 'venue': return sheetVenue(sh);
@@ -6227,7 +6194,6 @@ function viewSheet() {
     case 'shopMember': return sheetShopMember(sh);
     case 'feedback': return sheetFeedback(sh);
     case 'menuCur': return sheetMenuCurrency(sh);
-    case 'register': return sheetRegister(sh);
     case 'profile': return sheetProfile(sh);
     case 'seat': return sheetSeat(sh);
     case 'seatPay': return sheetSeatPay(sh);
@@ -6531,16 +6497,7 @@ function sheetSettle(sh) {
   const body = card(saleRow(s, true)) + `<b style="font-size:17px">用什麼方式收到的？</b>` + ['cash', 'transfer', 'linePay'].map(k => btn(PAY[k].label, 'settleWith', k, { ic: PAY[k].icon, style: `--b:${PAY[k].fg};--bs:rgba(0,0,0,.25)` })).join('');
   return sheetFrame({ title: '登記已收到', left: tb('取消', 'closeSheet'), body, cls: 'short' });
 }
-// 接資料庫（2026-11-06）：Coser 管理帳號幫 Coser 設定登入密碼（密碼只存在後端）
-function sheetLivePassword(sh) {
-  const c = coser(sh.coserID), email = sh.email;
-  const body = `<div class="row g8 bold sub soft">${icon('user-round', 16)}${esc(c?.name ?? sh.coserID)}</div>
-    <div class="sub soft">Coser 用「${esc(sh.coserID)}」${email ? `或「${esc(email)}」` : ''}加這組密碼登入。重設後，原本登入中的會被登出。</div>
-    ${inp('sheet.password', { ph: '新密碼（至少 6 個字）', type: 'password', enter: 'liveSavePw' })}
-    ${sh.error ? `<div class="row g8 bold sub" style="color:var(--danger)" id="live-pw-error">${icon('circle-x', 18)}${esc(sh.error)}</div>` : ''}
-    ${btn(sh.busy ? '儲存中…' : '儲存密碼', 'liveSavePw', null, { ic: 'check', dis: sh.busy || (sh.password || '').length < 6 })}`;
-  return sheetFrame({ title: '設定登入密碼', left: tb('取消', 'closeSheet'), body, cls: 'short' });
-}
+// 2026-12-05 定案：App 內不再登記新 Coser、不建立登入帳號、不設定／重設 Coser 密碼——帳號密碼一律由後台直接分配。
 function sheetCash(sh) {
   const kind = sh.kind; const title = kind === 'opening' ? '起始現金' : '收攤實點現金'; const c = coser(sh.coserID);
   const body = `<div class="row g8 bold sub soft">${icon('calendar', 16)}${esc(dayText(selDay()))}</div>${c ? `<div class="row g8 bold sub soft" id="cash-coser">${icon('user', 16)}${esc(c.shortName)} 的錢箱</div>` : ''}<div class="sub soft">${kind === 'opening' ? '開賣前錢箱裡的找零金額。' : '收攤後把錢箱裡的現金全部點一遍。'}</div>${inp('sheet.text', { ph: `金額（${CUR[menuCurrencyOf(sh.coserID, selDay())].symbol}）`, num: true, cls: 'big num', enter: 'saveCash' })}${btn('儲存', 'saveCash', null, { ic: 'check', dis: sh.text === '' })}`;
@@ -6708,30 +6665,14 @@ function sheetMenuCurrency(sh) {
   return sheetFrame({ title: `今日菜單幣別・${dayText(selDay())}`, left: tb('關閉', 'closeSheet'), body, cls: 'short' });
 }
 
-// ----- 登記新 Coser（公司，2026-10-27） -----
+// ----- 合約照片（名冊檢視用；「登記新 Coser」表單已於 2026-12-05 移除，改由後台直接建立） -----
 const photoPages = (srcs, delAct) => srcs.length ? `<div class="pages">${srcs.map((x, i) => `<div class="cpage"><img src="${x.src}" alt="合約第 ${i + 1} 頁">${delAct ? `<button class="del"${act(delAct, x.id)} aria-label="刪除第 ${i + 1} 頁">${icon('x', 16, 3)}</button>` : ''}<span class="cap bold soft">第 ${i + 1} 頁</span></div>`).join('')}</div>` : '';
 const photoButtons = target => `<div class="row g8 wrap"><label class="cbtn filebtn">${icon('camera', 16)}拍照<input type="file" accept="image/*" capture="environment" data-photos="${target}"></label><label class="cbtn ghost filebtn">${icon('image', 16)}從相簿選<input type="file" accept="image/*" multiple data-photos="${target}"></label></div>`;
-function sheetRegister(sh) {
-  const f = sh.form;
-  let body = `<b style="font-size:17px">基本資料</b>${inp('sheet.form.cosName', { ph: 'Cos 名（對外名稱）' })}${inp('sheet.form.realName', { ph: '本名（真實姓名，只有 Coser 管理帳號看得到）' })}`;
-  body += `<b style="font-size:17px">方案</b><div class="curopts">${PLANS.map(([v, l]) => `<button class="${f.plan === v ? 'on' : ''}"${act('regPlan', v)} aria-pressed="${f.plan === v}" id="plan-${esc(v)}">${esc(l)}</button>`).join('')}</div>`;
-  if (f.plan === '特殊方案') body += inp('sheet.form.planNote', { ph: '特殊方案內容（必填）' });
-  body += `<div class="field"><label for="f-sheet-form-contractDate">簽約日期</label>${inp('sheet.form.contractDate', { type: 'date' })}</div>`;
-  body += `<div class="field"><label for="f-sheet-form-contractEndDate">合約到期日（選填）</label>${inp('sheet.form.contractEndDate', { type: 'date' })}</div>`;
-  body += `<b style="font-size:17px">社群</b>${inp('sheet.form.igAccount', { ph: 'IG 帳號，例如 @snow_cos' })}${inp('sheet.form.igFollowers', { ph: '簽約時 IG 粉絲數', num: true })}`;
-  body += f.socials.map((so, i) => `<div class="social"><div class="row g8"><select class="select grow" data-bind="sheet.form.socials.${i}.platform" aria-label="平台">${SOCIAL_PLATFORMS.map(pl => `<option${pl === so.platform ? ' selected' : ''}>${pl}</option>`).join('')}</select><button class="icon-btn" style="color:var(--danger)"${act('regDelSocial', i)} aria-label="刪除這個社群帳號">${icon('trash-2', 20)}</button></div>${so.platform === '其他' ? inp(`sheet.form.socials.${i}.custom`, { ph: '平台名稱，例如 Plurk' }) : ''}${inp(`sheet.form.socials.${i}.handle`, { ph: '帳號' })}${inp(`sheet.form.socials.${i}.followers`, { ph: '粉絲數（選填）', num: true })}</div>`).join('');
-  body += `<button class="row g8" style="min-height:44px;font-weight:800;font-size:14px;color:var(--pink-deep)"${act('regAddSocial')} id="reg-add-social">${icon('circle-plus', 18)}新增其他社群帳號（Threads、Facebook、TikTok…）</button>`;
-  body += `<b style="font-size:17px">合約照片</b>${photoButtons('register')}${f.photos.length ? photoPages(f.photos, 'regDelPhoto') : `<div class="cap soft">還沒有照片。可以先登記，之後在名冊裡補拍。</div>`}`;
-  body += `<b style="font-size:17px">登入帳號</b>${inp('sheet.form.account', { ph: 'CoserID（App 代號，英文小寫，例如 snow_cos）' })}${inp('sheet.form.email', { ph: '登入帳號 email，例如 snow@example.com', type: 'email' })}${inp('sheet.form.password', { ph: `第一次登入的密碼（至少 ${MIN_PASSWORD} 個字）`, type: 'password' })}<div class="cap soft">登入時用 CoserID 或 email 都可以。送出後會先建立 Coser 資料，再建立登入帳號。帳號沒建成功時資料會保留，可以在名冊裡重試。</div>`;
-  const filled = f.cosName.trim() && f.realName.trim() && f.plan && f.account.trim() && f.email.trim() && f.password;
-  body += btn(sh.busy ? '登記中…' : '登記並建立帳號', 'regSubmit', null, { ic: 'check', dis: !filled || sh.busy });
-  return sheetFrame({ title: '登記新 Coser', left: tb('取消', 'closeSheet'), body, cls: 'tall' });
-}
 function sheetProfile(sh) {
   const r = rosterProfile(sh.id); if (!r) return sheetFrame({ title: 'Coser 資料', left: tb('關閉', 'closeSheet'), body: empty('search', '找不到這位 Coser') });
   let body = `<div class="row" style="gap:14px">${avatar(coser(r.id), 54)}<div class="grow"><div class="t-big">${esc(r.cosName)}</div><div class="cap soft">CoserID：${esc(r.id)}・登入帳號：${esc(r.loginEmail || '未填')}</div></div></div>`;
   body += card(info('狀態', r.status) + info('本名', r.realName) + info('方案', (r.plan ? planLabel(r.plan) : '未填') + (r.planNote ? `（${r.planNote}）` : '')) + info('簽約日期', r.contractDate ? dayText(r.contractDate) : '未填') + info('合約到期日', r.contractEndDate ? dayText(r.contractEndDate) : '未填') + info('IG', r.igAccount || '—') + info('簽約時 IG 粉絲', r.igFollowers != null ? String(r.igFollowers) : '—') + r.socials.map(so => info(socialName(so), so.handle + (so.followers != null ? `・粉絲 ${so.followers}` : ''))).join(''));
-  if (!r.hasLogin) body += card(`<b style="color:var(--orange-deep)">登入帳號還沒建立</b>${inp('sheet.password', { ph: '設定第一次登入的密碼', type: 'password' })}<button class="cbtn"${act('retryLogin')}${(sh.password || '').length < MIN_PASSWORD ? ' disabled' : ''}>重試建立帳號</button>`);
+  // 2026-12-05：不在 App 裡重試建立帳號——帳號密碼由後台直接分配
   const notionOnly = LIVE && !r.photosLoaded && r.notionPhotos ? `<div class="cap soft">Notion 上有 ${r.notionPhotos} 張合約照片${r.photos.length ? '（有些是直接在 Notion 上傳的，這裡看不到）' : '，是直接在 Notion 上傳的，請到 Notion 查看'}。</div>` : '';
   body += card(stitle('合約照片', Math.max(r.photos.length, LIVE ? r.notionPhotos || 0 : 0)) + notionOnly + (r.photos.length ? photoPages([...r.photos].sort((a, b) => a.page - b.page), 'profDelPhoto') : notionOnly ? '' : `<div class="cap soft">還沒有合約照片。</div>`) + (sh.photoBusy ? '<div class="cap soft">照片上傳中…</div>' : notionOnly ? '' : photoButtons('profile')));
   return sheetFrame({ title: 'Coser 資料', left: tb('關閉', 'closeSheet'), body, cls: 'tall' });
@@ -6867,6 +6808,7 @@ function push(entry) { U.stack.push(entry); scrollTop(); }
 let wantScrollTop = false;
 function scrollTop() { wantScrollTop = true; }
 function signIn(acc) {
+  lsSet(LAST_ACCOUNT_KEY, acc.id); // 快速登入：記住上次帳號
   U.user = { ...acc }; U.section = acc.role === 'shopManager' ? 'seats' : 'home'; U.stack = []; U.rateSnooze = []; U.maidStoryDraft = null; S.liveMaid = null; if (LIVE) LIVE.maidAt = null; U.sideCollapsed = false; U.costumeFilter = 'all'; U.pickedDay = null;
   U.cart = []; U.cartMember = ''; U.cartMemberPick = null; U.cartDebtor = ''; U.login = { account: '', password: '', error: null }; U.reportCur = null; U.openFolders = {}; U.justOpened = null; U.cashCoserID = null;
   // 2026-11-05：登入、登出都不重設測試資料（換帳號測試時資料都在）；要從頭開始用「重設測試資料」
@@ -6901,6 +6843,7 @@ function openProductForm(pid, tid, cat) {
 // 寫入先放在這台的「待上傳」清單，一筆一筆送到後端；後端收到就先存起來，再依序寫進 Notion。
 // 網路斷掉時資料留在這台，連上網路會自動補送；同一筆重送後端只會寫一次。
 const LIVE_KEY = { api: 'yv-api', session: 'yv-live-session', data: 'yv-live-data', outbox: 'yv-live-outbox', rejected: 'yv-live-rejected' };
+const LAST_ACCOUNT_KEY = 'yv-last-account'; // 快速登入：只記上次帳號名，不存密碼（2026-12-05）
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 存不了就只在這個分頁 */ } };
 const lsJSON = k => { try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } };
@@ -7225,30 +7168,7 @@ async function liveContractPhotos(id) {
     render();
   } catch (e) { /* 拿不到就只顯示張數 */ }
 }
-async function liveCreateLogin(id, password) {
-  const r = rosterProfile(id);
-  if (!r) { show('failure', '名冊裡找不到這位 Coser。'); return false; }
-  if ((password || '').length < MIN_PASSWORD) { show('failure', `密碼至少 ${MIN_PASSWORD} 個字。`); return false; }
-  try {
-    await liveFetch('/accounts', { id, displayName: r.cosName, coserID: id, ...(r.loginEmail ? { email: r.loginEmail } : {}), password });
-    r.hasLogin = true; show('success', `登入帳號 ${r.loginEmail || id} 已建立`); liveAccounts(); return true;
-  } catch (e) { r.hasLogin = false; show('failure', `Coser 資料已登記，但登入帳號沒建成功：${liveMessage(e)}`); return false; }
-}
-async function liveRegister(f) {
-  const sh = U.sheet; if (sh.busy) return;
-  try { validateRegistration({ ...f, photos: [] }, U.user); } catch (e) { show('failure', e.message); render(); return; }
-  sh.busy = true; render();
-  try {
-    const photos = [];
-    for (const x of f.photos) { const up = await liveUpload(x.src, `contract:${f.account.trim().toLowerCase()}`); photos.push({ id: up.id, src: up.url }); }
-    const r = A.regCommit({ ...f, photos });
-    if (!r) { sh.busy = false; render(); return; }
-    r.photosLoaded = true;
-    U.sheet = null;
-    await liveCreateLogin(r.id, f.password);
-  } catch (e) { sh.busy = false; show('failure', liveMessage(e)); }
-  render();
-}
+// 2026-12-05 定案：App 內不再登記新 Coser、不建立登入帳號、不設定／重設 Coser 密碼——帳號密碼一律由後台直接分配。
 /** 照片先傳到後端（D1），回網址 */
 async function liveUpload(dataUrl, owner) {
   const r = await liveFetch('/media', { dataUrl, owner });
@@ -7447,7 +7367,7 @@ const A = {
     if (ok) U.sheet = null;
   },
   // 女僕店排班（2026-11-06）
-  openAvail() { const m = maidOf(U.user); if (!m) return; const mk = fillMonth(); const sel = {}; for (const a of schedule().availability) if (a.maidID === m.id && a.day.startsWith(mk + '-')) sel[`${a.day}|${a.period}`] = a.preferred ? 2 : 1; U.sheet = { type: 'avail', month: mk, sel }; },
+  openAvail() { const m = maidOf(U.user); if (!m) return; const mk = fillMonth(); const sel = {}; for (const a of schedule().availability) if (a.maidID === m.id && a.day.startsWith(mk + '-')) sel[`${a.day}|${a.period}`] = a.preferred ? 2 : 1; U.sheet = { type: 'avail', month: mk, sel }; if (LIVE) liveSlotStats(mk); },
   availToggle(d, p) { const k = `${d}|${p}`; U.sheet.sel[k] = ((U.sheet.sel[k] || 0) + 1) % 3; U.sheet.pick = d; },
   availPick(d) { U.sheet.pick = d; },
   availWeek(wd, p) { const sh = U.sheet, ds = monthDays(sh.month).filter(d => dayDate(d).getDay() === +wd); const on = ds.every(d => sh.sel[`${d}|${p}`]); for (const d of ds) sh.sel[`${d}|${p}`] = on ? 0 : (sh.sel[`${d}|${p}`] || 1); },
@@ -7498,6 +7418,7 @@ const A = {
 
   // 登入
   demoLogin(id) { signIn(ACCOUNTS.find(a => a.id === id)); },
+  quickLogin() { const acc = ACCOUNTS.find(a => a.id === lsGet(LAST_ACCOUNT_KEY)); if (acc) signIn(acc); },
   forgotOpen() { U.login.forgot = { step: 'ask', account: U.login.account || '', code: '', password: '', password2: '', busy: false, error: null, info: null, testCode: null }; U.login.error = null; },
   forgotClose() { if (U.login.forgot?.account) U.login.account = U.login.forgot.account; U.login.forgot = null; },
   forgotSend() { if (!U.login.forgot?.busy) forgotSend(); },
@@ -7518,26 +7439,6 @@ const A = {
   },
   // 接資料庫（2026-11-06）
   liveRefreshNow() { liveRefresh(true).then(ok => { if (ok) show('success', '已更新成 Notion 上最新的資料'); else if (LIVE.lastError) show('failure', LIVE.lastError); else if (liveMine().length) show('info', '還有資料在上傳，傳完再更新'); render(); }); },
-  liveCoserPw(id) {
-    const row = (NOTION_SEED['Coser 名冊'] || []).find(r => r['CoserID'] === id);
-    U.sheet = { type: 'livePw', coserID: id, email: row?.['登入帳號'] || null, password: '', error: null, busy: false };
-  },
-  liveSavePw() {
-    const sh = U.sheet; if (!sh || sh.busy || (sh.password || '').length < 6) return;
-    const c = coser(sh.coserID);
-    sh.busy = true; sh.error = null;
-    (async () => {
-      try {
-        try { await liveFetch(`/accounts/${encodeURIComponent(sh.coserID)}/password`, { password: sh.password }); }
-        catch (e) {
-          if (e.status !== 404) throw e;
-          await liveFetch('/accounts', { id: sh.coserID, displayName: c?.name || sh.coserID, coserID: sh.coserID, ...(sh.email ? { email: sh.email } : {}), password: sh.password });
-        }
-        U.sheet = null; show('success', `已設定 ${c?.name ?? sh.coserID} 的登入密碼`); liveAccounts();
-      } catch (e) { sh.busy = false; sh.error = liveMessage(e); }
-      render();
-    })();
-  },
   liveRetry() { liveFetch('/ops/retry', {}).then(r => { show('info', `已重新排隊 ${r.retried} 筆`); liveStatus(); }).catch(e => show('failure', liveMessage(e))).finally(render); },
   askReset() { ask('要重設測試資料嗎？', '在網頁上做過的記帳、座位、預約、商品和名冊修改都會清掉，回到一開始的測試資料。', [{ label: '重設', danger: true, run: () => { clearSavedData(); resetData(U.dataset); resetCart(); U.stack = []; U.pickedDay = null; show('success', '已重設測試資料'); } }], '不要'); },
 
@@ -7602,29 +7503,12 @@ const A = {
   reportCur(c) { U.reportCur = c; },
 
   // Coser 名冊（公司）
-  openRegister() { U.sheet = { type: 'register', form: { cosName: '', realName: '', plan: null, planNote: '', contractDate: today(), contractEndDate: '', igAccount: '', igFollowers: '', socials: [], photos: [], account: '', email: '', password: '' } }; },
-  regPlan(v) { U.sheet.form.plan = v; },
-  regAddSocial() { const used = new Set(U.sheet.form.socials.map(x => x.platform)); U.sheet.form.socials.push({ platform: SOCIAL_PLATFORMS.find(p => !used.has(p)) || '其他', custom: '', handle: '', followers: '' }); },
-  regDelSocial(i) { U.sheet.form.socials.splice(+i, 1); },
-  regDelPhoto(id) { U.sheet.form.photos = U.sheet.form.photos.filter(x => x.id !== id); },
-  regSubmit() {
-    const f = U.sheet.form;
-    if (LIVE) { liveRegister(f); return; }
-    const r = perform(() => registerCoser({ ...f, photos: f.photos.map(x => x.src) }, U.user));
-    if (r) { U.sheet = null; show('success', `已登記 ${r.cosName}，登入帳號 ${r.loginEmail || r.id} 已建立`); }
-  },
-  // 接資料庫：照片都傳好之後才真的登記（這個動作前後比對，名冊寫進 Notion）
-  regCommit(f) { return perform(() => registerCoser(f, U.user)); },
   openProfile(id) { U.sheet = { type: 'profile', id, password: '' }; if (LIVE) liveContractPhotos(id); },
   profAddPhotos(list) { perform(() => addContractPhotos(U.sheet.id, list, U.user), `已加入 ${list.length} 頁合約照片`); },
   profDelPhoto(pid) {
     const r = rosterProfile(U.sheet.id);
     if (LIVE && r && !r.photosLoaded && r.notionPhotos) { show('info', '有合約照片是直接在 Notion 上傳的，請到 Notion 刪除。'); return; }
     if (perform(() => removeContractPhoto(U.sheet.id, pid, U.user), '已刪除這頁合約照片') && LIVE && /^[0-9a-f]{32}$/.test(pid)) liveFetch(`/media/${pid}/delete`, {}).catch(() => { /* 照片留著沒關係，名冊已經拿掉 */ });
-  },
-  retryLogin() {
-    if (LIVE) { liveCreateLogin(U.sheet.id, U.sheet.password).then(ok => { if (ok) U.sheet.password = ''; render(); }); return; }
-    if (perform(() => createLogin(U.sheet.id, U.sheet.password, U.user), `登入帳號 ${U.sheet.id} 已建立`)) U.sheet.password = '';
   },
 
   // 對帳
@@ -8098,9 +7982,7 @@ document.addEventListener('change', async e => {
   const target = el.dataset.photos, files = [...el.files]; el.value = '';
   const srcs = (await Promise.all(files.map(shrinkImage))).filter(Boolean);
   if (!srcs.length) { show('failure', '讀不到這張照片，請換一張再試。'); render(); return; }
-  // 登記 Coser 的照片先放在表單裡，按「登記」時才上傳（接資料庫時）
-  if (target === 'register' && U.sheet?.type === 'register') U.sheet.form.photos.push(...srcs.map(src => ({ id: 'ph-' + rid() + nowMs().toString(36), src })));
-  else if (target === 'maidStory') {
+  if (target === 'maidStory') {
     if (!LIVE) U.maidStoryDraft = srcs[0];
     else {
       const m = myMaid(), d = U.maidStoryDraft = { src: srcs[0], url: null, busy: true }; render();
