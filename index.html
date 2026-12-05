@@ -2849,7 +2849,7 @@ const NOTION_SCHEMA = {
   'Coser 社群帳號': { id: 'd9ee7320-1696-4d5d-b04c-3151ce643bc1', props: [['帳號', 'title'], ['平台', 'select', ['Threads', 'Facebook', 'TikTok', 'X', 'YouTube', '小紅書', '其他']], ['平台名稱（其他）', 'text'], ['粉絲數', 'number'], ['記錄日期', 'date'], ['CoserID', 'text'], ['Coser', 'relation']] },
   '作品・角色': { id: 'f0dfd4d8-0e2a-41b1-a1cf-f1442c79a094', props: [['名稱', 'title'], ['系列ID', 'text'], ['作品', 'text'], ['角色', 'text'], ['CoserID', 'text'], ['底色', 'text'], ['商品', 'relation', null, 'r']] },
   '商品': { id: '0345d0d6-18a3-4033-b28f-8ce3750588e8', props: [['名稱', 'title'], ['商品ID', 'text'], ['作品・角色', 'relation'], ['類型', 'select', ['寫真集', '周邊']], ['台幣售價', 'number'], ['港幣售價', 'number'], ['日幣售價', 'number'], ['美元售價', 'number'], ['庫存', 'number'], ['電子檔', 'checkbox'], ['停售', 'checkbox'], ['CoserID', 'text'], ['價格說明', 'text'], ['大項目', 'text']] },
-  '交易紀錄': { id: '9823b95e-6503-4539-b250-3e1802a2d9f8', props: [['交易編號', 'title'], ['記帳日期', 'date'], ['交易時間', 'date'], ['CoserID', 'text'], ['幣別', 'select', CUR_OPTS], ['匯率', 'number'], ['折扣', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '賒帳']], ['狀態', 'select', ['已收', '待收']], ['歸屬', 'select', ['公司', '個人']], ['賒帳客人', 'text'], ['粉絲ID', 'text'], ['經手帳號', 'text'], ['收款登記時間', 'date'], ['備註', 'text'], ['明細', 'relation', null, 'r'], ['品項合計', 'rollup', null, 'r'], ['應收金額', 'formula', null, 'r'], ['台幣金額', 'formula', null, 'r']] },
+  '交易紀錄': { id: '9823b95e-6503-4539-b250-3e1802a2d9f8', props: [['交易編號', 'title'], ['記帳日期', 'date'], ['交易時間', 'date'], ['CoserID', 'text'], ['幣別', 'select', CUR_OPTS], ['匯率', 'number'], ['折扣', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '街口支付', '賒帳']], ['狀態', 'select', ['已收', '待收']], ['歸屬', 'select', ['公司', '個人']], ['賒帳客人', 'text'], ['粉絲ID', 'text'], ['經手帳號', 'text'], ['收款登記時間', 'date'], ['備註', 'text'], ['明細', 'relation', null, 'r'], ['品項合計', 'rollup', null, 'r'], ['應收金額', 'formula', null, 'r'], ['台幣金額', 'formula', null, 'r']] },
   '交易明細': { id: 'b3cd0cbe-37aa-4c78-8b39-9d31e98a33d9', props: [['品名', 'title'], ['交易', 'relation'], ['商品', 'relation'], ['商品ID', 'text'], ['成交單價', 'number'], ['數量', 'number'], ['小計', 'formula', null, 'r']] },
   '每日錢箱': { id: '4f939a2a-bba7-49fd-9cef-b379723ebc7f', props: [['日期文字', 'title'], ['日期', 'date'], ['CoserID', 'text'], ['活動名稱', 'text'], ['今日幣別', 'select', CUR_OPTS], ['今日匯率', 'number'], ['起始現金', 'number'], ['收攤實點', 'number'], ['備註', 'text']] },
   '會員': { id: 'a80f35f9-a683-4015-b2e9-4d0d0d183f26', props: [['粉絲ID', 'title'], ['CoserID', 'text'], ['暱稱', 'text'], ['等級', 'select', ['尚未分級']], ['折扣', 'number'], ['累積消費', 'number'], ['備註', 'text']] },
@@ -2861,7 +2861,7 @@ const NOTION_SCHEMA = {
   // 店鋪・女僕（2026-11-05 在「App 資料（正式）」新建；照 NotionSchema.swift 的 shop）
   '女僕名冊': { id: '19f8d004-680b-4869-8c65-9fa70184ed2a', props: [['名字', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['狀態', 'select', ['在店裡', '停用']], ['顏色', 'text'], ['表演價格', 'number'], ['拍立得價格', 'number'], ['豪華照片組價格', 'number'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n']] },
   '店鋪每日錢箱': { id: '649b77a8-bb35-4fb0-a9b4-1efafcf7a392', props: [['日期文字', 'title'], ['日期', 'date'], ['起始現金', 'number'], ['收攤實點現金', 'number'], ['備註', 'text', null, 'n']] },
-  '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '賒帳', '儲值餘額', 'Apple Pay', 'Google Pay']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text'], ['載具', 'text']] },
+  '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '街口支付', '賒帳', '儲值餘額', 'Apple Pay', 'Google Pay']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text'], ['載具', 'text']] },
   '座位加購明細': { id: '8299663c-a1fa-469e-8c62-8d6085830815', props: [['明細', 'title'], ['座位紀錄', 'relation'], ['女僕', 'relation'], ['明細ID', 'text'], ['女僕ID', 'text'], ['女僕名字', 'text'], ['品項', 'select', ['表演', '拍立得', '豪華照片組']], ['單價', 'number'], ['數量', 'number'], ['小計', 'formula', null, 'r'], ['加購時間', 'date']] },
   // 女僕店排班、信用分（2026-11-06 新建；照 NotionSchema.swift 的 schedule）
   '排班申請': { id: '7d13abb3-488b-44c1-8c39-952f5328d962', props: [['申請ID', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['日期', 'date'], ['班別', 'select', ['早班', '晚班']], ['偏好', 'select', ['可上班', '優先希望']], ['提交時間', 'date'], ['提交帳號', 'text']] },
@@ -3133,6 +3133,7 @@ const PAY = {
   cash: { label: '現金', icon: 'banknote', fg: 'var(--green-deep)' },
   transfer: { label: '轉帳', icon: 'arrow-left-right', fg: 'var(--blue-deep)' },
   linePay: { label: 'LINE Pay', icon: 'qr-code', fg: 'var(--line-pay)' },
+  jkoPay: { label: '街口支付', icon: 'credit-card', fg: '#F04E23' },
   credit: { label: '賒帳', icon: 'file-text', fg: 'var(--orange-deep)' }
 };
 const UNRECORDED = { label: '收款方式未記', icon: 'clipboard', fg: 'var(--ink-soft)' };
@@ -4048,7 +4049,7 @@ const carrierNorm = v => (v || '').trim().toUpperCase();
 const carrierValid = v => { const c = carrierNorm(v); return !c || CARRIER_RE.test(c); };
 const SEAT_PRICE_TEXT = `開桌 90 分鐘 ${'NT$'}200・續座 1 小時 ${'NT$'}200・續座 30 分鐘 ${'NT$'}100`;
 const extLabel = m => m === 60 ? '1 小時' : `${m} 分鐘`;
-const SEAT_PAY = ['cash', 'transfer', 'linePay']; // 2026-12-05 定案：賒帳廢除，座位結帳只剩三種（PAY 的 credit 只供歷史紀錄顯示）
+const SEAT_PAY = ['cash', 'transfer', 'linePay', 'jkoPay']; // 2026-12-05 定案：賒帳廢除，原賒帳選項改街口支付（只記錄方式、不串金流；PAY 的 credit 只供歷史紀錄顯示）
 // LINE Pay 固定收款連結（夢次元 Yume Verse；固定式，金額由付款人輸入；2026-11-19 Yume 提供）
 // 座位結帳選 LINE Pay 時，用這個連結產生 QR Code 並提供「開啟 LINE Pay 付款頁」按鈕；全站只放這一份，要換連結改這裡（2026-11-20）
 const LINE_PAY_URL = 'https://qrcodepay.line.me/qr/payment/HRWzUD4zbOuKOdBosAmGllNFOZwSPQnDCwYQYUTP2g00UTOL5wtgHuhhVo1BbZNl';
@@ -4180,8 +4181,8 @@ function shopSummary(day) {
   // 加購拆兩類（2026-12-05）：個人互動＝女僕抽 80% 的品項照名單分（後端 SHARE 是單一來源）；座位加購沒有類別欄位，只能照名單對應，其餘算基礎加購
   const PERSONAL_ADDON_NAMES = ['信紙', '告白信紙', '送餐儀式', '付費訊息'];
   const personalAddOns = list.flatMap(r => r.addOns).filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
-  // 已收款照方式拆（固定三列）：結帳方式是三種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進三列
-  const received = ['cash', 'transfer', 'linePay'].map(k => { const hit = list.filter(r => r.payment === k || (r.payment === 'credit' && r.settledPayment === k)); return { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) }; });
+  // 已收款照方式拆（固定四列）：結帳方式是四種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進四列
+  const received = ['cash', 'transfer', 'linePay', 'jkoPay'].map(k => { const hit = list.filter(r => r.payment === k || (r.payment === 'credit' && r.settledPayment === k)); return { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) }; });
   return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
@@ -6506,7 +6507,7 @@ function sheetPayment(sh) {
   if (!U.cart.length) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('shopping-bag', '購物車是空的，回到結帳畫面選商品。'), cls: 'short' });
   const total = cartTotal(U.cart), owner = activeCheckoutCoser(), mc = isMemberCardOn(owner), cur = menuCurrency();
   let body = card(`<div class="row g8 heavy sub" style="color:${isToday() ? 'var(--ink-soft)' : 'var(--orange-deep)'}">${icon('calendar', 16)}${esc(isToday() ? `記在今天・${dayText(selDay())}` : `補記在 ${dayText(selDay())}`)}</div><div class="row g8 heavy sub" id="pay-currency" style="color:${cur === 'TWD' ? 'var(--ink-soft)' : 'var(--pink-deep)'}">${icon('coins', 16)}幣別：${CUR[cur].label}（${CUR[cur].symbol}）</div>${cartLines()}${HR}<div class="row"><b class="grow">應收</b><b class="num" style="font-size:34px;font-weight:900;color:var(--pink-deep)">${mmoney(total)}</b></div>`);
-  body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${['cash', 'transfer', 'linePay'].map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" style="--fg:${PAY[k].fg}"${act('payMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${PAY[k].label}</button>`).join('')}</div></div>`;
+  body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${['cash', 'transfer', 'linePay', 'jkoPay'].map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" style="--fg:${PAY[k].fg}"${act('payMethod', k)} aria-pressed="${sh.payment === k}">${icon(PAY[k].icon, 22)}${PAY[k].label}</button>`).join('')}</div></div>`;
   if (sh.payment === 'cash') {
     const given = parseInt(sh.cashGiven || '0', 10); const change = given - total;
     body += `<div class="field"><label for="f-sheet-cashGiven">客人給多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: `例如 2000（${CUR[cur].symbol}）`, num: true, cls: 'big num' })}${given > 0 ? `<b style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${mmoney(change)}` : `還差 ${mmoney(-change)}`}</b>` : ''}</div>`;
