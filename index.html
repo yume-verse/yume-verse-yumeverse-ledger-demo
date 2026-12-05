@@ -4622,7 +4622,7 @@ function viewLogin() {
       <span style="color:var(--pink)">${icon('chevron-right', 20, 3)}</span></button>`;
   };
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
-    <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元記帳</div><div class="sub soft">結帳、對帳、庫存、會員，還有服裝租借，都在這裡。</div></div>
+    <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元APP</div></div>
     <div class="proto stack g8"><div><b>網頁版說明：</b>這是 iOS App 的網頁版，畫面和操作跟 App 一樣。資料會存在這個瀏覽器：登出、換帳號、重新整理都還在；要從頭開始，按下面的「重設資料」。不會動到 Notion 或營運總表。</div>${FB.db ? `<button class="cbtn ghost" style="align-self:flex-start"${act('openFeedback')}>${icon('message-square-text', 16)}留下意見</button>` : ''}</div>
     ${card(`<b style="font-size:17px">點選帳號，直接登入</b>${ACCOUNTS.map(demo).join('')}`)}
     ${quickLoginCard()}
@@ -4632,7 +4632,6 @@ function viewLogin() {
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
       ${L.error ? `<div class="row g8 bold sub" style="color:var(--danger)">${icon('circle-x', 18)}${esc(L.error)}</div>` : ''}
       ${btn('登入', 'doLogin')}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div><div class="cap soft">登入密碼：Coser 管理／女僕管理／店鋪管理 yume2026；Coser demo2026</div>`)}
-    <p class="cap soft" style="text-align:center;margin:0">資料只存在這台裝置的這個瀏覽器。</p>
     <div style="text-align:center"><button class="link" id="login-reset"${act('askReset')}>重設資料</button></div>
   </main>`;
 }
@@ -4700,7 +4699,7 @@ async function forgotReset() {
 function viewLiveLogin() {
   const L = U.login, pending = LIVE.outbox.length;
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
-    <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元記帳</div><div class="sub soft">已連到 Notion${LIVE.notionLabel ? `：${esc(LIVE.notionLabel)}` : ''}</div></div>
+    <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元APP</div></div>
     ${pending ? `<div class="live-bar live-warn" id="login-pending">${icon('triangle-alert', 16, 2.4)}<span class="grow">這台還有 ${pending} 筆沒上傳到 Notion，用記帳的那個帳號登入就會自動補送。</span></div>` : ''}
     ${lsGet(LAST_ACCOUNT_KEY) ? card(`<b style="font-size:17px">快速登入</b><div class="sub soft">上次登入的帳號 <b>${esc(lsGet(LAST_ACCOUNT_KEY))}</b> 已預填在下面，輸入密碼即可登入（密碼不存這個瀏覽器）。</div>`) : ''}
     ${card(`<b style="font-size:17px">登入</b>
@@ -4708,7 +4707,6 @@ function viewLiveLogin() {
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
       ${L.error ? `<div class="row g8 bold sub" style="color:var(--danger)" id="login-error">${icon('circle-x', 18)}${esc(L.error)}</div>` : ''}
       ${btn(L.busy ? '登入中…' : '登入', 'doLogin', null, { dis: L.busy })}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div>`)}
-    <p class="cap soft" style="text-align:center;margin:0">結帳、賒帳收款、錢箱會寫進 Notion；網路斷掉時先存在這台，連上會自動補送。</p>
     <div style="text-align:center"><a class="link" id="live-off" href="?api=off">改回本機版（不接資料庫）</a></div>
   </main>`;
 }
