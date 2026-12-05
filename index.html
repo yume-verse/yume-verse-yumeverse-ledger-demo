@@ -5332,10 +5332,14 @@ function sheetShopMember(sh) {
     else if (!editing) preview = `<div class="row g8 bold" id="shop-member-preview" style="color:var(--green-deep)">${icon('heart', 16)}會員編號會是 <span class="num" style="font-size:20px">${esc(memberNoText(nextMemberNo(b, ph)))}</span></div>`;
   } catch (e) { if (!(e instanceof AppError)) throw e; can = false; if ((sh.birthday || '').length >= 4 || (sh.phone || '').length >= 8) preview = `<div class="cap bold" style="color:var(--danger)">${esc(e.message)}</div>`; }
   const no = editing ? `<div class="field"><label>會員編號</label><div class="input num" style="display:flex;align-items:center;opacity:.7">${esc(memberNoText(sh.id))}</div><div class="cap soft">會員編號發了就不改；改生日或電話，編號也不會變。</div></div>` : '';
+  const lineBind = editing ? '' : `<div class="field"><label for="f-sheet-lineTemp">LINE 臨時編號（選填）</label>${inp('sheet.lineTemp', { ph: '例如 L0482136', upper: true })}
+    <div class="row g8 wrap"><button class="cbtn ghost line-temp-scan"${act('lineTempScan')}>${icon('camera', 16)}${sh.lineTempScan ? '停止掃描' : '掃會員卡 QR'}</button></div>
+    ${sh.lineTempScan ? '<video id="line-temp-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
+    <div class="cap soft">客人有先在 LINE 註冊的話，掃他的會員卡 QR（或輸入臨時編號），登記完成後自動把 LINE 綁到這個正式編號。</div></div>`;
   const body = no + `<div class="field"><label for="f-sheet-name">稱呼（選填）</label>${inp('sheet.name', { ph: '例如 阿明' })}</div>
     <div class="field"><label for="f-sheet-birthday">生日（月日 4 碼，必填）</label>${inp('sheet.birthday', { ph: '例如 3 月 1 日 → 0301', num: true, cls: 'num' })}</div>
     <div class="field"><label for="f-sheet-phone">電話（完整號碼，必填）</label>${inp('sheet.phone', { ph: '例如 0912345089', num: true, cls: 'num' })}</div>
-    <div class="field"><label for="f-sheet-note">備註（選填）</label>${inp('sheet.note', { ph: '例如 喜歡芙莉蓮' })}</div>${preview}
+    <div class="field"><label for="f-sheet-note">備註（選填）</label>${inp('sheet.note', { ph: '例如 喜歡芙莉蓮' })}</div>${lineBind}${preview}
     ${btn(editing ? '儲存' : '登記會員', 'saveShopMember', null, { ic: 'check', dis: !can, cls: 'shop-member-save' })}<div class="cap soft">生日和電話是個資，只有店鋪管理帳號看得到；Coser 只看得到會員編號。</div>`;
   return sheetFrame({ title: editing ? '編輯會員' : '登記會員', left: tb('取消', 'closeSheet'), body });
 }
@@ -6340,6 +6344,38 @@ async function startSeatMemberScan() {
 }
 const memberScanBlock = sh => `<div class="row g8 wrap"><button class="cbtn ghost seat-member-scan"${act('seatMemberScan')}>${icon('camera', 16)}${sh.memberScan ? '停止掃描' : '掃會員 QR'}</button></div>${sh.memberScan ? '<video id="seat-member-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`;
 
+// LINE 臨時編號掃描（登記會員表單，2026-12-05）：掃客人 LINE 會員卡 QR（YUME-MEMBER|L＋7 碼）帶進臨時編號欄。
+let lineTempStream = null;
+function stopLineTempScan() { if (lineTempStream) { lineTempStream.getTracks().forEach(t => t.stop()); lineTempStream = null; } if (U.sheet?.type === 'shopMember') U.sheet.lineTempScan = false; }
+async function startLineTempScan() {
+  const sh = U.sheet; if (sh?.type !== 'shopMember') return;
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入臨時編號。'); render(); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    lineTempStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    sh.lineTempScan = true; render();
+    const tick = async () => {
+      if (!lineTempStream) return;
+      if (U.sheet !== sh || !sh.lineTempScan) { stopLineTempScan(); return; }
+      const v = document.getElementById('line-temp-video');
+      if (v && !v.srcObject) { v.srcObject = lineTempStream; v.play().catch(() => {}); }
+      try {
+        const found = v && v.readyState >= 2 ? await det.detect(v) : [];
+        const raw = found.map(x => String(x.rawValue || '').trim()).find(t => /^(YUME-MEMBER\|)?L\d{7}$/i.test(t));
+        if (raw) { stopLineTempScan(); sh.lineTemp = raw.replace(/^YUME-MEMBER\|/i, '').toUpperCase(); render(); return; }
+      } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
+      setTimeout(tick, 300);
+    };
+    tick();
+  } catch (e) { stopLineTempScan(); show('failure', '打不開相機，請直接輸入臨時編號。'); render(); }
+}
+// 登記完成後把 LINE 臨時編號綁到正式編號（後端 POST /line-bind）；失敗只提示，會員登記本身已完成。
+async function bindLineTempAfterRegister(tempCode, memberCode) {
+  if (!LIVE?.token) { show('info', '本機模式沒接後端，LINE 綁定要接上後端才會生效。'); return; }
+  try { await liveFetch('/line-bind', { tempCode, memberCode }); show('success', `已綁定 LINE 會員（${memberNoText(memberCode)}）`); }
+  catch (e) { show('failure', `會員已登記，但 LINE 綁定失敗：${e.message}`); }
+}
+
 // 載具掃描（結帳頁，2026-12-04）：手機條碼載具是 Code 39；掃到符合格式的原文就帶進載具欄。
 let seatCarrierStream = null;
 function stopSeatCarrierScan() { if (seatCarrierStream) { seatCarrierStream.getTracks().forEach(t => t.stop()); seatCarrierStream = null; } if (U.sheet?.type === 'seatPay') U.sheet.carrierScan = false; }
@@ -7283,6 +7319,7 @@ const A = {
   seatBackToPanel() { const id = U.sheet.id; stopSeatMemberScan(); U.sheet = { type: 'seat', id, step: 'menu', pay: null }; },
   seatBindMemberPick(id) { U.sheet.memberPick = id; },
   seatMemberScan() { const sh = U.sheet; if (sh.memberScan) { stopSeatMemberScan(); render(); } else startSeatMemberScan(); },
+  lineTempScan() { const sh = U.sheet; if (sh.lineTempScan) { stopLineTempScan(); render(); } else startLineTempScan(); },
   async seatDoBind() {
     const sh = U.sheet, look = seatMemberLookup(sh.member, sh.memberPick);
     if (look.st !== 'ok' || !look.id) return;
@@ -7453,12 +7490,17 @@ const A = {
   pushMemberSpend(id) { push({ type: 'memberSpend', id }); },
   cartMemberPick(id) { U.cartMemberPick = id; },
   memberSheetPick(id) { U.sheet.pick = id; },
-  openShopMember(id) { const m = id ? shopMemberByID(id) : null; U.sheet = { type: 'shopMember', id: m?.id ?? null, name: m?.name ?? '', birthday: m ? m.birthday.replace('-', '') : '', phone: m?.phone ?? '', note: m?.note ?? '' }; },
+  openShopMember(id) { const m = id ? shopMemberByID(id) : null; U.sheet = { type: 'shopMember', id: m?.id ?? null, name: m?.name ?? '', birthday: m ? m.birthday.replace('-', '') : '', phone: m?.phone ?? '', note: m?.note ?? '', lineTemp: '', lineTempScan: false }; },
   saveShopMember() {
     const sh = U.sheet, form = { name: sh.name, birthday: sh.birthday, phone: sh.phone, note: sh.note };
     if (sh.id) { if (perform(() => updateShopMember(sh.id, form, U.user), '已更新會員資料')) U.sheet = null; return; }
     const m = perform(() => registerShopMember(form, U.user), r => `已登記會員 ${memberNoText(r.id)}`);
-    if (m) { U.sheet = null; push({ type: 'shopMember', id: m.id }); }
+    if (m) {
+      const temp = (sh.lineTemp || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      stopLineTempScan();
+      U.sheet = null; push({ type: 'shopMember', id: m.id });
+      if (temp) bindLineTempAfterRegister(temp, m.id);
+    }
   },
   back() { U.stack.pop(); scrollTop(); },
 
