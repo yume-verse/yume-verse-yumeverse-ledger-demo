@@ -5444,11 +5444,11 @@ function viewShopMembers() {
   const all = shopMembers().slice().sort((a, b) => (b.registeredAt ?? 0) - (a.registeredAt ?? 0));
   const list = all.filter(m => !kw || (digits && (m.id.includes(digits) || (m.phone || '').endsWith(digits))) || (m.name || '').includes(kw));
   let body;
-  if (!all.length) body = card(`<div class="stack center" style="gap:12px"><span style="color:var(--pink-light)">${icon('heart', 40)}</span><b style="font-size:17px">還沒有會員</b>${btn('登記會員', 'openShopMember', '', { ic: 'user-plus', cls: 'shop-member-add-big' })}</div>`, 'p24');
+  if (!all.length) body = card(`<div class="stack center" style="gap:12px"><span style="color:var(--pink-light)">${icon('heart', 40)}</span><b style="font-size:17px">還沒有會員</b>${btn('登記會員', 'openShopMember', '', { ic: 'user-plus', cls: 'shop-member-add-big' })}${btn('會員儲值', 'openShopTopup', '', { kind: 'secondary', ic: 'coins', cls: 'shop-topup-open' })}</div>`, 'p24');
   else if (!list.length) body = card(empty('search', '找不到符合的會員'));
   else body = card(list.map(m => { const v = shopMemberVisits(m.id); return `<button class="row" id="shop-member-${m.id}" style="width:100%;padding:10px 0"${act('pushShopMember', m.id)}><span style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pink-pale);color:var(--pink)">${icon('heart', 20)}</span><span class="grow"><b style="display:block;font-size:16px">${esc(m.name || '（沒有稱呼）')}</b><span class="cap soft num">${esc(memberNoText(m.id))}・${esc(maskPhone(m.phone))}</span></span><span class="stack" style="align-items:flex-end;gap:2px"><b class="num">${money(shopMemberSpend(m.id))}</b><span class="cap soft">來店 ${v.length} 次</span></span><span class="soft">${icon('chevron-right', 16, 3)}</span></button>`; }).join(HR), 'p10');
   // 2026-11-10：登記按鈕放在頁面上（右上角的小圖示拿掉）
-  const addBtn = all.length ? btn('登記會員', 'openShopMember', '', { ic: 'user-plus', cls: 'shop-member-add-big' }) : '';
+  const addBtn = all.length ? btn('登記會員', 'openShopMember', '', { ic: 'user-plus', cls: 'shop-member-add-big' }) + btn('會員儲值', 'openShopTopup', '', { kind: 'secondary', ic: 'coins', cls: 'shop-topup-open' }) : '';
   return { title: '會員管理', html: offlineBanner() + addBtn + `<div class="search">${icon('search', 18)}${inp('shopMemberSearch', { ph: '搜尋編號、稱呼或電話末碼' })}</div>${body}`, cls: 'narrowcol' };
 }
 function viewShopMemberDetail(id) {
@@ -6552,6 +6552,7 @@ function viewSheet() {
     case 'series': return sheetSeries(sh);
     case 'member': return sheetMember(sh);
     case 'shopMember': return sheetShopMember(sh);
+    case 'shopTopup': return sheetShopTopup(sh);
     case 'feedback': return sheetFeedback(sh);
     case 'menuCur': return sheetMenuCurrency(sh);
     case 'profile': return sheetProfile(sh);
@@ -6816,6 +6817,60 @@ function sheetSeatBind(sh) {
    
     + btn('綁定會員', 'seatDoBind', null, { ic: 'user-plus', dis: look.st !== 'ok', cls: 'seat-bind-confirm' });
   return sheetFrame({ title: `${sh.id} 綁定會員`, left: tb('返回', 'seatBackToPanel'), cls: 'short seat-sheet', body });
+}
+
+// ----- 店鋪會員：店內儲值（2026-12-06 Yume 定案） -----
+// 櫃檯收現金後，店家管理帳號掃客人會員 QR（YUME-MEMBER|<編號>）或用電話/編號查會員 → 確認暱稱/編號/餘額是本人 →
+// 輸入金額 →「已收現金」入帳（後端 /link/shop/member-lookup、/link/shop/member-topup；txId 防重複入帳）。
+// 客人端 App 內模擬儲值已停用，正式儲值只走這裡；本機模式沒有錢包資料，只能接後端用。
+let topupStream = null;
+function stopTopupScan() { if (topupStream) { topupStream.getTracks().forEach(t => t.stop()); topupStream = null; } if (U.sheet?.type === 'shopTopup') U.sheet.scan = false; }
+async function startTopupScan() {
+  const sh = U.sheet; if (sh?.type !== 'shopTopup') return;
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入電話或會員編號。'); render(); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    topupStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    sh.scan = true; render();
+    const tick = async () => {
+      if (!topupStream) return;
+      if (U.sheet !== sh || !sh.scan) { stopTopupScan(); return; }
+      const v = document.getElementById('topup-video');
+      if (v && !v.srcObject) { v.srcObject = topupStream; v.play().catch(() => {}); }
+      try {
+        const found = v && v.readyState >= 2 ? await det.detect(v) : [];
+        const raw = found.map(x => String(x.rawValue || '').trim()).find(t => /^(YUME-MEMBER\|)?\d{8}$/.test(t));
+        if (raw) { stopTopupScan(); sh.query = raw; render(); A.topupLookup(); return; }
+      } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
+      setTimeout(tick, 300);
+    };
+    tick();
+  } catch (e) { stopTopupScan(); show('failure', '打不開相機，請直接輸入電話或會員編號。'); render(); }
+}
+const topupAmountOf = sh => (sh.amount ? parseInt(sh.amount, 10) : (sh.quick || null));
+function sheetShopTopup(sh) {
+  if (!LIVE) return sheetFrame({ title: '會員儲值', left: tb('取消', 'closeSheet'), cls: 'short', body: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>會員儲值要接後端才能用</b><span class="cap soft">客人的錢包資料在後端，本機模式沒有餘額資料。網址加上 ?api= 接後端再試。</span></div>`, 'p24') });
+  if (sh.step === 'done' && sh.result) {
+    const r = sh.result;
+    const body = `<div class="success" id="shop-topup-done"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">儲值完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">+${money(sh.doneAmount)}</div><div class="sub bold soft">${esc(r.name)}・會員 ${esc(memberNoText(r.memberCode))}・目前餘額 ${money(r.balance)}${r.duplicate ? '・這筆已經入帳過了，沒有重複入帳' : ''}</div></div>`
+      + btn('再儲值一筆', 'topupAgain', null, { kind: 'secondary', ic: 'coins', cls: 'shop-topup-again' });
+    return sheetFrame({ title: '完成', body, footer: btn('完成', 'closeSheet', null, { ic: 'arrow-right', cls: 'shop-topup-finish' }), cls: 'short' });
+  }
+  if (sh.step === 'confirm' && sh.found) {
+    const m = sh.found, amount = topupAmountOf(sh);
+    let body = card(`<div class="stack" style="gap:2px"><b style="font-size:20px">${esc(m.name)}</b><span class="cap soft num">會員 ${esc(memberNoText(m.memberCode))}</span><span class="sub bold">目前餘額 ${money(m.balance)}</span></div>`, 'p16');
+    body += `<div class="stack g8"><b class="sub">儲值金額</b><div class="row g8 wrap">${[500, 1000, 3000, 5000].map(v => `<button class="paybtn${sh.quick === v && !sh.amount ? ' on' : ''}"${act('topupQuick', v)} aria-pressed="${sh.quick === v && !sh.amount}">${money(v)}</button>`).join('')}</div>${inp('sheet.amount', { ph: '自訂金額（NT$）', num: true, cls: 'big num' })}</div>`;
+    body += `<div class="stack g8"><b class="sub">收款方式</b><div class="paygrid">${['現金', '轉帳', 'LINE Pay', '街口支付'].map(k => `<button class="paybtn${sh.method === k ? ' on' : ''}"${act('topupMethod', k)} aria-pressed="${sh.method === k}">${k}</button>`).join('')}</div></div>`;
+    if (sh.error) body += `<div class="cap bold" style="color:var(--danger)">${esc(sh.error)}</div>`;
+    body += btn(sh.busy ? '入帳中…' : amount ? (sh.method === '現金' ? `已收現金 ${money(amount)}，確認儲值` : `已收 ${sh.method} ${money(amount)}，確認儲值`) : '確認儲值', 'topupSubmit', null, { ic: 'check', dis: sh.busy || !amount, cls: 'shop-topup-confirm' })
+      + btn('換一位會員', 'topupChangeMember', null, { kind: 'secondary', ic: 'user-round' });
+    return sheetFrame({ title: '會員儲值', left: tb('取消', 'closeSheet'), cls: 'short', body });
+  }
+  let body = `<div class="row g8 wrap"><button class="cbtn ghost shop-topup-scan"${act('topupScan')}>${icon('camera', 16)}${sh.scan ? '停止掃描' : '掃會員 QR'}</button></div>${sh.scan ? '<video id="topup-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`;
+  body += `<div class="field"><label for="f-sheet-query">掃不到時，輸入客人電話或會員編號</label><div class="row g8"><span class="grow">${inp('sheet.query', { ph: '例如 0912345089', num: true, cls: 'num' })}</span>${btn(sh.busy ? '查詢中…' : '查詢', 'topupLookup', null, { ic: 'search', dis: sh.busy || !(sh.query || '').trim(), cls: 'shop-topup-lookup' })}</div></div>`;
+  if (sh.candidates?.length > 1) body += `<div class="stack g8" id="topup-pick"><div class="cap bold soft">有 ${sh.candidates.length} 位符合，請點選本人：</div>${sh.candidates.map(m => `<button class="paybtn" style="--fg:var(--pink-deep)"${act('topupPick', m.memberCode)}>${icon('heart', 18)}${esc(m.name)}・${esc(memberNoText(m.memberCode))}・餘額 ${money(m.balance)}</button>`).join('')}</div>`;
+  if (sh.error) body += `<div class="cap bold" style="color:var(--danger)">${esc(sh.error)}</div>`;
+  return sheetFrame({ title: '會員儲值', left: tb('取消', 'closeSheet'), cls: 'short', body });
 }
 
 // ----- 店鋪座位：收款（照 Coser 收款畫面；2026-11-03） -----
@@ -7728,7 +7783,7 @@ function liveBar() {
 
 const A = {
   noop() { return 'skip'; },
-  closeSheet() { stopSeatRedeemScan(); stopSeatMemberScan(); stopSeatCarrierScan(); U.rateFlowDay = null; U.sheet = null; },
+  closeSheet() { stopSeatRedeemScan(); stopSeatMemberScan(); stopSeatCarrierScan(); stopTopupScan(); U.rateFlowDay = null; U.sheet = null; },
   // 店鋪座位（2026-11-02）
   tapSeat(id) {
     if (seatSession(id)) { U.sheet = { type: 'seat', id, step: 'menu', pay: null }; return; }
@@ -8013,6 +8068,41 @@ const A = {
   cartMemberPick(id) { U.cartMemberPick = id; },
   memberSheetPick(id) { U.sheet.pick = id; },
   openShopMember(id) { const m = id ? shopMemberByID(id) : null; U.sheet = { type: 'shopMember', id: m?.id ?? null, name: m?.name ?? '', birthday: m ? m.birthday.replace('-', '') : '', phone: m?.phone ?? '', note: m?.note ?? '', lineTemp: '', lineTempScan: false }; },
+  // 店內儲值（2026-12-06 定案）：查會員 → 確認本人 → 入帳；txId 在選定會員時產生、重試沿用，成功後換新
+  openShopTopup() { stopTopupScan(); U.sheet = { type: 'shopTopup', step: 'find', query: '', scan: false, candidates: [], found: null, amount: '', quick: null, method: '現金', txId: null, error: null, busy: false, result: null, doneAmount: 0 }; },
+  topupScan() { const sh = U.sheet; if (sh?.scan) { stopTopupScan(); render(); } else startTopupScan(); },
+  async topupLookup() {
+    const sh = U.sheet; if (sh?.type !== 'shopTopup' || sh.busy) return;
+    const q = (sh.query || '').trim(); if (!q) return;
+    sh.busy = true; sh.error = null; render();
+    try {
+      const digits = q.replace(/\D/g, '');
+      const isPhone = digits.length >= 9 && /^[\d-]+$/.test(q);
+      const d = await liveFetch(isPhone ? `/link/shop/member-lookup?phone=${digits}` : `/link/shop/member-lookup?code=${encodeURIComponent(q)}`);
+      const list = Array.isArray(d.members) ? d.members : [];
+      sh.busy = false;
+      if (list.length === 1) { sh.found = list[0]; sh.candidates = []; sh.step = 'confirm'; sh.txId = `st-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; }
+      else if (list.length > 1) { sh.candidates = list; }
+      else sh.error = '找不到這位會員';
+    } catch (e) { sh.busy = false; sh.error = liveMessage(e); }
+    render();
+  },
+  topupPick(code) { const sh = U.sheet; const m = (sh.candidates || []).find(x => x.memberCode === code); if (!m) return; sh.found = m; sh.candidates = []; sh.step = 'confirm'; sh.error = null; sh.txId = `st-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; render(); },
+  topupQuick(v) { const sh = U.sheet; sh.quick = v; sh.amount = ''; render(); },
+  topupMethod(k) { U.sheet.method = k; render(); },
+  topupChangeMember() { const sh = U.sheet; stopTopupScan(); Object.assign(sh, { step: 'find', found: null, candidates: [], amount: '', quick: null, error: null, txId: null }); render(); },
+  async topupSubmit() {
+    const sh = U.sheet; if (sh?.type !== 'shopTopup' || sh.busy || !sh.found) return;
+    const amount = topupAmountOf(sh); if (!amount) return;
+    sh.busy = true; sh.error = null; render();
+    try {
+      const r = await liveFetch('/link/shop/member-topup', { memberCode: sh.found.memberCode, amount, method: sh.method, txId: sh.txId });
+      sh.busy = false; sh.result = r; sh.doneAmount = amount; sh.step = 'done';
+      show('success', `${r.name} 儲值 ${money(amount)} 完成，餘額 ${money(r.balance)}`);
+    } catch (e) { sh.busy = false; sh.error = liveMessage(e); }
+    render();
+  },
+  topupAgain() { A.openShopTopup(); render(); },
   saveShopMember() {
     const sh = U.sheet, form = { name: sh.name, birthday: sh.birthday, phone: sh.phone, note: sh.note };
     if (sh.id) { if (perform(() => updateShopMember(sh.id, form, U.user), '已更新會員資料')) U.sheet = null; return; }
