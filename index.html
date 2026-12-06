@@ -402,6 +402,7 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .qr svg{width:100%;height:auto;display:block}
 .success{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:20px 0}
 .success .mark{width:84px;height:84px;border-radius:28px;display:grid;place-items:center;color:#fff;background:var(--b,var(--green))}
+.success .mark.crest-mark{background:none;border-radius:0}
 .demo{display:flex;align-items:center;gap:12px;padding:12px;min-height:64px;border-radius:16px;background:var(--cream);width:100%;text-align:left}
 .demo:hover{background:var(--pink-pale)}
 .proto{border:1.5px dashed var(--pink-light);background:var(--pink-pale);border-radius:16px;padding:12px 14px;font-size:13px;color:var(--ink)}
@@ -4553,6 +4554,9 @@ Object.assign(ICONS, {
   'wifi-off': '<line x1="2" x2="22" y1="2" y2="22" /> <path d="M8.5 16.5a5 5 0 0 1 7 0" /> <path d="M2 8.82a15 15 0 0 1 4.17-2.65" /> <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" /> <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" /> <path d="M5 13a10 10 0 0 1 5.24-2.76" /> <line x1="12" x2="12.01" y1="20" y2="20" />'
 });
 const icon = (n, s = 20, sw = 2.2) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+// 成功回饋統一圖示：簡化版校徽圓章（與客人端 success-crest／記帳端 SuccessCrest 同圖稿，2026-12-06 Yume 定案）
+const CREST_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="64" cy="64" r="64" fill="#EAC77A"/><circle cx="64" cy="64" r="60.5" fill="#293958"/><g fill="#EAC77A"><path d="M49 15l9.1 4.8L64 9l5.9 10.8L79 15l-3.8 9.1H52.8z"/><path id="monogram-s" d="M80.6 28.8v14.5h-2.2C75.8 36 70.6 31.5 64 31.5c-6 0-10 3.8-10 8.2 0 4.9 4.7 7.8 13.6 13.3 10.8 6.5 15.6 12.4 15.6 19.4 0 8.7-8.5 14.4-18.3 14.4-5.4 0-9.5-1.5-13.3-3-2.6-1-4.1-.6-6.1 1.8H44l1.9-15.1h2.4c3.2 7.5 8.9 12.3 15.6 12.3 5 0 8.1-3.6 8.1-8.1 0-5.2-3.4-8.1-11.8-13.2-11-6.6-17-12-17-19.1 0-9.2 8.9-14.8 20.8-14.8 5.1 0 8.2 1.1 11.7 2.3 1.9.6 3.1.3 4.3-1.1z"/><path d="M65.8 50.4c11.5-4.3 21.4-5.5 23.2-1.7 2.5 5.4-14.6 14.5-30.7 19-13.1 3.7-22.1 3.1-22.7-1.8-.5-3.4 5.5-8.1 14.3-11.6-7.3 4.7-11.4 8-10.8 10.3 1 3.4 11.1 2.3 23.7-1.7 14.5-4.6 23.4-10 22.3-13-1.1-2.7-10.3-2-19.3.5z"/></g><defs><g id="flower-spray"><path d="M26.7 92c-9.1-9.6-14.6-22.7-12.1-36.4 1.6-8.7 5.5-15.7 10.9-16.7 2.9-.5 4.7 1.2 4.8 4.6M14 63.4c.9-4.5 4.1-7.3 7.2-6.7 2 .4 3.1 1.8 3.3 3.8" fill="none" stroke="#EAC77A" stroke-width="2.15" stroke-linecap="round"/><path d="M28.2 95c-7.3-3.9-13-8.4-17-16.6 4 .5 8.5 3.4 11.7 8.6-.4-5.3 2.6-9.2 8.2-10.4-3.3 5.1-4.4 11.5-2.9 18.4z" fill="#EAC77A"/><g fill="#FFF5D9"><path d="M30.1 43.1c2.8 0 4.8 2.2 5.1 4.9.1 1 .6 2 1.5 2.9-1.2 1.6-2.8 1.9-4.2.8-1 2.1-3.4 2.8-4.9.1-1.4 1.1-3.1 1-4.3-.5 1.2-1.2 1.6-2.1 1.8-3.6.5-2.7 2.3-4.6 5-4.6z"/><path d="M24.7 60.2c2.8 0 4.8 2.1 5.1 5.1.1 1.1.6 2 1.6 2.9-1.2 1.5-2.9 1.8-4.3.7-1.1 2.1-3.4 2.8-4.9.1-1.4 1.1-3.1 1-4.3-.5 1.2-1.2 1.6-2.1 1.8-3.6.5-2.8 2.3-4.7 5-4.7z"/></g></g></defs><use href="#flower-spray"/><use href="#flower-spray" transform="translate(128 0) scale(-1 1)"/><g fill="#FFF5D9"><path d="M39.1 89.6c9-2.7 18.9-1.3 24.3 5.1v9.3c-7.7-5.5-18.3-6.6-30.3-2.3z"/><path d="M88.9 89.6c-9-2.7-18.9-1.3-24.3 5.1v9.3c7.7-5.5 18.3-6.6 30.3-2.3z"/></g><g fill="#EAC77A"><path d="M59.9 107.2c-7.2-4.6-13.8-6.1-14.1-1.3l.2 4.2c.1 1.3.8 1.7 2.1 1.6l11.8-1.1zm8.2 0c7.2-4.6 13.8-6.1 14.1-1.3l-.2 4.2c-.1 1.3-.8 1.7-2.1 1.6l-11.8-1.1zM59.9 111.8l-5.5 7.2-1.5-2.7-3.4-.9 5.4-3.1zm8.2 0l5.5 7.2 1.5-2.7 3.4-.9-5.4-3.1z"/><rect x="60.8" y="106.3" width="6.4" height="5.9" rx="2"/></g></g></svg>`;
+const crestIcon = (size = 24) => CREST_SVG.replace('<svg ', `<svg width="${size}" height="${size}" style="display:block" aria-hidden="true" `);
 const act = (a, p, q) => ` data-a="${a}"${p != null ? ` data-p="${esc(p)}"` : ''}${q != null ? ` data-q="${esc(q)}"` : ''}`;
 const card = (inner, cls = '') => `<section class="card ${cls}">${inner}</section>`;
 const stitle = (t, count, tint) => `<div class="stitle"${tint ? ` style="--t:${tint}"` : ''}><span>${esc(t)}</span>${count != null ? `<span class="count${count > 0 ? '' : ' zero'}">${count}</span>` : ''}</div>`;
@@ -5387,7 +5391,7 @@ function viewRedeem() {
     </div>`);
   if (r.last) {
     const x = r.last, ok = x.result === 'redeemed';
-    html += card(`<div class="row g8" id="redeem-result"><span style="color:${ok ? 'var(--green-deep)' : 'var(--danger)'}">${icon(ok ? 'circle-check' : 'circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.name ? `<span class="cap soft">${esc(x.name)}・${esc(x.memberName || '')}</span>` : ''}${x.redeemedAt ? `<span class="cap soft">兌換時間 ${esc(timeText(Date.parse(x.redeemedAt)))}</span>` : ''}</div></div>`);
+    html += card(`<div class="row g8" id="redeem-result"><span style="color:${ok ? 'var(--green-deep)' : 'var(--danger)'}">${ok ? crestIcon(28) : icon('circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.name ? `<span class="cap soft">${esc(x.name)}・${esc(x.memberName || '')}</span>` : ''}${x.redeemedAt ? `<span class="cap soft">兌換時間 ${esc(timeText(Date.parse(x.redeemedAt)))}</span>` : ''}</div></div>`);
   }
   return { title: '兌換道具', html, cls: 'narrowcol' };
 }
@@ -6646,7 +6650,7 @@ function sheetSeatRedeem(sh) {
     + btn(sh.busy ? '核銷中…' : '核銷入座', 'seatRedeemSubmit', null, { ic: 'check', dis: sh.busy || !(sh.code || '').trim(), cls: 'seat-redeem-submit' });
   if (sh.last) {
     const x = sh.last, t0 = Date.parse(x.startedAt || ''), t1 = Date.parse(x.endsAt || '');
-    body += card(`<div class="row g8" id="seat-redeem-result"><span style="color:${x.ok ? 'var(--green-deep)' : 'var(--danger)'}">${icon(x.ok ? 'circle-check' : 'circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.ok ? `<span class="cap soft">座位 ${esc(x.seatId || '')}・${esc(x.plan || '')} 方案・會員 ${esc(x.memberCode || '')}</span>${isFinite(t0) && isFinite(t1) ? `<span class="cap soft">入座 ${clockText(t0)}・結束 ${clockText(t1)}</span>` : ''}` : ''}</div></div>`);
+    body += card(`<div class="row g8" id="seat-redeem-result"><span style="color:${x.ok ? 'var(--green-deep)' : 'var(--danger)'}">${x.ok ? crestIcon(28) : icon('circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.ok ? `<span class="cap soft">座位 ${esc(x.seatId || '')}・${esc(x.plan || '')} 方案・會員 ${esc(x.memberCode || '')}</span>${isFinite(t0) && isFinite(t1) ? `<span class="cap soft">入座 ${clockText(t0)}・結束 ${clockText(t1)}</span>` : ''}` : ''}</div></div>`);
   }
   return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
@@ -6659,7 +6663,7 @@ function sheetMaidScan(sh) {
     ${sh.scanning ? '<video id="maid-scan-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
     <div class="cap soft">${targeted ? `掃 ${esc(sh.expectName)} 本人的女僕碼或輸入她的女僕ID：還沒報到就報到、已報到就下班。不是本人的碼會被擋下。` : '掃女僕的女僕碼或輸入女僕ID：還沒報到就幫她報到、已報到就幫她下班。'}</div></div>`
     + btn('打卡', 'maidScanSubmit', null, { ic: 'check', dis: !(sh.code || '').trim(), cls: 'maid-scan-submit' });
-  if (sh.last) body += card(`<div class="row g8" id="maid-scan-result"><span style="color:var(--green-deep)">${icon('circle-check', 28)}</span><b>${esc(sh.last)}</b></div>`);
+  if (sh.last) body += card(`<div class="row g8" id="maid-scan-result"><span>${crestIcon(28)}</span><b>${esc(sh.last)}</b></div>`);
   return sheetFrame({ title: targeted ? `${sh.expectName} 打卡` : '女僕打卡', left: sh.back ? tb('返回', 'backSlotView') : tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
 let maidScanStream = null;
@@ -6825,7 +6829,7 @@ function sheetSeatPay(sh) {
     const r = sh.finished, n = r.addOns.reduce((k, a) => k + a.quantity, 0);
     let d = `座位 ${r.seatID}`; if (r.payment) d += `・${PAY[r.payment].label}`; if (n) d += `・加購 ${n} 件`; if (r.debtor) d += `・${r.debtor}`; if (r.memberID) d += `・會員 ${memberNoText(r.memberID)}`; if (r.carrier) d += `・載具 ${r.carrier}`;
     const title = r.total === 0 ? '結帳完成' : '收款完成';
-    const body = `<div class="success" id="seat-pay-done"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">${title}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(r.total)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
+    const body = `<div class="success" id="seat-pay-done"><span class="mark crest-mark">${crestIcon(84)}</span><div class="t-big" style="font-size:28px">${title}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(r.total)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
     return sheetFrame({ title: '完成', body, footer: btn('完成', 'closeSheet', null, { ic: 'arrow-right', cls: 'seat-pay-finish' }), cls: 'short' });
   }
   const ss = seatSession(sh.id);
@@ -6900,7 +6904,7 @@ function sheetPayment(sh) {
     const s = sh.finished;
     let d = `${payOf(s).label}・${saleItems(s)} 件`;
     if (s.day !== today()) d += `・記在 ${dayText(s.day)}`; if (s.debtor) d += `・${s.debtor}`; if (s.memberID) d += `・會員 ${memberNoText(s.memberID)}`;
-    const body = `<div class="success"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">收款完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total, s.currency)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
+    const body = `<div class="success"><span class="mark crest-mark">${crestIcon(84)}</span><div class="t-big" style="font-size:28px">收款完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total, s.currency)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
     return sheetFrame({ title: '完成', body, footer: btn('下一位客人', 'closeSheet', null, { ic: 'arrow-right' }), cls: 'short' });
   }
   if (!U.cart.length) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('shopping-bag', '購物車是空的，回到結帳畫面選商品。'), cls: 'short' });
@@ -7032,7 +7036,7 @@ function venueInfo(b) {
 function sheetVenue(sh) {
   if (sh.done) {
     const b = venueBooking(sh.done);
-    const body = `<div class="success" style="padding-bottom:0"><span class="mark">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">預約成功</div></div>` + venueInfo(b);
+    const body = `<div class="success" style="padding-bottom:0"><span class="mark crest-mark">${crestIcon(84)}</span><div class="t-big" style="font-size:28px">預約成功</div></div>` + venueInfo(b);
     return sheetFrame({ title: '預約成功', body, footer: btn('完成', 'closeSheet', null, { ic: 'check' }) });
   }
   // 日期用月曆（3 個月內），藍點＝選的場地那天已經有人預約（2026-10-22）
@@ -7145,7 +7149,7 @@ function sheetFeedback(sh) {
   const where = U.user ? `${currentContent().title}・${U.user.displayName}` : '登入畫面';
   let body = `<div class="sub soft">哪裡不好用、看不懂、或壞掉了，都可以寫下來。會一起記下你現在在哪個畫面。</div><div class="row g8 cap bold soft">${icon('info', 14)}目前畫面：${esc(where)}</div>${inp('sheet.text', { ph: '例如：記帳時找不到某個商品', area: true })}`;
   if (sh.error) body += `<div class="row g8 bold sub" style="color:var(--danger);align-items:flex-start">${icon('circle-x', 18)}<span>${esc(sh.error)}</span></div>`;
-  if (sh.sent) body += `<div class="row g8 bold sub" style="color:var(--green-deep)">${icon('circle-check', 18)}已送出，謝謝！</div>`;
+  if (sh.sent) body += `<div class="row g8 bold sub" style="color:var(--green-deep)">${crestIcon(18)}已送出，謝謝！</div>`;
   body += btn(sh.sending ? '送出中…' : '送出意見', 'sendFeedback', null, { ic: 'message-square-text', dis: sh.sending || !sh.text.trim() });
   if (FB.items.length) body += card(stitle('大家的意見', FB.items.length) + FB.items.map(f => `<div class="fb-item"><p class="sub">${esc(f.text)}</p><span class="cap soft">${esc([f.screen, f.at ? timeText(Date.parse(f.at)) : ''].filter(Boolean).join('・'))}</span></div>`).join(''));
   return sheetFrame({ title: '意見回饋', left: tb('關閉', 'closeSheet'), body });
@@ -8492,7 +8496,7 @@ function render() {
   const flip = captureTiles();
   if (U.user) { liveMaidTick(); maidAutoPrompt(); }
   const html = (U.user ? viewShell() : viewLogin()) + (U.sheet ? viewSheet() : '') + (U.confirm ? viewConfirm() : '')
-    + (U.toast ? `<div class="toast t-${U.toast.kind}" id="toast-${U.toast.id}" role="status"${act('toastClose')}>${icon(U.toast.kind === 'success' ? 'circle-check' : U.toast.kind === 'failure' ? 'circle-x' : 'info', 22, 2.4)}<span>${esc(U.toast.text)}</span></div>` : '');
+    + (U.toast ? `<div class="toast t-${U.toast.kind}" id="toast-${U.toast.id}" role="status"${act('toastClose')}>${U.toast.kind === 'success' ? crestIcon(22) : icon(U.toast.kind === 'failure' ? 'circle-x' : 'info', 22, 2.4)}<span>${esc(U.toast.text)}</span></div>` : '');
   if (window.morphdom) {
     morphdom(APP, `<div id="app">${html}</div>`, {
       onBeforeElUpdated(from, to) {
