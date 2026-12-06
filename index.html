@@ -3589,7 +3589,7 @@ function checkout(cart, day, payment, rawMember, rawDebtor, user, currency = 'TW
   // 2026-11-10：會員＝店鋪會員編號（店鋪登記過的才行）
   const memberKey = isMemberCardOn(owner) ? checkMemberNo(rawMember) : null;
   const debtor = trimOrNull(rawDebtor);
-  if (payment === 'credit' && !memberKey && !debtor) fail('賒帳要填客人的名字或聯絡方式，之後才追得到。');
+  if (payment === 'credit' && !memberKey && !debtor) fail('賒帳要填名字或聯絡方式，之後才追得到。');
   const id = 'S-' + nowMs().toString(36) + rid();
   // 實體商品每一項寫一筆「銷售」庫存異動（未盤點的也寫，數量記負數）
   for (const l of lines) {
@@ -3755,7 +3755,7 @@ const sameShopMember = (birthday, phone, exceptID = null) => shopMembers().find(
 function registerShopMember(form, user, now = nowMs()) {
   if (user?.role !== 'shopManager') fail('只有店鋪管理帳號可以登記會員。');
   const birthday = parseBirthday(form.birthday), phone = parsePhone(form.phone);
-  const dup = sameShopMember(birthday, phone); if (dup) fail(`這位客人已經是會員了：${memberNoText(dup.id)}`);
+  const dup = sameShopMember(birthday, phone); if (dup) fail(`這位來賓已經是會員了：${memberNoText(dup.id)}`);
   const name = (form.name || '').trim(); if (!name) fail('請填稱呼。'); // 稱呼必填（2026-12-05 定案：只有備註選填）
   const m = { id: nextMemberNo(birthday, phone), name, birthday, phone, registeredAt: Math.floor(now / 1000) * 1000, registeredBy: user.id, note: trimOrNull(form.note) };
   shopMembers().push(m);
@@ -3833,8 +3833,8 @@ function coserMemberHint(look, owner, pickAction) {
     h = `<div class="row g8 cap bold" id="member-no-ok" style="color:var(--green-deep)">${icon('heart', 14)}${mine ? `你的會員：${esc(memberName(mine))}` : `店鋪會員 ${esc(memberNoText(look.id))}・記帳後加入你的會員`}</div>`;
   }
   if (look.list.length > 1) h += `<div class="stack g8" id="member-pick"><div class="cap bold soft">這支電話有 ${look.list.length} 位會員，請選一位：</div>${look.list.map(id => `<button class="paybtn${look.id === id ? ' on' : ''}" id="member-pick-${id}" style="--fg:var(--pink-deep)"${act(pickAction, id)} aria-pressed="${look.id === id}">${icon('heart', 18)}${esc(memberNoText(id))}（${esc(birthdayText(id.slice(0, 2) + '-' + id.slice(2, 4)))}生）</button>`).join('')}</div>`;
-  if (look.st === 'bad') h = `<div class="cap bold" id="member-no-bad" style="color:var(--danger)">找不到這支電話或會員編號的會員（客人要先在店裡登記會員）。</div>`;
-  if (look.st === 'typing') h = look.notNumber ? `<div class="cap bold" id="member-no-typing8" style="color:var(--orange-deep)">找不到會員編號 ${esc(memberNoText(look.notNumber))}；如果是電話，請繼續輸入完整號碼。</div>` : `<div class="cap soft">請輸入客人的完整電話（或 8 碼會員編號）。</div>`;
+  if (look.st === 'bad') h = `<div class="cap bold" id="member-no-bad" style="color:var(--danger)">找不到這支電話或會員編號的會員（要先在店裡登記會員）。</div>`;
+  if (look.st === 'typing') h = look.notNumber ? `<div class="cap bold" id="member-no-typing8" style="color:var(--orange-deep)">找不到會員編號 ${esc(memberNoText(look.notNumber))}；如果是電話，請繼續輸入完整號碼。</div>` : `<div class="cap soft">請輸入完整的電話（或 8 碼會員編號）。</div>`;
   if (look.st === 'loading') h = `<div class="cap soft" id="member-no-loading">查詢中…</div>`;
   if (look.st === 'error') h = `<div class="cap bold" id="member-no-bad" style="color:var(--danger)">${esc(look.msg)}，請改輸入會員編號。</div>`;
   return h;
@@ -3981,7 +3981,7 @@ const seatFee = ss => (ss.openFee ?? 0) + (ss.extensions || []).reduce((n, e) =>
 const seatTotal = ss => seatFee(ss) + seatAddOnTotal(ss);
 /** S02（2026-11-13）：這桌的紀錄（入座、續座、加購照時間排） */
 function seatTimeline(ss) {
-  const ev = [{ at: ss.startedAt, t: ss.openedBy === 'guest-app' ? '客人 App 入座' : `店員開桌${ss.openedBy ? `（${ss.openedBy}）` : ''}` },
+  const ev = [{ at: ss.startedAt, t: ss.openedBy === 'guest-app' ? '學院 App 入座' : `店員開桌${ss.openedBy ? `（${ss.openedBy}）` : ''}` },
     ...(ss.extensions || []).map(e => ({ at: e.at, t: `續座 ${extLabel(e.minutes)}` })),
     ...(ss.addOns || []).map(a => ({ at: a.addedAt, t: `加購 ${a.maidName}・${a.name} ×${a.quantity}` }))].filter(x => x.at).sort((a, b) => a.at - b.at);
   return card(`${stitle('這桌的紀錄', ev.length)}<div class="stack" style="gap:6px" id="seat-timeline">${ev.map(x => `<div class="row g8 cap"><b class="num" style="min-width:48px">${esc(clockText(x.at))}</b><span class="grow">${esc(x.t)}</span></div>`).join('')}</div>`);
@@ -4175,7 +4175,7 @@ function seatCheckout(id, payment, user, debtor = '', now = nowMs(), member = ''
   const carrierCode = carrierNorm(carrier);
   if (carrierCode && !CARRIER_RE.test(carrierCode)) fail('載具格式不對：要是「/」開頭加 7 碼（數字、大寫英文字母或 . + -）。');
   const total = seatTotal(ss), name = (debtor || '').trim();
-  if (total > 0) { if (!payment) fail('請選收款方式。'); if (!SEAT_PAY.includes(payment)) fail('找不到這個收款方式。'); if (payment === 'credit' && !name) fail('賒帳要填客人名字或聯絡方式。'); }
+  if (total > 0) { if (!payment) fail('請選收款方式。'); if (!SEAT_PAY.includes(payment)) fail('找不到這個收款方式。'); if (payment === 'credit' && !name) fail('賒帳要填名字或聯絡方式。'); }
   // 結帳沿用入座編號：Notion「座位紀錄」一次入座一筆（2026-11-05）
   const rec = { id: ss.id, seatID: id, startedAt: ss.startedAt, endsAt: ss.endsAt, closedAt: now, openFee: ss.openFee ?? 0, extensions: ss.extensions, addOns: ss.addOns, seatFee: seatFee(ss), total, openedBy: ss.openedBy ?? null, payment: total > 0 ? payment : null, debtor: total > 0 && payment === 'credit' ? name : null, overtimeSeconds: Math.max(0, Math.round((now - ss.endsAt) / 1000)), closedBy: user.id, memberID, carrier: total > 0 && carrierCode ? carrierCode : null };
   seatBoard().history.push(rec); delete seatBoard().sessions[id];
@@ -4190,7 +4190,7 @@ function seatMove(from, to, user) {
   seatCheck(from, user); seatCheck(to, user);
   const b = seatBoard(), ss = b.sessions[from]; if (!ss) fail('這個座位目前是空位。');
   if (from === to) return ss;
-  if (seatLeaving(to)) fail('這個座位有已結帳的客人還沒離店，先請他離店再換座位。');
+  if (seatLeaving(to)) fail('這個座位有人已結帳還沒離店，先請他離店再換座位。');
   delete b.sessions[from];
   const other = b.sessions[to];
   if (other) { other.seatID = from; b.sessions[from] = other; }
@@ -4385,7 +4385,7 @@ function secTitle(s) {
   if (s === 'shopMembers') return '會員管理';
   if (s === 'memberSpend') return '會員消費';
   if (s === 'redeem') return '兌換道具';
-  if (s === 'guestBookings') return '客人預約';
+  if (s === 'guestBookings') return '來賓預約';
   if (s === 'maidStats') return role() === 'maidManager' ? '業績排名' : '女僕業績';
   const ms = { mHome: '待辦事項', mCommission: '抽成', mServices: '服務', mSched: '排班', mGuests: '我的來賓', mMsg: '訊息與書信', mMe: '我的資料' }[s]; if (ms) return ms;
   return { home: '首頁', costumes: 'Cos服倉庫', records: '預約紀錄', bookings: '預約', checkout: '記帳', mySales: '我的銷售', inventory: c ? '我的商品' : '商品庫存', reconcile: '收銀對帳', members: '會員', cosers: '名冊', seats: '座位圖', more: '更多' }[s];
@@ -5219,13 +5219,13 @@ function viewMemberSpendDetail(id) {
 function memberNoHint(raw, showName) {
   const st = memberNoState(raw), n = normalizeMemberNo(raw), m = st === 'ok' ? shopMemberByID(n) : null;
   if (st === 'ok') return `<div class="row g8 cap bold" id="member-no-ok" style="color:var(--green-deep)">${icon('heart', 14)}店鋪會員 ${esc(memberNoText(n))}${showName && m.name ? `・${esc(m.name)}` : ''}</div>`;
-  if (st === 'bad') return `<div class="cap bold" id="member-no-bad" style="color:var(--danger)">找不到這個會員編號，請再確認（客人要先在店裡登記會員）。</div>`;
+  if (st === 'bad') return `<div class="cap bold" id="member-no-bad" style="color:var(--danger)">找不到這個會員編號，請再確認（要先在店裡登記會員）。</div>`;
   if (st === 'typing') return `<div class="cap soft">會員編號是 8 個數字。</div>`;
   return '';
 }
 const maskPhone = p => p && p.length > 6 ? `${p.slice(0, 4)}••${p.slice(-3)}` : (p || '');
 // ================= 客人 App 連動：兌換道具、客人預約（2026-11-13；店鋪管理、女僕管理） =================
-const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>${esc(what)}要接後端才能用</b><span class="cap soft">資料在客人 App（希恩絲學院）那邊，網址加上 ?api= 接後端再試。</span></div>`, 'p24'), cls: 'narrowcol' });
+const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>${esc(what)}要接後端才能用</b><span class="cap soft">資料在希恩絲學院 App 那邊，網址加上 ?api= 接後端再試。</span></div>`, 'p24'), cls: 'narrowcol' });
 function viewRedeem() {
   if (!LIVE) return liveOnly('兌換道具', '兌換');
   const r = U.redeem || (U.redeem = { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null });
@@ -5236,7 +5236,7 @@ function viewRedeem() {
   if (r.listError) html += card(`<div class="stack g8" id="redeem-list">${stitle('待核銷清單')}<div class="cap" style="color:var(--danger)">${esc(r.listError)}</div>${btn('重新讀取', 'redeemListReload', null, { kind: 'secondary', ic: 'history' })}</div>`);
   else if (!r.list) html += card(`<div class="stack g8" id="redeem-list">${stitle('待核銷清單')}<div class="cap soft">讀取中…</div></div>`);
   else if (r.list.length) html += card(`<div id="redeem-list">${stitle('待核銷清單', r.list.length)}${r.list.map(x => `<div class="row g8" id="redeem-item-${esc(x.itemID)}"><span class="grow stack" style="gap:2px"><b>${esc(x.name || '')}</b><span class="cap soft">${esc(x.memberName || '')}${x.memberCode ? `・會員 ${esc(memberNoText(x.memberCode))}` : ''}・指定 ${esc(x.maidName || '')}</span><span class="cap soft num">兌換碼 ${esc(x.code || '')}</span></span>${btn(r.redeemingID === x.itemID ? '核銷中…' : '核銷', 'redeemItem', x.itemID, { ic: 'check', cls: 'redeem-item-btn', dis: !!r.redeemingID })}</div>`).join(HR)}</div>`);
-  html += card(`<div class="stack g8"><b class="sub">客人出示的兌換碼</b>${inp('redeem.code', { ph: '例如 AB12CD34', upper: true, enter: 'redeemSubmit' })}
+  html += card(`<div class="stack g8"><b class="sub">對方出示的兌換碼</b>${inp('redeem.code', { ph: '例如 AB12CD34', upper: true, enter: 'redeemSubmit' })}
     <div class="row g8 wrap">${btn(r.busy ? '兌換中…' : '兌換', 'redeemSubmit', null, { ic: 'check', dis: r.busy || (r.code || '').replace(/[^A-Za-z0-9]/g, '').length < 6 })}<button class="cbtn ghost"${act('redeemScan')}>${icon('camera', 16)}${r.scanning ? '停止掃描' : '用相機掃描'}</button></div>
     ${r.scanning ? '<video id="redeem-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
     </div>`);
@@ -5247,16 +5247,16 @@ function viewRedeem() {
   return { title: '兌換道具', html, cls: 'narrowcol' };
 }
 function viewGuestBookings() {
-  if (!LIVE) return liveOnly('客人預約', '客人預約');
+  if (!LIVE) return liveOnly('來賓預約', '來賓預約');
   const g = U.guestBk || (U.guestBk = { day: today(), data: null, busy: false, error: null });
   if (!g.data && !g.busy && !g.error) liveGuestBookings();
   const d = g.data;
   let html = card(`<div class="row g8"><button class="cbtn ghost"${act('guestBkDay', -1)}>${icon('chevron-left', 16)}</button><b class="grow" style="text-align:center">${esc(g.day)}</b><button class="cbtn ghost"${act('guestBkDay', 1)}>${icon('chevron-right', 16)}</button><button class="cbtn ghost"${act('guestBkDay', 0)}>今天</button></div>`);
   if (g.error) html += card(`<div class="cap" style="color:var(--danger)">${esc(g.error)}</div>`);
-  if (!d) return { title: '客人預約', html: html + card('<div class="cap soft">讀取中…</div>'), cls: 'narrowcol' };
+  if (!d) return { title: '來賓預約', html: html + card('<div class="cap soft">讀取中…</div>'), cls: 'narrowcol' };
   html += card(stitle('各時段人數') + d.slots.map(sl => { const n = d.counts?.[sl] || 0; return `<div class="row"><span class="grow">${esc(sl)}</span><b class="num"${n >= d.capacity ? ' style="color:var(--danger)"' : ''}>${n} / ${d.capacity}${n >= d.capacity ? '（已滿）' : ''}</b></div>`; }).join(HR));
-  html += card(stitle('預約', d.reservations.length) + (d.reservations.length ? d.reservations.map(x => `<div class="row" id="gbk-${esc(x.reservationID)}"><span class="grow stack" style="gap:2px"><b>${esc(x.name)}</b><span class="cap soft">${esc(x.slot)}・${x.party} 位・會員 ${esc(memberNoText(x.memberCode))}</span></span><span class="cap soft">${esc(x.status)}</span></div>`).join(HR) : empty('calendar-clock', '這天還沒有客人預約')));
-  return { title: '客人預約', html, cls: 'narrowcol' };
+  html += card(stitle('預約', d.reservations.length) + (d.reservations.length ? d.reservations.map(x => `<div class="row" id="gbk-${esc(x.reservationID)}"><span class="grow stack" style="gap:2px"><b>${esc(x.name)}</b><span class="cap soft">${esc(x.slot)}・${x.party} 位・會員 ${esc(memberNoText(x.memberCode))}</span></span><span class="cap soft">${esc(x.status)}</span></div>`).join(HR) : empty('calendar-clock', '這天還沒有來賓預約')));
+  return { title: '來賓預約', html, cls: 'narrowcol' };
 }
 async function liveRedeemList() {
   const r = U.redeem; if (!r || r.listBusy) return;
@@ -5320,7 +5320,7 @@ function sheetShopMember(sh) {
   let preview = '', can = true;
   try {
     const b = parseBirthday(sh.birthday), ph = parsePhone(sh.phone), dup = sameShopMember(b, ph, sh.id);
-    if (dup) { preview = `<div class="cap bold" id="shop-member-dup" style="color:var(--danger)">這位客人已經是會員了：${esc(memberNoText(dup.id))}${dup.name ? `（${esc(dup.name)}）` : ''}</div>`; can = false; }
+    if (dup) { preview = `<div class="cap bold" id="shop-member-dup" style="color:var(--danger)">這位來賓已經是會員了：${esc(memberNoText(dup.id))}${dup.name ? `（${esc(dup.name)}）` : ''}</div>`; can = false; }
     else if (!editing) preview = `<div class="row g8 bold" id="shop-member-preview" style="color:var(--green-deep)">${icon('heart', 16)}會員編號會是 <span class="num" style="font-size:20px">${esc(memberNoText(nextMemberNo(b, ph)))}</span></div>`;
   } catch (e) { if (!(e instanceof AppError)) throw e; can = false; if ((sh.birthday || '').length >= 4 || (sh.phone || '').length >= 8) preview = `<div class="cap bold" style="color:var(--danger)">${esc(e.message)}</div>`; }
   if (!(sh.name || '').trim()) can = false; // 稱呼必填（2026-12-05 定案：只有備註選填）
@@ -5365,7 +5365,7 @@ function viewSeats() {
   const blackboard = `<div class="seat-blackboard" id="seat-blackboard"><b>黑板</b><span class="cap">教室前方</span></div>`;
   const legend = `<div class="seat-legend">${[['empty', '空位'], ['plenty', '30 分鐘以上'], ['half', '30 分鐘內'], ['low', '5 分鐘內／超時']].map(([k, t]) => `<span><i class="lv-${k}"></i>${t}</span>`).join('')}</div>`;
   // 門口投放區（2026-12-04）：平常低調，拖東西靠近時亮起來（.hot 由拖放程式切換）
-  const door = `<div class="seat-door" id="seat-door">${icon('log-out', 20)}<div class="grow" style="text-align:left"><b>門口</b><div class="cap">結帳後把客人拖到這裡離店</div></div></div>`;
+  const door = `<div class="seat-door" id="seat-door">${icon('log-out', 20)}<div class="grow" style="text-align:left"><b>門口</b><div class="cap">結帳後把座位拖到這裡離店</div></div></div>`;
   const html = card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}</div><div class="seat-map">${colHeads}${rows}</div>${door}${legend}`);
   return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html };
 }
@@ -6041,8 +6041,8 @@ const heartPill = (n, small) => `<span class="pill" style="background:var(--pink
 const maidBusy = () => !!(LIVE && LIVE.maidBusy);
 const busyAttr = () => maidBusy() ? ' disabled aria-busy="true"' : '';
 const okMark = ok => ok ? `<b style="color:var(--green-deep)">✓</b>` : `<b style="color:var(--danger, #C62828)">✗</b>`;
-const maidTestTools = () => LIVE ? '' : card(`<b>客人動作</b><div class="cap soft">本機模式：只存在這個瀏覽器。接資料庫時，會由客人 App、店鋪管理帳號產生這些資料。</div><div class="row g8 wrap">
-  <button class="cbtn ghost" id="mt-checkout"${act('maidTest', 'checkout')}>300 指名我的客人結帳</button>
+const maidTestTools = () => LIVE ? '' : card(`<b>來賓動作</b><div class="cap soft">本機模式：只存在這個瀏覽器。接資料庫時，會由學院 App、店鋪管理帳號產生這些資料。</div><div class="row g8 wrap">
+  <button class="cbtn ghost" id="mt-checkout"${act('maidTest', 'checkout')}>300 指名我的來賓結帳</button>
   <button class="cbtn ghost" id="mt-letter"${act('maidTest', '信紙')}>收到信紙</button>
   <button class="cbtn ghost" id="mt-confess"${act('maidTest', '告白信紙')}>收到告白信紙</button>
   <button class="cbtn ghost" id="mt-msg"${act('maidTest', 'message')}>收到付費訊息</button></div>`, 'maid-test');
@@ -6300,7 +6300,7 @@ function sheetMsRate(sh) {
     + (maidBusy() ? `<div class="cap soft busy-note" id="rate-busy" style="text-align:center">送出中…完成前請不要關掉這頁</div>` : '')
     + `<div class="cap soft" style="text-align:center">給不給、給多少由你決定。${left > 1 ? `還有 ${left - 1} 位等你給分。` : ''}</div>`
     + `<div class="cap soft" style="text-align:center">「暫不給分」＝這次來店不給分，之後不會再問；「稍後」＝先不處理，會留在女僕首頁的待辦。</div>`;
-  return sheetFrame({ title: '客人結帳了・要給分嗎？', left: tb('稍後', 'maidRateLater'), body, cls: 'short' });
+  return sheetFrame({ title: '來賓結帳了・要給分嗎？', left: tb('稍後', 'maidRateLater'), body, cls: 'short' });
 }
 /** 分組管理：新增／改名／換色／刪除（2026-12-04；刪組後組員變未分組、釘選保留） */
 function sheetGuestGroups(sh) {
@@ -6415,7 +6415,7 @@ function sheetSeat(sh) {
   const addOnList = ss.addOns.length ? `<div class="stack g8"><b class="cap heavy soft">已加購</b>${ss.addOns.map(a => `<div class="addon-line"><b class="grow">${esc(`${a.maidName}・${a.name}`)}</b><button class="stepbtn minus" id="seat-minus-${esc(a.itemID)}"${act('seatRemoveItem', a.itemID)} aria-label="減少 1 件 ${esc(a.name)}">${icon('minus', 18, 3)}</button><b class="num q" id="seat-line-qty-${esc(a.itemID)}">${a.quantity}</b><button class="stepbtn plus" id="seat-plus-${esc(a.itemID)}"${act('seatAddItem', a.itemID)} aria-label="增加 1 件 ${esc(a.name)}">${icon('plus', 18, 3)}</button><b class="num amt">${money(a.unitPrice * a.quantity)}</b></div>`).join('')}</div>` : '';
   let body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-${lv}">${SEAT_LEVEL[lv]}</span></div>
     ${info(lv === 'overtime' ? '已超時' : '剩餘時間', seatClock(r))}${info('入座', clockText(ss.startedAt))}${info('到期', clockText(ss.endsAt))}
-    ${ss.extensions.length ? info('續座', ss.extensions.map(e => extLabel(e.minutes)).join('、')) : ''}${ss.memberID ? info('會員', memberNoText(ss.memberID)) : ''}${info('來源', ss.openedBy === 'guest-app' ? `客人 App（${(ss.openFee ?? 0) >= 520 ? '520 女僕套餐' : (ss.openFee ?? 0) >= 300 ? '300 方案・可指名' : '200 方案'}）` : `店員開桌（${seatPlanOf(ss.openFee ?? 0).label}）`)}${ss.openedBy === 'guest-app' ? '<div class="cap soft">客人 App 選完方案自動安排，不用再手動開桌。</div>' : ''}${info('座位費', money(fee))}${info('加購', ss.addOns.length ? money(addOnTotal) : '沒有')}<div class="row" id="seat-running-total"><b class="grow">目前合計</b><b class="num" style="font-size:20px;color:var(--pink-deep)">${money(fee + addOnTotal)}</b></div>`, 'seat-head');
+    ${ss.extensions.length ? info('續座', ss.extensions.map(e => extLabel(e.minutes)).join('、')) : ''}${ss.memberID ? info('會員', memberNoText(ss.memberID)) : ''}${info('來源', ss.openedBy === 'guest-app' ? `學院 App（${(ss.openFee ?? 0) >= 520 ? '520 女僕套餐' : (ss.openFee ?? 0) >= 300 ? '300 方案・可指名' : '200 方案'}）` : `店員開桌（${seatPlanOf(ss.openFee ?? 0).label}）`)}${ss.openedBy === 'guest-app' ? '<div class="cap soft">學院 App 選完方案自動安排，不用再手動開桌。</div>' : ''}${info('座位費', money(fee))}${info('加購', ss.addOns.length ? money(addOnTotal) : '沒有')}<div class="row" id="seat-running-total"><b class="grow">目前合計</b><b class="num" style="font-size:20px;color:var(--pink-deep)">${money(fee + addOnTotal)}</b></div>`, 'seat-head');
   if (sh.step === 'menu') {
     body += seatTimeline(ss) + seatSyncNote(ss);
     const tools = card(`<b class="row g8" style="color:var(--orange-deep)">${icon('puzzle', 18)}調整剩餘時間</b><div class="seat-test">${SEAT_TEST.map(([sec, t, h]) => `<button class="seat-test-btn" id="seat-test-${sec}"${act('seatTest', sec)}><b>${t}</b><small>${h}</small></button>`).join('')}</div><div class="cap soft">不算續座、不留紀錄。</div>`);
@@ -6441,8 +6441,8 @@ function seatMemberField(sh, pickAction, required = false) {
   if (look.st === 'ok') { const m = shopMemberByID(look.id); hint = `<div class="row g8 cap bold" id="member-no-ok" style="color:var(--green-deep)">${icon('heart', 14)}會員：${esc(m.name || '（沒有稱呼）')}・${esc(memberNoText(m.id))}</div>`; }
   if (look.st === 'pick' || (look.st === 'ok' && look.list.length > 1)) hint += `<div class="stack g8" id="member-pick"><div class="cap bold soft">這支電話有 ${look.list.length} 位會員，請選一位：</div>${look.list.map(m => `<button class="paybtn${look.id === m.id ? ' on' : ''}" id="member-pick-${m.id}" style="--fg:var(--pink-deep)"${act(pickAction, m.id)} aria-pressed="${look.id === m.id}">${icon('heart', 18)}${esc(m.name || '（沒有稱呼）')}・${esc(birthdayText(m.birthday))}生・${esc(memberNoText(m.id))}</button>`).join('')}</div>`;
   if (look.st === 'bad') hint = `<div class="cap bold" id="member-no-bad" style="color:var(--danger)">找不到這支電話或會員編號的會員。還不是會員的話，可以先到「會員」登記。</div>`;
-  if (look.st === 'typing') hint = look.notNumber ? `<div class="cap bold" id="member-no-typing8" style="color:var(--orange-deep)">找不到會員編號 ${esc(memberNoText(look.notNumber))}；如果是電話，請繼續輸入完整號碼。</div>` : `<div class="cap soft">請輸入客人的完整電話（或 8 碼會員編號）。</div>`;
-  return `<div class="field"><label for="f-sheet-member">會員（${required ? '必填' : '選填'}，輸入客人電話或會員編號）</label>${inp('sheet.member', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' })}${hint}</div>`;
+  if (look.st === 'typing') hint = look.notNumber ? `<div class="cap bold" id="member-no-typing8" style="color:var(--orange-deep)">找不到會員編號 ${esc(memberNoText(look.notNumber))}；如果是電話，請繼續輸入完整號碼。</div>` : `<div class="cap soft">請輸入完整的電話（或 8 碼會員編號）。</div>`;
+  return `<div class="field"><label for="f-sheet-member">會員（${required ? '必填' : '選填'}，輸入電話或會員編號）</label>${inp('sheet.member', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' })}${hint}</div>`;
 }
 
 // ----- 店鋪座位：開桌（2026-11-11：90 分鐘；可以帶客人的會員，客人 App 會看到自己的座位） -----
@@ -6467,12 +6467,12 @@ function sheetSeatOpen(sh) {
 // 本機模式（沒接後端）沒有「待核銷」的概念：只能提示要接後端，不硬湊本機入座。
 function sheetSeatRedeem(sh) {
   if (!LIVE) {
-    return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short', body: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>核銷打卡要接後端才能用</b><span class="cap soft">客人的打卡資料在後端，本機模式沒有待核銷的來店紀錄。網址加上 ?api= 接後端再試。</span></div>`, 'p24') });
+    return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short', body: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>核銷打卡要接後端才能用</b><span class="cap soft">打卡資料在後端，本機模式沒有待核銷的來店紀錄。網址加上 ?api= 接後端再試。</span></div>`, 'p24') });
   }
-  let body = `<div class="stack g8"><b class="sub">客人畫面上的核銷碼</b>${inp('sheet.code', { ph: '例如 AB12CD34EF56GH78', upper: true, enter: 'seatRedeemSubmit' })}
+  let body = `<div class="stack g8"><b class="sub">對方畫面上的核銷碼</b>${inp('sheet.code', { ph: '例如 AB12CD34EF56GH78', upper: true, enter: 'seatRedeemSubmit' })}
     <div class="row g8 wrap"><button class="cbtn ghost seat-redeem-scan"${act('seatRedeemScan')}>${icon('camera', 16)}${sh.scanning ? '停止掃描' : '掃描 QR Code'}</button></div>
     ${sh.scanning ? '<video id="seat-redeem-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
-    <div class="cap soft">客人選完方案打卡後，App 會顯示 QR Code 和一組核銷碼。掃描 QR Code 或輸入核銷碼按「核銷入座」，後端會安排空位、開始計時 90 分鐘（核銷碼只能用一次）。</div></div>`
+    <div class="cap soft">來賓選完方案打卡後，App 會顯示 QR Code 和一組核銷碼。掃描 QR Code 或輸入核銷碼按「核銷入座」，後端會安排空位、開始計時 90 分鐘（核銷碼只能用一次）。</div></div>`
     + btn(sh.busy ? '核銷中…' : '核銷入座', 'seatRedeemSubmit', null, { ic: 'check', dis: sh.busy || !(sh.code || '').trim(), cls: 'seat-redeem-submit' });
   if (sh.last) {
     const x = sh.last, t0 = Date.parse(x.startedAt || ''), t1 = Date.parse(x.endsAt || '');
@@ -6677,7 +6677,7 @@ async function startTopupScan() {
 }
 const topupAmountOf = sh => (sh.amount ? parseInt(sh.amount, 10) : (sh.quick || null));
 function sheetShopTopup(sh) {
-  if (!LIVE) return sheetFrame({ title: '會員儲值', left: tb('取消', 'closeSheet'), cls: 'short', body: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>會員儲值要接後端才能用</b><span class="cap soft">客人的錢包資料在後端，本機模式沒有餘額資料。網址加上 ?api= 接後端再試。</span></div>`, 'p24') });
+  if (!LIVE) return sheetFrame({ title: '會員儲值', left: tb('取消', 'closeSheet'), cls: 'short', body: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>會員儲值要接後端才能用</b><span class="cap soft">錢包資料在後端，本機模式沒有餘額資料。網址加上 ?api= 接後端再試。</span></div>`, 'p24') });
   if (sh.step === 'done' && sh.result) {
     const r = sh.result;
     const body = `<div class="success" id="shop-topup-done"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">儲值完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">+${money(sh.doneAmount)}</div><div class="sub bold soft">${esc(r.name)}・會員 ${esc(memberNoText(r.memberCode))}・目前餘額 ${money(r.balance)}${r.duplicate ? '・這筆已經入帳過了，沒有重複入帳' : ''}</div></div>`
@@ -6695,7 +6695,7 @@ function sheetShopTopup(sh) {
     return sheetFrame({ title: '會員儲值', left: tb('取消', 'closeSheet'), cls: 'short', body });
   }
   let body = `<div class="row g8 wrap"><button class="cbtn ghost shop-topup-scan"${act('topupScan')}>${icon('camera', 16)}${sh.scan ? '停止掃描' : '掃會員 QR'}</button></div>${sh.scan ? '<video id="topup-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`;
-  body += `<div class="field"><label for="f-sheet-query">掃不到時，輸入客人電話或會員編號</label><div class="row g8"><span class="grow">${inp('sheet.query', { ph: '例如 0912345089', num: true, cls: 'num' })}</span>${btn(sh.busy ? '查詢中…' : '查詢', 'topupLookup', null, { ic: 'search', dis: sh.busy || !(sh.query || '').trim(), cls: 'shop-topup-lookup' })}</div></div>`;
+  body += `<div class="field"><label for="f-sheet-query">掃不到時，輸入電話或會員編號</label><div class="row g8"><span class="grow">${inp('sheet.query', { ph: '例如 0912345089', num: true, cls: 'num' })}</span>${btn(sh.busy ? '查詢中…' : '查詢', 'topupLookup', null, { ic: 'search', dis: sh.busy || !(sh.query || '').trim(), cls: 'shop-topup-lookup' })}</div></div>`;
   if (sh.candidates?.length > 1) body += `<div class="stack g8" id="topup-pick"><div class="cap bold soft">有 ${sh.candidates.length} 位符合，請點選本人：</div>${sh.candidates.map(m => `<button class="paybtn" style="--fg:var(--pink-deep)"${act('topupPick', m.memberCode)}>${icon('heart', 18)}${esc(m.name)}・${esc(memberNoText(m.memberCode))}・餘額 ${money(m.balance)}</button>`).join('')}</div>`;
   if (sh.error) body += `<div class="cap bold" style="color:var(--danger)">${esc(sh.error)}</div>`;
   return sheetFrame({ title: '會員儲值', left: tb('取消', 'closeSheet'), cls: 'short', body });
@@ -6721,13 +6721,13 @@ function sheetSeatPay(sh) {
   let body = card(`<div class="row g8 heavy sub soft">${icon('armchair', 16)}座位 ${sh.id}・${clockText(ss.startedAt)}～${clockText(ss.endsAt)}</div><div class="row g8 heavy sub soft">${icon('coins', 16)}幣別：台幣（NT$）</div>${lines}${HR}<div class="row"><b class="grow">應收</b><b class="num" id="seat-pay-total" style="font-size:34px;font-weight:900;color:var(--pink-deep)">${money(total)}</b></div>`);
   if (total > 0) {
     // 載具（2026-12-04，只記錄）：在選收款方式之前先刷／輸入；存進結帳紀錄，不即時開立電子發票。可略過。
-    body += `<div class="field"><label for="f-sheet-carrier">載具（選填，客人的手機條碼）</label><div class="row g8"><span class="grow">${inp('sheet.carrier', { ph: '例如 /AB12C+3', cls: carrierBad ? 'bad' : '' })}</span><button class="cbtn ghost seat-carrier-scan"${act('seatCarrierScan')}>${icon('camera', 16)}${sh.carrierScan ? '停止掃描' : '掃描載具'}</button></div>${sh.carrierScan ? '<video id="seat-carrier-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}${carrierBad ? '<div class="cap bold" style="color:var(--danger)">格式不對：要是「/」開頭加 7 碼（數字、大寫英文字母或 . + -）。</div>' : ''}</div>`;
+    body += `<div class="field"><label for="f-sheet-carrier">載具（選填，手機條碼）</label><div class="row g8"><span class="grow">${inp('sheet.carrier', { ph: '例如 /AB12C+3', cls: carrierBad ? 'bad' : '' })}</span><button class="cbtn ghost seat-carrier-scan"${act('seatCarrierScan')}>${icon('camera', 16)}${sh.carrierScan ? '停止掃描' : '掃描載具'}</button></div>${sh.carrierScan ? '<video id="seat-carrier-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}${carrierBad ? '<div class="cap bold" style="color:var(--danger)">格式不對：要是「/」開頭加 7 碼（數字、大寫英文字母或 . + -）。</div>' : ''}</div>`;
     body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${SEAT_PAY.map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" id="seat-pay-${k}" style="--fg:${PAY[k].fg}"${act('seatPayMethod', k)} aria-pressed="${sh.payment === k}">${payIcon(PAY[k])}${PAY[k].label}</button>`).join('')}</div></div>`;
     if (sh.payment === 'cash') {
       const given = parseInt(sh.cashGiven || '0', 10), change = given - total;
-      body += `<div class="field"><label for="f-sheet-cashGiven">客人給多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: '例如 1000（NT$）', num: true, cls: 'big num' })}${given > 0 ? `<b id="seat-change" style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${money(change)}` : `還差 ${money(-change)}`}</b>` : ''}</div>`;
+      body += `<div class="field"><label for="f-sheet-cashGiven">收到多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: '例如 1000（NT$）', num: true, cls: 'big num' })}${given > 0 ? `<b id="seat-change" style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${money(change)}` : `還差 ${money(-change)}`}</b>` : ''}</div>`;
     }
-    if (sh.payment === 'linePay') body += `<div class="stack g8"><b class="sub">請客人掃描 QR Code，並輸入相同金額付款。</b><div class="qr" id="seat-linepay-qr" role="img" aria-label="LINE Pay 收款 QR code">${qrSvg(LINE_PAY_URL)}<div class="sub heavy" style="text-align:center;margin-top:8px">${LINE_PAY_MERCHANT}</div></div><a class="btn secondary" style="text-decoration:none;--b:var(--line-pay)" href="${LINE_PAY_URL}" target="_blank" rel="noopener">${icon('arrow-up-right', 20, 2.6)}<span>開啟 LINE Pay 付款頁</span></a></div>`;
+    if (sh.payment === 'linePay') body += `<div class="stack g8"><b class="sub">請對方掃描 QR Code，並輸入相同金額付款。</b><div class="qr" id="seat-linepay-qr" role="img" aria-label="LINE Pay 收款 QR code">${qrSvg(LINE_PAY_URL)}<div class="sub heavy" style="text-align:center;margin-top:8px">${LINE_PAY_MERCHANT}</div></div><a class="btn secondary" style="text-decoration:none;--b:var(--line-pay)" href="${LINE_PAY_URL}" target="_blank" rel="noopener">${icon('arrow-up-right', 20, 2.6)}<span>開啟 LINE Pay 付款頁</span></a></div>`;
     // 2026-11-10：店鋪會員（選填），消費記在這位會員名下。現場通常問客人電話：輸入電話（完整號碼）或會員編號都可以
     body += seatMemberField(sh, 'seatMemberPick');
   }
@@ -6750,7 +6750,7 @@ function sheetMaidForm(sh) {
   let body = `<div class="field"><label for="f-sheet-form-name">名字</label>${inp('sheet.form.name', { ph: '例如 小雪' })}</div>`;
   body += `<div class="stack g8"><b class="sub">顏色（加購資料夾的底色）</b><div class="swatches">${PALETTE.map(h => `<button class="swatch-btn${f.colorHex === h ? ' on' : ''}" style="background:#${h};color:${readableInk(h)}"${act('maidColor', h)} aria-label="顏色 ${h}" aria-pressed="${f.colorHex === h}">${f.colorHex === h ? icon('check', 18, 3) : ''}</button>`).join('')}</div></div>`;
   body += `<div class="row g8"><div class="field grow"><label for="f-sheet-form-studentNo">學號</label>${inp('sheet.form.studentNo', { ph: '例如 07' })}</div><div class="field grow"><label for="f-sheet-form-joinedAt">到職日</label>${inp('sheet.form.joinedAt', { type: 'date' })}</div></div>`;
-  body += `<div class="stack g8"><b class="sub">公式照</b><div class="row g8">${f.photo ? `<img src="${esc(f.photo)}" alt="公式照" id="maid-photo-preview" style="width:72px;height:96px;object-fit:cover;border-radius:12px">` : `<div class="cap soft">還沒有公式照</div>`}<span class="grow"></span>${f.photoBusy ? '<span class="cap soft">上傳中…</span>' : `<label class="cbtn ghost filebtn">${icon('image', 16)}${f.photo ? '換一張' : '上傳'}<input type="file" accept="image/*" data-photos="maidPhoto"></label>`}${f.photo ? `<button class="cbtn ghost"${act('maidPhotoClear')}>移除</button>` : ''}</div><div class="cap soft">客人端、女僕端「我的資料」會顯示。</div></div>`;
+  body += `<div class="stack g8"><b class="sub">公式照</b><div class="row g8">${f.photo ? `<img src="${esc(f.photo)}" alt="公式照" id="maid-photo-preview" style="width:72px;height:96px;object-fit:cover;border-radius:12px">` : `<div class="cap soft">還沒有公式照</div>`}<span class="grow"></span>${f.photoBusy ? '<span class="cap soft">上傳中…</span>' : `<label class="cbtn ghost filebtn">${icon('image', 16)}${f.photo ? '換一張' : '上傳'}<input type="file" accept="image/*" data-photos="maidPhoto"></label>`}${f.photo ? `<button class="cbtn ghost"${act('maidPhotoClear')}>移除</button>` : ''}</div><div class="cap soft">學院 App、女僕端「我的資料」會顯示。</div></div>`;
   body += `<div class="field"><label for="f-sheet-form-coserID">Coser 帳號（排班用）</label>${inp('sheet.form.coserID', { ph: '例如 momo（有簽約當女僕的 Coser 帳號）' })}</div>`;
   // 2026-12-06 Yume 指示：名冊不顯示價目敘述，原「價格（台幣）」固定價列表整段移除（儲存仍照固定價帶入）
   if (sh.id) body += `<button class="switch" role="switch" id="maid-active" aria-checked="${f.active}"${act('maidActive')}><span class="stack" style="gap:2px;text-align:left"><b>在店裡（出現在座位加購）</b></span><span class="knob"></span></button>`;
@@ -6785,7 +6785,7 @@ function sheetPayment(sh) {
     let d = `${payOf(s).label}・${saleItems(s)} 件`;
     if (s.day !== today()) d += `・記在 ${dayText(s.day)}`; if (s.debtor) d += `・${s.debtor}`; if (s.memberID) d += `・會員 ${memberNoText(s.memberID)}`;
     const body = `<div class="success"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">收款完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total, s.currency)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
-    return sheetFrame({ title: '完成', body, footer: btn('下一位客人', 'closeSheet', null, { ic: 'arrow-right' }), cls: 'short' });
+    return sheetFrame({ title: '完成', body, footer: btn('下一位', 'closeSheet', null, { ic: 'arrow-right' }), cls: 'short' });
   }
   if (!U.cart.length) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('shopping-bag', '購物車是空的，回到結帳畫面選商品。'), cls: 'short' });
   const total = cartTotal(U.cart), owner = activeCheckoutCoser(), mc = isMemberCardOn(owner), cur = menuCurrency();
@@ -6793,7 +6793,7 @@ function sheetPayment(sh) {
   body += `<div class="stack g8"><b style="font-size:17px">收款方式</b><div class="paygrid">${['cash', 'transfer', 'linePay', 'jkoPay', 'credit'].map(k => `<button class="paybtn${sh.payment === k ? ' on' : ''}" style="--fg:${PAY[k].fg}"${act('payMethod', k)} aria-pressed="${sh.payment === k}">${payIcon(PAY[k])}${PAY[k].label}</button>`).join('')}</div></div>`;
   if (sh.payment === 'cash') {
     const given = parseInt(sh.cashGiven || '0', 10); const change = given - total;
-    body += `<div class="field"><label for="f-sheet-cashGiven">客人給多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: `例如 2000（${CUR[cur].symbol}）`, num: true, cls: 'big num' })}${given > 0 ? `<b style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${mmoney(change)}` : `還差 ${mmoney(-change)}`}</b>` : ''}</div>`;
+    body += `<div class="field"><label for="f-sheet-cashGiven">收到多少？（選填，幫你算找零）</label>${inp('sheet.cashGiven', { ph: `例如 2000（${CUR[cur].symbol}）`, num: true, cls: 'big num' })}${given > 0 ? `<b style="font-size:20px;color:${change >= 0 ? 'var(--green-deep)' : 'var(--danger)'}">${change >= 0 ? `找零 ${mmoney(change)}` : `還差 ${mmoney(-change)}`}</b>` : ''}</div>`;
   }
   if (sh.payment === 'credit') {
     // 賒帳（2026-12-05 在 Coser 販售重新啟用）：記欠款人，之後在自己的對帳「待收款項」登記收回
@@ -6802,7 +6802,7 @@ function sheetPayment(sh) {
   if (mc) {
     // 2026-11-10：輸入客人電話或店鋪會員編號（店鋪登記過的才行）；第一次在你這裡消費會自動加入你的會員
     const look = coserMemberLookup(U.cartMember, U.cartMemberPick);
-    body += `<div class="field"><label for="f-cartMember">會員（選填，輸入客人電話或會員編號）</label>${inp('cartMember', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' })}${coserMemberHint(look, owner, 'cartMemberPick')}</div>`;
+    body += `<div class="field"><label for="f-cartMember">會員（選填，輸入電話或會員編號）</label>${inp('cartMember', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' })}${coserMemberHint(look, owner, 'cartMemberPick')}</div>`;
   }
   const memberBad = mc && !['none', 'ok'].includes(coserMemberLookup(U.cartMember, U.cartMemberPick).st);
   body += btn(`確認收款 ${mmoney(total)}`, 'doCheckout', null, { ic: 'check', dis: memberBad }) + testNotice();
@@ -7020,7 +7020,7 @@ function sheetMember(sh) {
   const can = editing || (look.st === 'ok' && !exists);
   const field = editing ? `<div class="input num" style="display:flex;align-items:center;opacity:.6">${esc(memberNoText(sh.fanID))}</div>` : inp('sheet.fanID', { ph: '例如 0912345089', num: true, cls: look.st === 'bad' ? 'bad num' : 'num' });
   const hint = editing ? '' : exists ? `<div class="cap bold" style="color:var(--danger)">這位已經是你的會員了。</div>` : coserMemberHint(look, U.user.coserID, 'memberSheetPick');
-  const body = `<div class="field"><label for="f-sheet-fanID">${editing ? '會員編號' : '會員（輸入客人電話或會員編號，必填）'}</label>${field}${hint}${editing ? '' : `<div class="cap soft">客人要先在店裡登記會員。</div>`}</div><div class="field"><label for="f-sheet-nickname">暱稱（選填）</label>${inp('sheet.nickname', { ph: '例如 小雪' })}</div><div class="field"><label for="f-sheet-note">備註（選填）</label>${inp('sheet.note', { ph: '例如 喜歡芙莉蓮' })}</div>${btn(editing ? '儲存' : '新增會員', 'saveMember', null, { ic: 'check', dis: !can })}`;
+  const body = `<div class="field"><label for="f-sheet-fanID">${editing ? '會員編號' : '會員（輸入電話或會員編號，必填）'}</label>${field}${hint}${editing ? '' : `<div class="cap soft">要先在店裡登記會員。</div>`}</div><div class="field"><label for="f-sheet-nickname">暱稱（選填）</label>${inp('sheet.nickname', { ph: '例如 小雪' })}</div><div class="field"><label for="f-sheet-note">備註（選填）</label>${inp('sheet.note', { ph: '例如 喜歡芙莉蓮' })}</div>${btn(editing ? '儲存' : '新增會員', 'saveMember', null, { ic: 'check', dis: !can })}`;
   return sheetFrame({ title: editing ? '編輯會員' : '新增會員', left: tb('取消', 'closeSheet'), body, cls: 'short' });
 }
 
@@ -7617,7 +7617,7 @@ const A = {
     if (seatSession(id)) { U.sheet = { type: 'seat', id, step: 'menu', pay: null }; return; }
     // 已結帳、還沒離店（2026-12-04）：點了問要不要離店清除（也可以直接拖到門口）
     const lv = seatLeaving(id);
-    if (lv) { ask(`${id} 已結帳（${money(lv.total)}）`, '客人離店後，把他從座位圖清掉。也可以直接把他拖到門口。', [{ label: '離店（從座位圖清除）', run: () => perform(() => seatLeave(id, U.user), '已離店') }], '取消'); return; }
+    if (lv) { ask(`${id} 已結帳（${money(lv.total)}）`, '離店後把這個座位從座位圖清掉，也可以直接拖到門口。', [{ label: '離店（從座位圖清除）', run: () => perform(() => seatLeave(id, U.user), '已離店') }], '取消'); return; }
     U.sheet = { type: 'seatOpen', id, member: '', memberPick: null, plan: '200' };
   },
   // 2026-11-11：開桌（90 分鐘）＋客人的會員（選填）
