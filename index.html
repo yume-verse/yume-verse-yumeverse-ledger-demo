@@ -402,7 +402,6 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .qr svg{width:100%;height:auto;display:block}
 .success{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:20px 0}
 .success .mark{width:84px;height:84px;border-radius:28px;display:grid;place-items:center;color:#fff;background:var(--b,var(--green))}
-.success .mark.crest-mark{background:none;border-radius:0}
 .demo{display:flex;align-items:center;gap:12px;padding:12px;min-height:64px;border-radius:16px;background:var(--cream);width:100%;text-align:left}
 .demo:hover{background:var(--pink-pale)}
 .proto{border:1.5px dashed var(--pink-light);background:var(--pink-pale);border-radius:16px;padding:12px 14px;font-size:13px;color:var(--ink)}
@@ -2876,7 +2875,7 @@ const NOTION_SCHEMA = {
   // 店鋪・女僕（2026-11-05 在「App 資料（正式）」新建；照 NotionSchema.swift 的 shop）
   '女僕名冊': { id: '19f8d004-680b-4869-8c65-9fa70184ed2a', props: [['名字', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['狀態', 'select', ['在店裡', '停用']], ['顏色', 'text'], ['表演價格', 'number'], ['拍立得價格', 'number'], ['豪華照片組價格', 'number'], ['階級', 'select', ['實習女僕', '正式女僕', '客廳女僕', '女僕長', '貼身女僕']], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n']] },
   '店鋪每日錢箱': { id: '649b77a8-bb35-4fb0-a9b4-1efafcf7a392', props: [['日期文字', 'title'], ['日期', 'date'], ['起始現金', 'number'], ['收攤實點現金', 'number'], ['起始現金登記人', 'text'], ['清點登記人', 'text'], ['備註', 'text', null, 'n']] },
-  '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '街口支付', '賒帳', '儲值餘額', 'Apple Pay', 'Google Pay']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text'], ['載具', 'text']] },
+  '座位紀錄': { id: 'c7587ac4-70bf-41d5-b014-881a1ea8e079', props: [['座位紀錄編號', 'title'], ['座位', 'select', ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4']], ['狀態', 'select', ['使用中', '已結帳']], ['入座時間', 'date'], ['到期時間', 'date'], ['續座紀錄', 'text'], ['結帳時間', 'date'], ['離店時間', 'date'], ['營業日', 'date'], ['座位費', 'number'], ['合計', 'number'], ['收款方式', 'select', ['現金', '轉帳', 'LINE Pay', '街口支付', '賒帳', '儲值餘額', 'Apple Pay', 'Google Pay']], ['賒帳客人', 'text'], ['已收時間', 'date'], ['收回方式', 'select', ['現金', '轉帳', 'LINE Pay']], ['超時秒數', 'number'], ['入座帳號', 'text'], ['結帳帳號', 'text'], ['登記已收帳號', 'text'], ['備註', 'text', null, 'n'], ['加購明細', 'relation', null, 'n'], ['加購小計加總', 'rollup'], ['會員編號', 'text'], ['載具', 'text']] },
   '座位加購明細': { id: '8299663c-a1fa-469e-8c62-8d6085830815', props: [['明細', 'title'], ['座位紀錄', 'relation'], ['女僕', 'relation'], ['明細ID', 'text'], ['女僕ID', 'text'], ['女僕名字', 'text'], ['品項', 'select', ['拍立得（一般）・獨照', '拍立得（一般）・合照', '拍立得（數位）・獨照', '拍立得（數位）・合照', '畫盤', '施魔法', '拍立得（一般）', '拍立得（數位）', '表演', '拍立得', '豪華照片組', '送餐儀式']], ['單價', 'number'], ['數量', 'number'], ['小計', 'formula', null, 'r'], ['加購時間', 'date']] },
   // 女僕店排班、信用分（2026-11-06 新建；照 NotionSchema.swift 的 schedule）
   '排班申請': { id: '7d13abb3-488b-44c1-8c39-952f5328d962', props: [['申請ID', 'title'], ['女僕ID', 'text'], ['CoserID', 'text'], ['日期', 'date'], ['班別', 'select', ['早班', '中班', '晚班']], ['偏好', 'select', ['可上班', '優先希望']], ['提交時間', 'date'], ['提交帳號', 'text']] },
@@ -3226,9 +3225,9 @@ function shopToNotion() {
   out['店鋪每日錢箱'] = Object.values(b.cashBoxes || {}).sort((x, y) => cmp(x.day, y.day)).map(c => ({ '日期文字': c.day, '日期': c.day, '起始現金': c.opening ?? null, '收攤實點現金': c.actual ?? null, '起始現金登記人': c.openingRegistrar ?? null, '清點登記人': c.actualRegistrar ?? null }));
   const sessions = Object.values(b.sessions).sort((x, y) => x.startedAt - y.startedAt);
   out['座位紀錄'] = sessions.map(ss => ({ '座位紀錄編號': ss.id, '座位': ss.seatID, '狀態': '使用中', '入座時間': isoTime(ss.startedAt), '到期時間': isoTime(ss.endsAt), '續座紀錄': ext(ss.extensions),
-    '結帳時間': null, '營業日': null, '座位費': seatFee(ss), '合計': seatTotal(ss), '收款方式': null, '賒帳客人': null, '已收時間': null, '收回方式': null, '超時秒數': null, '入座帳號': ss.openedBy, '結帳帳號': null, '登記已收帳號': null, '會員編號': ss.memberID || null, '載具': null }))
+    '結帳時間': null, '離店時間': null, '營業日': null, '座位費': seatFee(ss), '合計': seatTotal(ss), '收款方式': null, '賒帳客人': null, '已收時間': null, '收回方式': null, '超時秒數': null, '入座帳號': ss.openedBy, '結帳帳號': null, '登記已收帳號': null, '會員編號': ss.memberID || null, '載具': null }))
     .concat(b.history.map(r => ({ '座位紀錄編號': r.id, '座位': r.seatID, '狀態': '已結帳', '入座時間': isoTime(r.startedAt), '到期時間': isoTime(r.endsAt), '續座紀錄': ext(r.extensions),
-      '結帳時間': isoTime(r.closedAt), '營業日': scDay(r), '座位費': r.seatFee ?? 0, '合計': r.total, '收款方式': r.paidVia || pay(r.payment), '賒帳客人': r.debtor || null, '已收時間': isoTime(r.settledAt ?? null), '收回方式': pay(r.settledPayment),
+      '結帳時間': isoTime(r.closedAt), '離店時間': isoTime(r.departedAt ?? null), '營業日': scDay(r), '座位費': r.seatFee ?? 0, '合計': r.total, '收款方式': r.paidVia || pay(r.payment), '賒帳客人': r.debtor || null, '已收時間': isoTime(r.settledAt ?? null), '收回方式': pay(r.settledPayment),
       '超時秒數': r.overtimeSeconds, '入座帳號': r.openedBy ?? null, '結帳帳號': r.closedBy, '登記已收帳號': r.settledBy || null, '會員編號': r.memberID || null, '載具': r.carrier || null })));
   const line = (a, recordID) => ({ '明細': `${a.maidName}・${a.name}`, '座位紀錄': [recordID], '女僕': [a.maidID], '明細ID': a.id, '女僕ID': a.maidID, '女僕名字': a.maidName,
     '品項': kindLabel(a.kind), '單價': a.unitPrice, '數量': a.quantity, '加購時間': isoTime(a.addedAt) });
@@ -3274,7 +3273,7 @@ function shopFromNotion(T) {
     history.push({ ...base, closedAt: parseTime(r['結帳時間']) ?? base.endsAt, seatFee: fee, total: r['合計'] ?? fee + addTotal, payment: payKey(r['收款方式']),
       // 自助買單（2b）的收款方式（儲值餘額／Apple Pay／Google Pay）對不到 PAY：原文留 paidVia，寫回不洗掉（2026-12-04）
       paidVia: payKey(r['收款方式']) ? null : trimOrNull(r['收款方式']), debtor: trimOrNull(r['賒帳客人']),
-      overtimeSeconds: r['超時秒數'] ?? 0, closedBy: r['結帳帳號'] || null, settledAt: parseTime(r['已收時間']), settledPayment: payKey(r['收回方式']), settledBy: r['登記已收帳號'] || null,
+      overtimeSeconds: r['超時秒數'] ?? 0, closedBy: r['結帳帳號'] || null, departedAt: parseTime(r['離店時間']), settledAt: parseTime(r['已收時間']), settledPayment: payKey(r['收回方式']), settledBy: r['登記已收帳號'] || null,
       memberID: normalizeMemberNo(r['會員編號']) || null, carrier: trimOrNull(r['載具']) });
   }
   history.sort((a, b) => a.closedAt - b.closedAt);
@@ -3300,6 +3299,7 @@ function rebuildLeavingFromHistory(sessions, history, now = Date.now()) {
     if (new Date(rec.closedAt).toDateString() !== new Date(now).toDateString()) continue;
     if (now > Math.max(rec.endsAt, rec.closedAt) + 30 * 60 * 1000) continue;
     if (sessions[rec.seatID]) continue;
+    if (rec.departedAt) continue; // 後端已標離店（別台清的座）——跨裝置以這欄為準（2026-12-06，缺口 G7）
     if (departed.has(rec.id)) continue;
     if (leaving[rec.seatID] && leaving[rec.seatID].closedAt >= rec.closedAt) continue;
     leaving[rec.seatID] = rec;
@@ -4335,7 +4335,7 @@ function seatMove(from, to, user) {
 /** 離店清除（2026-12-04，拖到門口）：把已結帳的客人從座位圖拿掉。結帳紀錄已經在 history（寫回去了），這裡只清畫面狀態 */
 function seatLeave(id, user) {
   seatCheck(id, user);
-  const rec = seatLeaving(id); if (rec) markDeparted(rec.id); // 記下來：之後 reload 重建待離店磚時不要把這筆補回來
+  const rec = seatLeaving(id); if (rec) { markDeparted(rec.id); rec.departedAt = Date.now(); } // 標 departedAt 讓 LIVE 寫回「離店時間」跨裝置一致（2026-12-06，缺口 G7）；markDeparted 保留作寫回前即時排除
   if (seatBoard().leaving) delete seatBoard().leaving[id];
 }
 // ===== 女僕店排班、信用分（照 MaidSchedule.swift，2026-11-06 第一階段） =====
@@ -4554,9 +4554,6 @@ Object.assign(ICONS, {
   'wifi-off': '<line x1="2" x2="22" y1="2" y2="22" /> <path d="M8.5 16.5a5 5 0 0 1 7 0" /> <path d="M2 8.82a15 15 0 0 1 4.17-2.65" /> <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" /> <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" /> <path d="M5 13a10 10 0 0 1 5.24-2.76" /> <line x1="12" x2="12.01" y1="20" y2="20" />'
 });
 const icon = (n, s = 20, sw = 2.2) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
-// 成功回饋統一圖示：簡化版校徽圓章（與客人端 success-crest／記帳端 SuccessCrest 同圖稿，2026-12-06 Yume 定案）
-const CREST_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="64" cy="64" r="64" fill="#EAC77A"/><circle cx="64" cy="64" r="60.5" fill="#293958"/><g fill="#EAC77A"><path d="M49 15l9.1 4.8L64 9l5.9 10.8L79 15l-3.8 9.1H52.8z"/><path id="monogram-s" d="M80.6 28.8v14.5h-2.2C75.8 36 70.6 31.5 64 31.5c-6 0-10 3.8-10 8.2 0 4.9 4.7 7.8 13.6 13.3 10.8 6.5 15.6 12.4 15.6 19.4 0 8.7-8.5 14.4-18.3 14.4-5.4 0-9.5-1.5-13.3-3-2.6-1-4.1-.6-6.1 1.8H44l1.9-15.1h2.4c3.2 7.5 8.9 12.3 15.6 12.3 5 0 8.1-3.6 8.1-8.1 0-5.2-3.4-8.1-11.8-13.2-11-6.6-17-12-17-19.1 0-9.2 8.9-14.8 20.8-14.8 5.1 0 8.2 1.1 11.7 2.3 1.9.6 3.1.3 4.3-1.1z"/><path d="M65.8 50.4c11.5-4.3 21.4-5.5 23.2-1.7 2.5 5.4-14.6 14.5-30.7 19-13.1 3.7-22.1 3.1-22.7-1.8-.5-3.4 5.5-8.1 14.3-11.6-7.3 4.7-11.4 8-10.8 10.3 1 3.4 11.1 2.3 23.7-1.7 14.5-4.6 23.4-10 22.3-13-1.1-2.7-10.3-2-19.3.5z"/></g><defs><g id="flower-spray"><path d="M26.7 92c-9.1-9.6-14.6-22.7-12.1-36.4 1.6-8.7 5.5-15.7 10.9-16.7 2.9-.5 4.7 1.2 4.8 4.6M14 63.4c.9-4.5 4.1-7.3 7.2-6.7 2 .4 3.1 1.8 3.3 3.8" fill="none" stroke="#EAC77A" stroke-width="2.15" stroke-linecap="round"/><path d="M28.2 95c-7.3-3.9-13-8.4-17-16.6 4 .5 8.5 3.4 11.7 8.6-.4-5.3 2.6-9.2 8.2-10.4-3.3 5.1-4.4 11.5-2.9 18.4z" fill="#EAC77A"/><g fill="#FFF5D9"><path d="M30.1 43.1c2.8 0 4.8 2.2 5.1 4.9.1 1 .6 2 1.5 2.9-1.2 1.6-2.8 1.9-4.2.8-1 2.1-3.4 2.8-4.9.1-1.4 1.1-3.1 1-4.3-.5 1.2-1.2 1.6-2.1 1.8-3.6.5-2.7 2.3-4.6 5-4.6z"/><path d="M24.7 60.2c2.8 0 4.8 2.1 5.1 5.1.1 1.1.6 2 1.6 2.9-1.2 1.5-2.9 1.8-4.3.7-1.1 2.1-3.4 2.8-4.9.1-1.4 1.1-3.1 1-4.3-.5 1.2-1.2 1.6-2.1 1.8-3.6.5-2.8 2.3-4.7 5-4.7z"/></g></g></defs><use href="#flower-spray"/><use href="#flower-spray" transform="translate(128 0) scale(-1 1)"/><g fill="#FFF5D9"><path d="M39.1 89.6c9-2.7 18.9-1.3 24.3 5.1v9.3c-7.7-5.5-18.3-6.6-30.3-2.3z"/><path d="M88.9 89.6c-9-2.7-18.9-1.3-24.3 5.1v9.3c7.7-5.5 18.3-6.6 30.3-2.3z"/></g><g fill="#EAC77A"><path d="M59.9 107.2c-7.2-4.6-13.8-6.1-14.1-1.3l.2 4.2c.1 1.3.8 1.7 2.1 1.6l11.8-1.1zm8.2 0c7.2-4.6 13.8-6.1 14.1-1.3l-.2 4.2c-.1 1.3-.8 1.7-2.1 1.6l-11.8-1.1zM59.9 111.8l-5.5 7.2-1.5-2.7-3.4-.9 5.4-3.1zm8.2 0l5.5 7.2 1.5-2.7 3.4-.9-5.4-3.1z"/><rect x="60.8" y="106.3" width="6.4" height="5.9" rx="2"/></g></g></svg>`;
-const crestIcon = (size = 24) => CREST_SVG.replace('<svg ', `<svg width="${size}" height="${size}" style="display:block" aria-hidden="true" `);
 const act = (a, p, q) => ` data-a="${a}"${p != null ? ` data-p="${esc(p)}"` : ''}${q != null ? ` data-q="${esc(q)}"` : ''}`;
 const card = (inner, cls = '') => `<section class="card ${cls}">${inner}</section>`;
 const stitle = (t, count, tint) => `<div class="stitle"${tint ? ` style="--t:${tint}"` : ''}><span>${esc(t)}</span>${count != null ? `<span class="count${count > 0 ? '' : ' zero'}">${count}</span>` : ''}</div>`;
@@ -5391,7 +5388,7 @@ function viewRedeem() {
     </div>`);
   if (r.last) {
     const x = r.last, ok = x.result === 'redeemed';
-    html += card(`<div class="row g8" id="redeem-result"><span style="color:${ok ? 'var(--green-deep)' : 'var(--danger)'}">${ok ? crestIcon(28) : icon('circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.name ? `<span class="cap soft">${esc(x.name)}・${esc(x.memberName || '')}</span>` : ''}${x.redeemedAt ? `<span class="cap soft">兌換時間 ${esc(timeText(Date.parse(x.redeemedAt)))}</span>` : ''}</div></div>`);
+    html += card(`<div class="row g8" id="redeem-result"><span style="color:${ok ? 'var(--green-deep)' : 'var(--danger)'}">${icon(ok ? 'circle-check' : 'circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.name ? `<span class="cap soft">${esc(x.name)}・${esc(x.memberName || '')}</span>` : ''}${x.redeemedAt ? `<span class="cap soft">兌換時間 ${esc(timeText(Date.parse(x.redeemedAt)))}</span>` : ''}</div></div>`);
   }
   return { title: '兌換道具', html, cls: 'narrowcol' };
 }
@@ -6650,7 +6647,7 @@ function sheetSeatRedeem(sh) {
     + btn(sh.busy ? '核銷中…' : '核銷入座', 'seatRedeemSubmit', null, { ic: 'check', dis: sh.busy || !(sh.code || '').trim(), cls: 'seat-redeem-submit' });
   if (sh.last) {
     const x = sh.last, t0 = Date.parse(x.startedAt || ''), t1 = Date.parse(x.endsAt || '');
-    body += card(`<div class="row g8" id="seat-redeem-result"><span style="color:${x.ok ? 'var(--green-deep)' : 'var(--danger)'}">${x.ok ? crestIcon(28) : icon('circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.ok ? `<span class="cap soft">座位 ${esc(x.seatId || '')}・${esc(x.plan || '')} 方案・會員 ${esc(x.memberCode || '')}</span>${isFinite(t0) && isFinite(t1) ? `<span class="cap soft">入座 ${clockText(t0)}・結束 ${clockText(t1)}</span>` : ''}` : ''}</div></div>`);
+    body += card(`<div class="row g8" id="seat-redeem-result"><span style="color:${x.ok ? 'var(--green-deep)' : 'var(--danger)'}">${icon(x.ok ? 'circle-check' : 'circle-x', 28)}</span><div class="grow stack" style="gap:2px"><b>${esc(x.message)}</b>${x.ok ? `<span class="cap soft">座位 ${esc(x.seatId || '')}・${esc(x.plan || '')} 方案・會員 ${esc(x.memberCode || '')}</span>${isFinite(t0) && isFinite(t1) ? `<span class="cap soft">入座 ${clockText(t0)}・結束 ${clockText(t1)}</span>` : ''}` : ''}</div></div>`);
   }
   return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
@@ -6663,7 +6660,7 @@ function sheetMaidScan(sh) {
     ${sh.scanning ? '<video id="maid-scan-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
     <div class="cap soft">${targeted ? `掃 ${esc(sh.expectName)} 本人的女僕碼或輸入她的女僕ID：還沒報到就報到、已報到就下班。不是本人的碼會被擋下。` : '掃女僕的女僕碼或輸入女僕ID：還沒報到就幫她報到、已報到就幫她下班。'}</div></div>`
     + btn('打卡', 'maidScanSubmit', null, { ic: 'check', dis: !(sh.code || '').trim(), cls: 'maid-scan-submit' });
-  if (sh.last) body += card(`<div class="row g8" id="maid-scan-result"><span>${crestIcon(28)}</span><b>${esc(sh.last)}</b></div>`);
+  if (sh.last) body += card(`<div class="row g8" id="maid-scan-result"><span style="color:var(--green-deep)">${icon('circle-check', 28)}</span><b>${esc(sh.last)}</b></div>`);
   return sheetFrame({ title: targeted ? `${sh.expectName} 打卡` : '女僕打卡', left: sh.back ? tb('返回', 'backSlotView') : tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
 let maidScanStream = null;
@@ -6829,7 +6826,7 @@ function sheetSeatPay(sh) {
     const r = sh.finished, n = r.addOns.reduce((k, a) => k + a.quantity, 0);
     let d = `座位 ${r.seatID}`; if (r.payment) d += `・${PAY[r.payment].label}`; if (n) d += `・加購 ${n} 件`; if (r.debtor) d += `・${r.debtor}`; if (r.memberID) d += `・會員 ${memberNoText(r.memberID)}`; if (r.carrier) d += `・載具 ${r.carrier}`;
     const title = r.total === 0 ? '結帳完成' : '收款完成';
-    const body = `<div class="success" id="seat-pay-done"><span class="mark crest-mark">${crestIcon(84)}</span><div class="t-big" style="font-size:28px">${title}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(r.total)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
+    const body = `<div class="success" id="seat-pay-done"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">${title}</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(r.total)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
     return sheetFrame({ title: '完成', body, footer: btn('完成', 'closeSheet', null, { ic: 'arrow-right', cls: 'seat-pay-finish' }), cls: 'short' });
   }
   const ss = seatSession(sh.id);
@@ -6904,7 +6901,7 @@ function sheetPayment(sh) {
     const s = sh.finished;
     let d = `${payOf(s).label}・${saleItems(s)} 件`;
     if (s.day !== today()) d += `・記在 ${dayText(s.day)}`; if (s.debtor) d += `・${s.debtor}`; if (s.memberID) d += `・會員 ${memberNoText(s.memberID)}`;
-    const body = `<div class="success"><span class="mark crest-mark">${crestIcon(84)}</span><div class="t-big" style="font-size:28px">收款完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total, s.currency)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
+    const body = `<div class="success"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">收款完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">${money(s.total, s.currency)}</div><div class="sub bold soft">${esc(d)}</div></div>`;
     return sheetFrame({ title: '完成', body, footer: btn('下一位客人', 'closeSheet', null, { ic: 'arrow-right' }), cls: 'short' });
   }
   if (!U.cart.length) return sheetFrame({ title: '收款', left: tb('返回', 'closeSheet'), body: empty('shopping-bag', '購物車是空的，回到結帳畫面選商品。'), cls: 'short' });
@@ -7036,7 +7033,7 @@ function venueInfo(b) {
 function sheetVenue(sh) {
   if (sh.done) {
     const b = venueBooking(sh.done);
-    const body = `<div class="success" style="padding-bottom:0"><span class="mark crest-mark">${crestIcon(84)}</span><div class="t-big" style="font-size:28px">預約成功</div></div>` + venueInfo(b);
+    const body = `<div class="success" style="padding-bottom:0"><span class="mark">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">預約成功</div></div>` + venueInfo(b);
     return sheetFrame({ title: '預約成功', body, footer: btn('完成', 'closeSheet', null, { ic: 'check' }) });
   }
   // 日期用月曆（3 個月內），藍點＝選的場地那天已經有人預約（2026-10-22）
@@ -7149,7 +7146,7 @@ function sheetFeedback(sh) {
   const where = U.user ? `${currentContent().title}・${U.user.displayName}` : '登入畫面';
   let body = `<div class="sub soft">哪裡不好用、看不懂、或壞掉了，都可以寫下來。會一起記下你現在在哪個畫面。</div><div class="row g8 cap bold soft">${icon('info', 14)}目前畫面：${esc(where)}</div>${inp('sheet.text', { ph: '例如：記帳時找不到某個商品', area: true })}`;
   if (sh.error) body += `<div class="row g8 bold sub" style="color:var(--danger);align-items:flex-start">${icon('circle-x', 18)}<span>${esc(sh.error)}</span></div>`;
-  if (sh.sent) body += `<div class="row g8 bold sub" style="color:var(--green-deep)">${crestIcon(18)}已送出，謝謝！</div>`;
+  if (sh.sent) body += `<div class="row g8 bold sub" style="color:var(--green-deep)">${icon('circle-check', 18)}已送出，謝謝！</div>`;
   body += btn(sh.sending ? '送出中…' : '送出意見', 'sendFeedback', null, { ic: 'message-square-text', dis: sh.sending || !sh.text.trim() });
   if (FB.items.length) body += card(stitle('大家的意見', FB.items.length) + FB.items.map(f => `<div class="fb-item"><p class="sub">${esc(f.text)}</p><span class="cap soft">${esc([f.screen, f.at ? timeText(Date.parse(f.at)) : ''].filter(Boolean).join('・'))}</span></div>`).join(''));
   return sheetFrame({ title: '意見回饋', left: tb('關閉', 'closeSheet'), body });
@@ -8496,7 +8493,7 @@ function render() {
   const flip = captureTiles();
   if (U.user) { liveMaidTick(); maidAutoPrompt(); }
   const html = (U.user ? viewShell() : viewLogin()) + (U.sheet ? viewSheet() : '') + (U.confirm ? viewConfirm() : '')
-    + (U.toast ? `<div class="toast t-${U.toast.kind}" id="toast-${U.toast.id}" role="status"${act('toastClose')}>${U.toast.kind === 'success' ? crestIcon(22) : icon(U.toast.kind === 'failure' ? 'circle-x' : 'info', 22, 2.4)}<span>${esc(U.toast.text)}</span></div>` : '');
+    + (U.toast ? `<div class="toast t-${U.toast.kind}" id="toast-${U.toast.id}" role="status"${act('toastClose')}>${icon(U.toast.kind === 'success' ? 'circle-check' : U.toast.kind === 'failure' ? 'circle-x' : 'info', 22, 2.4)}<span>${esc(U.toast.text)}</span></div>` : '');
   if (window.morphdom) {
     morphdom(APP, `<div id="app">${html}</div>`, {
       onBeforeElUpdated(from, to) {
