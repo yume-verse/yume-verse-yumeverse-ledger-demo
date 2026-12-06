@@ -6224,7 +6224,9 @@ function viewMsHome() {
   const todos = LIVE ? (LMx()?.todos || { seats: [], services: [] }) : localMaidTodos(m.id);
   const todoCard = (id, title, ic, rows) => rows.length ? card(stitle(title, rows.length) + rows.join(HR), id) : '';
   html += todoCard('todo-shop', '店內', 'armchair', todos.seats.map(x => `<div class="row" id="todo-seat-${esc(x.seatRecordID)}"><span style="color:var(--orange-deep)">${icon('armchair', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>座位 ${esc(x.seat)} 即將到期</b><span class="cap soft">${esc(x.name)}・剩 ${x.minsLeft} 分鐘，請準備結帳</span></span></div>`));
-  html += todoCard('todo-services', '互動', 'sparkles', todos.services.map(x => `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${esc(x.label)}</b><span class="cap soft">${esc(x.name)}・${esc(timeText(Date.parse(x.at) || now))}</span></span></div>`));
+  html += todoCard('todo-services', '互動', 'sparkles', todos.services.map(x => x.kind === 'interact'
+    ? `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act('maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${esc(x.label)}</b><span class="cap soft">${esc(x.name)}・${esc(timeText(Date.parse(x.at) || now))}</span></span><span class="cbtn">完成</span></button>`
+    : `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${esc(x.label)}</b><span class="cap soft">${esc(x.name)}・${esc(timeText(Date.parse(x.at) || now))}</span></span></div>`));
   html += todoCard('todo-letters-card', '書信', 'mail', [
     ...(lets.length ? [`<button class="row" style="width:100%;min-height:48px" id="todo-letters"${act('jump', 'mMsg')}><span style="color:var(--pink-deep)">${icon('mail', 18)}</span><b class="grow" style="text-align:left">待回信 ${lets.length} 封（書信一定要回）</b>${icon('chevron-right', 16, 3)}</button>`] : []),
     ...(unread.length ? [`<button class="row" style="width:100%;min-height:48px" id="todo-messages"${act('maidMsgTabJump')}><span style="color:var(--ink-soft)">${icon('message-square-text', 18)}</span><b class="grow" style="text-align:left">付費訊息未讀 ${unread.length} 則（可以不回）</b>${icon('chevron-right', 16, 3)}</button>`] : [])
@@ -8288,6 +8290,7 @@ const LIVE_MAID_ACTIONS = {
     const on = !maidMenuHas(itemID), item = menuItemName(itemID);
     liveMaidCall('/link/maid/interact-menu', { item, on }, on ? '已放進你的清單' : '已移出你的清單');
   },
+  maidInteractDone(id) { liveMaidCall('/link/maid/interact-done', { orderId: id }, '專屬互動已完成'); },
   maidLetterDone(id) { liveMaidCall('/link/maid/letter-reply', { letterId: id }, () => `已回信，蓋${stampText(msLetter(id)?.stamp ?? 0)}`, () => { U.sheet = null; }); },
   openMaidMsg(id) { U.sheet = { type: 'maidMsg', id, reply: '' }; if (!msMsg(id)?.read) liveMaidCall('/link/maid/messages-read', {}); },
   maidMsgReply(id) { liveMaidCall('/link/maid/message-reply', { messageId: id, text: U.sheet.reply }, '已送出回覆', () => { U.sheet = null; }); },
