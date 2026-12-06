@@ -2922,160 +2922,26 @@ const ACCOUNTS = [
   // 2026-11-02 新增：女僕管理帳號（功能待補充）、店鋪管理帳號（先只有座位圖）
   { id: 'maid', displayName: '女僕管理帳號', role: 'maidManager', coserID: null, email: null, password: 'yume2026', hint: '店裡營業額、收銀對帳、女僕名冊' },
   { id: 'shop', displayName: '店鋪管理帳號', role: 'shopManager', coserID: null, email: null, password: 'yume2026', hint: '店鋪座位圖：入座計時、加購、續座、結帳' },
-  { id: 'cocoa', displayName: 'ここあ COCOA', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', maidAccount: true, hint: '記帳、管理自己的商品與庫存、預約服裝和場地' },
-  { id: 'momo', displayName: '小桃', role: 'coser', coserID: 'momo', email: null, password: 'demo2026', maidAccount: true, hint: '有 6 項商品' },
-  { id: 'maid.000', displayName: '巧巧（女僕）', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', maidAccount: true, hint: '巧巧的專屬女僕帳號（雙帳號示範）' },
-  { id: 'coser.000', displayName: '巧巧', role: 'coser', coserID: 'cocoa', email: null, password: 'demo2026', hint: '巧巧的 Coser 帳號（雙帳號示範）' }
 ];
 const NOTION_SEED = {
-  // ここあ照 Notion 名冊；小桃、阿凜是測試 Coser
-  'Coser 名冊': [
-    { 'Cos名': 'ここあ', 'CoserID': 'cocoa', '短名': 'ここあ', '頭像字': 'こ', '頭像色': 'E8477F', '狀態': '合作中', '會員卡': false },
-    { 'Cos名': '小桃', 'CoserID': 'momo', '短名': '小桃', '頭像字': '桃', '頭像色': 'F3A23F', '狀態': '合作中', '會員卡': false },
-    { 'Cos名': '阿凜', 'CoserID': 'rin', '短名': '阿凜', '頭像字': '凜', '頭像色': '79B0DC', '狀態': '合作中', '會員卡': false }
-  ],
-  // Y-5 COS服拍賣 42 件（2026-10-27 讀出）；已售出（不可借）的 15 件不會出現在 App 裡；已售出服裝的備註不抄
-  'Y-5 COS服拍賣': [
-    { 'COS服編號': "C-1", '作品名稱': "文豪野犬", '角色名稱': "與謝野晶子", '廠家尺寸': "uwowo M號", '細項': "白色上衣+黑裙+頭飾+領帶(無黑襪/手套)", '保存位置': "A", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-2", '作品名稱': "月刊少女", '角色名稱': "佐倉千代", '廠家尺寸': "M", '細項': "外套+裙子+領結+頭飾(無襯衣)", '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-3", '作品名稱': "我的英雄學院", '角色名稱': "高校制服(女)", '廠家尺寸': "女M", '細項': "外套+襯衣(無領帶/裙子)", '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-4", '作品名稱': "我的英雄學院", '角色名稱': "高校體育服(女)", '廠家尺寸': "M", '細項': "上衣+褲子", '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-5", '作品名稱': "偽物語", '角色名稱': "阿良良木火憐", '廠家尺寸': "M", '細項': "上衣+褲子+背心+襪子", '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-6", '作品名稱': "食戟之靈", '角色名稱': "薙切繪里奈", '廠家尺寸': "M", '細項': "裙子+外套+領結(無襯衣)", '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-7", '作品名稱': "疾走少年", '角色名稱': "外套", '廠家尺寸': "M", '細項': "外套", '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-8", '作品名稱': "Love Live!", '角色名稱': "真姬 未覺醒 日常服", '廠家尺寸': null, '細項': null, '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-9", '作品名稱': "Love Live!", '角色名稱': "真姬 約會服", '廠家尺寸': null, '細項': null, '保存位置': "A", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-10", '作品名稱': "鏈鋸人", '角色名稱': "蕾潔", '廠家尺寸': "M", '細項': "上衣+短褲+頸飾(缺蝴蝶結/過攜襪)", '保存位置': "B", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-11", '作品名稱': "貓娘學院", '角色名稱': "巧克力 賽車服", '廠家尺寸': "XL", '細項': "大全套(含假髮+獸耳)", '保存位置': "B", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-12", '作品名稱': "獵魔女團", '角色名稱': "佐依", '廠家尺寸': "M", '細項': "鞋碼37\n大全套(含假髮+道具+鞋子)", '保存位置': "B", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-13", '作品名稱': "魔法少女小圓", '角色名稱': "小圓", '廠家尺寸': "S", '細項': "COS服(不含裙撐、鞋、假髮)", '保存位置': "B", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-14", '作品名稱': "碧藍航線", '角色名稱': "雅努斯 萬聖節", '廠家尺寸': "M", '細項': "COS服+假髮 (缺頸部蝴蝶結)", '保存位置': "B", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-15", '作品名稱': "鳴潮", '角色名稱': "琳奈", '廠家尺寸': "M\n38碼", '細項': null, '保存位置': "巧巧", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-16", '作品名稱': "Love Live!", '角色名稱': "東條希 睡美人", '廠家尺寸': "M", '細項': "COS服+襪子", '保存位置': "B", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-17", '作品名稱': null, '角色名稱': "萬用女僕裝", '廠家尺寸': "M", '細項': "COS服", '保存位置': "C", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-18", '作品名稱': "Love Live!", '角色名稱': "小鳥警察", '廠家尺寸': "M", '細項': "服裝(缺帽子)", '保存位置': "C", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-19", '作品名稱': "式守同學不只可愛而已", '角色名稱': "式守", '廠家尺寸': "M", '細項': "毛衣-+假髮", '保存位置': "C", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-20", '作品名稱': "初音旋律ICOS絕版", '角色名稱': "初音", '廠家尺寸': "S-M", '細項': "COS服+耳罩", '保存位置': "C", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-21", '作品名稱': "初音 湯咖哩", '角色名稱': "初音", '廠家尺寸': "M", '細項': "COS服+假髮", '保存位置': "C", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-22", '作品名稱': "小林家龍女僕", '角色名稱': "托爾", '廠家尺寸': "M", '細項': "COS服+假髮(缺手套+尾巴)", '保存位置': "D", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-23", '作品名稱': "刀劍亂舞", '角色名稱': "螢丸", '廠家尺寸': "M", '細項': "COS服", '保存位置': "D", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-24", '作品名稱': "陰陽師", '角色名稱': "雪女", '廠家尺寸': "M", '細項': "COS服(有雪女-1、雪女-2、雪女-3)", '保存位置': "D", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-25", '作品名稱': "文豪野犬", '角色名稱': "泉鏡花", '廠家尺寸': "M", '細項': "COS服", '保存位置': "D", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-26", '作品名稱': "食戟之靈", '角色名稱': "幸平創真", '廠家尺寸': "M", '細項': "COS服+假髮", '保存位置': "D", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-27", '作品名稱': "刀劍亂舞", '角色名稱': "安定", '廠家尺寸': "M", '細項': "COS服", '保存位置': "E", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-28", '作品名稱': "終結的熾天使", '角色名稱': "克魯魯", '廠家尺寸': "S-M", '細項': "COS服", '保存位置': "E", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-29", '作品名稱': "咒術迴戰", '角色名稱': "真希", '廠家尺寸': "M", '細項': "COS服", '保存位置': "E", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-30", '作品名稱': null, '角色名稱': "初音 青花瓷", '廠家尺寸': "M", '細項': "COS服", '保存位置': "E", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-31", '作品名稱': "咒術迴戰", '角色名稱': "狗卷", '廠家尺寸': "M", '細項': "COS服+假髮", '保存位置': "E", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-32", '作品名稱': "工作細胞", '角色名稱': "紅血球", '廠家尺寸': "M", '細項': "COS服+假髮\n(缺黑色上衣)", '保存位置': "E", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-33", '作品名稱': null, '角色名稱': "萬用女僕裝", '廠家尺寸': "M(偏小)", '細項': "服裝", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-34", '作品名稱': null, '角色名稱': "U家 戰鬥女僕04", '廠家尺寸': "悠窩窩M", '細項': "服裝+道具", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-35", '作品名稱': "FGO", '角色名稱': "酒吞同人旗袍", '廠家尺寸': "M", '細項': "服裝+道具", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-36", '作品名稱': "刀劍亂舞", '角色名稱': "三佬切國廣", '廠家尺寸': "男S", '細項': "COS服(無襯衣+披風)", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-37", '作品名稱': "Love Live!", '角色名稱': "東條希 輝葉城", '廠家尺寸': "M", '細項': "COS服", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-    { 'COS服編號': "C-38", '作品名稱': "我們真的學不來", '角色名稱': "桐須真冬", '廠家尺寸': "M", '細項': "COS服", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-39", '作品名稱': "我們真的學不來", '角色名稱': "緒方理朱", '廠家尺寸': "M", '細項': "COS服", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-40", '作品名稱': "排球少年", '角色名稱': "孤爪研磨", '廠家尺寸': "L", '細項': "COS服+假髮", '保存位置': "F", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-41", '作品名稱': "陰陽師", '角色名稱': "鬼女紅葉", '廠家尺寸': "M", '細項': "COS服", '保存位置': "G", '借用狀態': "已售出（不可借）", '暫停借用': false, '暫停原因': null, '圖片': 1 },
-    { 'COS服編號': "C-42", '作品名稱': "名偵探光之美少女", '角色名稱': "森亞露露卡", '廠家尺寸': "漫飆旗艦店 L碼／假髮 秀琴家均碼", '細項': "COS服 + 造型假髮（不含法杖、鞋子）全新未拆", '保存位置': "待確認", '借用狀態': "可借用", '暫停借用': false, '暫停原因': null, '圖片': 0 },
-  ],
-  '作品・角色': [
-    { '名稱': '崩壞：星穹鐵道・花火', '系列ID': 'hanabi', '作品': '崩壞：星穹鐵道', '角色': '花火', 'CoserID': 'cocoa', '底色': 'C65353' },
-    { '名稱': '葬送的芙莉蓮・芙莉蓮', '系列ID': 'frieren', '作品': '葬送的芙莉蓮', '角色': '芙莉蓮', 'CoserID': 'cocoa', '底色': '7FA03F' },
-    { '名稱': '原創・妹妹本', '系列ID': 'original', '作品': '原創', '角色': '妹妹本', 'CoserID': 'cocoa', '底色': 'F9C8DB' },
-    { '名稱': '原創・索達／蘇打', '系列ID': 'soda', '作品': '原創', '角色': '索達／蘇打', 'CoserID': 'cocoa', '底色': '79B0DC' },
-    { '名稱': '原創・Live Party', '系列ID': 'liveparty', '作品': '原創', '角色': 'Live Party', 'CoserID': 'cocoa', '底色': 'F3A23F' },
-    { '名稱': '現場加購', '系列ID': 'onsite', '作品': '現場加購', '角色': null, 'CoserID': 'cocoa', '底色': 'F7E7A9' },
-    { '名稱': '原創・JK 制服', '系列ID': 'momo-jk', '作品': '原創', '角色': 'JK 制服', 'CoserID': 'momo', '底色': 'F3A23F' }
-  ],
-  // 商品照 Notion「商品」（2026-10-27）；小桃的 6 項是測試商品
-  '商品': [
-    { '名稱': "花火套組", '商品ID': "hanabi-set", '作品・角色': ["hanabi"], '類型': "寫真集", '台幣售價': null, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "Cosforce04 有售出 1 組；Notion 台幣、港幣售價都未建", '大項目': "套組" },
-    { '名稱': "花火寫真書・單書", '商品ID': "hanabi-book", '作品・角色': ["hanabi"], '類型': "寫真集", '台幣售價': null, '港幣售價': 200, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$200；Notion 台幣價未建", '大項目': "寫真" },
-    { '名稱': "花火拍本 Cheki Album", '商品ID': "hanabi-cheki", '作品・角色': ["hanabi"], '類型': "寫真集", '台幣售價': 500, '港幣售價': 130, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "寫真" },
-    { '名稱': "花火電子檔", '商品ID': "hanabi-digital", '作品・角色': ["hanabi"], '類型': "寫真集", '台幣售價': null, '港幣售價': 150, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': true, '停售': false, 'CoserID': "cocoa", '價格說明': "香港自訂品項 HK$150；Notion 台幣價未建", '大項目': "電子檔" },
-    { '名稱': "芙莉蓮寫真書・單書", '商品ID': "frieren-book", '作品・角色': ["frieren"], '類型': "寫真集", '台幣售價': 1000, '港幣售價': 250, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "寫真" },
-    { '名稱': "芙莉蓮單書＋電子檔", '商品ID': "frieren-book-digital", '作品・角色': ["frieren"], '類型': "寫真集", '台幣售價': 1800, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表正式台幣價", '大項目': "套組" },
-    { '名稱': "芙莉蓮 L 夾", '商品ID': "frieren-folder", '作品・角色': ["frieren"], '類型': "周邊", '台幣售價': 250, '港幣售價': 70, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "周邊" },
-    { '名稱': "大套組", '商品ID': "original-big-set", '作品・角色': ["original"], '類型': "寫真集", '台幣售價': 2500, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表正式台幣價", '大項目': "套組" },
-    { '名稱': "小套組", '商品ID': "original-small-set", '作品・角色': ["original"], '類型': "寫真集", '台幣售價': 1700, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表正式台幣價", '大項目': "套組" },
-    { '名稱': "寫真書・單書", '商品ID': "original-book", '作品・角色': ["original"], '類型': "寫真集", '台幣售價': 800, '港幣售價': 200, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "寫真" },
-    { '名稱': "電子檔", '商品ID': "original-digital", '作品・角色': ["original"], '類型': "寫真集", '台幣售價': 1000, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': true, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表正式台幣價", '大項目': "電子檔" },
-    { '名稱': "索達寫真書・單書", '商品ID': "soda-book", '作品・角色': ["soda"], '類型': "寫真集", '台幣售價': 800, '港幣售價': 200, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "寫真" },
-    { '名稱': "索達拍立卡 Slide Card", '商品ID': "soda-slide", '作品・角色': ["soda"], '類型': "周邊", '台幣售價': 350, '港幣售價': 90, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "周邊" },
-    { '名稱': "索達電子檔", '商品ID': "soda-digital", '作品・角色': ["soda"], '類型': "寫真集", '台幣售價': null, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': true, '停售': false, 'CoserID': "cocoa", '價格說明': "Cosforce04 有數量紀錄；Notion 台幣、港幣售價都未建", '大項目': "電子檔" },
-    { '名稱': "Live Party 寫真書", '商品ID': "liveparty-book", '作品・角色': ["liveparty"], '類型': "寫真集", '台幣售價': 600, '港幣售價': 200, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "寫真" },
-    { '名稱': "菲比明信片", '商品ID': "phoebe-postcard", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': null, '港幣售價': 75, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$75；Notion 台幣價未建", '大項目': "明信片" },
-    { '名稱': "六月雨明信片", '商品ID': "june-postcard", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': 200, '港幣售價': 75, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "營運總表台幣價", '大項目': "明信片" },
-    { '名稱': "蕾潔明信片", '商品ID': "reze-postcard", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': null, '港幣售價': 120, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$120；Notion 台幣價未建", '大項目': "明信片" },
-    { '名稱': "舊拍", '商品ID': "old-cheki", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': null, '港幣售價': 80, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$80；Notion 台幣價未建", '大項目': "拍立得" },
-    { '名稱': "掛軸海報", '商品ID': "scroll", '作品・角色': ["onsite"], '類型': "周邊", '台幣售價': null, '港幣售價': 270, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "cocoa", '價格說明': "香港現場價 HK$270；Notion 台幣價未建", '大項目': "周邊" },
-    { '名稱': "JK 寫真書・單書", '商品ID': "momo-jk-book", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 600, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "寫真" },
-    { '名稱': "JK 套組（書＋拍立得）", '商品ID': "momo-jk-set", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 900, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "套組" },
-    { '名稱': "JK 電子寫真集", '商品ID': "momo-jk-digital", '作品・角色': ["momo-jk"], '類型': "寫真集", '台幣售價': 400, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': true, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "電子檔" },
-    { '名稱': "簽名拍立得", '商品ID': "momo-cheki", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 150, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': 3, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "拍立得" },
-    { '名稱': "明信片 3 入", '商品ID': "momo-postcard", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 120, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': 20, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "明信片" },
-    { '名稱': "壓克力徽章", '商品ID': "momo-badge", '作品・角色': ["momo-jk"], '類型': "周邊", '台幣售價': 80, '港幣售價': null, '日幣售價': null, '美元售價': null, '庫存': null, '電子檔': false, '停售': false, 'CoserID': "momo", '價格說明': "", '大項目': "周邊" },
-  ],
-  // 服裝借用：正式資料庫目前沒有紀錄，這 3 筆是測試資料（C-2 借出中、C-4 10/22 借、C-5 已歸還）
-  '服裝借用': [
-    { '借用單號': 'L261007-170747-158', '服裝': ['C-5'], '服裝編號': 'C-5', '服裝名稱': '偽物語 - 阿良良木火憐', '借用CoserID': null, '借用人姓名': '11', '聯絡方式': '123', '借用日期': '2026-10-08', '約定歸還日期': '2026-10-14', '實際歸還日期': '2026-10-08', '狀態': '已歸還', '借用用途': '場次活動', '活動名稱': null, '經手人': 'company', '歸還狀況': null, '狀況說明': null },
-    { '借用單號': 'L261019-132955-6EC', '服裝': ['C-2'], '服裝編號': 'C-2', '服裝名稱': '月刊少女 - 佐倉千代', '借用CoserID': 'cocoa', '借用人姓名': '111', '聯絡方式': '222', '借用日期': '2026-10-19', '約定歸還日期': '2026-10-26', '實際歸還日期': null, '狀態': '借出中', '借用用途': '拍攝', '活動名稱': null, '經手人': 'cocoa', '歸還狀況': null, '狀況說明': null },
-    { '借用單號': 'L261008-153601-983', '服裝': ['C-4'], '服裝編號': 'C-4', '服裝名稱': '我的英雄學院 - 高校體育服(女)', '借用CoserID': 'cocoa', '借用人姓名': 'Acoco', '聯絡方式': 'acoco54acoco', '借用日期': '2026-10-22', '約定歸還日期': '2026-10-25', '實際歸還日期': null, '狀態': '已登記', '借用用途': '拍攝', '活動名稱': 'Ff30', '經手人': 'cocoa', '歸還狀況': null, '狀況說明': null }
-  ],
+  // 本機模式假資料已清除（2026-12-07，Yume 指示）：只留結構（空陣列），打開本機模式顯示空狀態；真資料走 LIVE 連線（?api=）從後端來，這裡不再寫死任何示範內容。
+  'Coser 名冊': [],
+  'Y-5 COS服拍賣': [],
+  '作品・角色': [],
+  '商品': [],
+  '服裝借用': [],
   '交易紀錄': [], '交易明細': [], '每日錢箱': [], '會員': [], '庫存異動': [], '場地預約': [], 'Coser 社群帳號': [],
-  // 店鋪會員（2026-11-10）：測試資料 2 位（店鋪管理帳號在現場登記）
-  '店鋪會員': [
-    { '會員編號': '03010891', '稱呼': '阿明', '生日': '03-01', '電話': '0912345089', '登記時間': '2026-11-01T14:00:00+08:00', '登記帳號': 'shop', '備註': '喜歡芙莉蓮' },
-    { '會員編號': '12250311', '稱呼': '小美', '生日': '12-25', '電話': '0987654031', '登記時間': '2026-11-02T15:30:00+08:00', '登記帳號': 'shop', '備註': null }
-  ]
-};
-// 營運總表基線（更新至 2026-08-24）：每日錢箱與歷史交易，格式照正式資料庫
-(function () {
-  const seed = NOTION_SEED;
-  const box = (day, event, cur, note) => seed['每日錢箱'].push({ '日期文字': day, '日期': day, 'CoserID': 'cocoa', '活動名稱': event, '今日幣別': cur, '今日匯率': cur === 'TWD' ? 1 : null, '起始現金': null, '收攤實點': null, '備註': note });
-  // 香港五天：紙本只證明已收、沒記收款方式（收款方式留空）；紙本只有整天合計，明細用一列「彙總」（沒有商品ID）
-  const sale = (id, day, cur, payment, status, scope, debtor, note, lineName, amount) => {
-    seed['交易紀錄'].push({ '交易編號': id, '記帳日期': day, '交易時間': null, 'CoserID': 'cocoa', '幣別': cur, '匯率': cur === 'TWD' ? 1 : null, '折扣': 0, '收款方式': payment, '狀態': status, '歸屬': scope, '賒帳客人': debtor, '粉絲ID': null, '經手帳號': 'company', '收款登記時間': null, '備註': note });
-    seed['交易明細'].push({ '品名': lineName, '交易': [id], '商品': [], '商品ID': null, '成交單價': amount, '數量': 1 });
-  };
-  for (const [d, company, personal] of [[24, 1770, 900], [25, 2020, 1660], [26, 820, 1720], [27, 1540, 2460], [28, 2485, 1800]]) {
-    const day = `2026-07-${d}`;
-    box(day, '香港動漫節 CP2026', 'HKD', '香港會展 CK39・五張現場銷貨紀錄表（港幣）；全場另有 152 件只採數量');
-    sale(`HK-07${d}-COMPANY`, day, 'HKD', null, '已收', '公司', null, '公司商品收入・現場表', '公司商品收入（現場表彙總）', company);
-    sale(`HK-07${d}-PERSONAL`, day, 'HKD', null, '已收', '個人', null, '個人互動收入・不列公司損益', '個人互動收入（現場表彙總）', personal);
-  }
-  box('2026-08-08', 'Cosforce04', 'TWD', '8/11 POS 銷售量截圖・只採數量（截圖價格不得使用）');
-  box('2026-08-09', 'Cosforce04', 'TWD', '8/8–9 共 23 件只採數量、沒有金額');
-  box('2026-08-23', 'FF（未錄取）', 'TWD', 'Y-1／Y-4 報名費退款應收');
-  box('2026-09-05', 'KR07 閃耀寫真即售會', 'TWD', 'Y-1 已報名・攤位費 5,000 已繳');
-  sale('FF-REFUND-1700', '2026-08-23', 'TWD', '賒帳', '待收', '公司', 'FF 主辦（報名費退款）', 'FF 未錄取報名費退款', 'FF 未錄取報名費退款', 1700);
-})();
+  '店鋪會員': []
+}
 /** 完整測試情境：依今天產生逾期、今天到期、暫停借用、未來預約（服裝借用列，格式照正式資料庫） */
 function scenarioLoanRows() {
-  const t = today(), d = n => addDays(t, n);
-  const wang = ['王小姐', '0900-000-001'], lin = ['林先生', '0900-000-002'], chen = ['陳同學', null];
-  const row = (order, code, [name, phone], lent, due, by = 'cocoa', extra = {}) => ({
-    '借用單號': order, '服裝': [code], '服裝編號': code, '服裝名稱': null, '借用CoserID': by, '借用人姓名': name, '聯絡方式': phone,
-    '借用日期': d(lent), '約定歸還日期': d(due), '實際歸還日期': null, '狀態': lent > 0 ? '已登記' : '借出中', '借用用途': '拍攝',
-    '活動名稱': null, '經手人': by, '歸還狀況': null, '狀況說明': null, ...extra });
-  const ret = (day, cond, note) => ({ '狀態': '已歸還', '實際歸還日期': isoTime(atDay(d(day), 16)), '歸還狀況': cond, '狀況說明': note });
-  return [
-    row('R-000', 'C-13', wang, -30, -20, 'cocoa', ret(-21, '正常', null)),
-    row('R-00A', 'C-7', lin, -18, -12, 'cocoa', ret(-12, '缺件', '外套左邊口袋扣子掉了')),
-    row('R-001', 'C-17', wang, -4, 3), row('R-001', 'C-9', wang, -4, 3),
-    row('R-002', 'C-38', lin, -10, -2),
-    row('R-003', 'C-34', chen, -7, 0),
-    row('R-004', 'C-20', ['小桃', null], 5, 7, 'momo')
-  ];
+  // 本機假資料已清除（2026-12-07）：不再產生測試借用紀錄。
+  return [];
 }
 /** 場地預約測試資料（場地預約列） */
 function venueRows() {
-  const t = today();
-  return [
-    { '預約編號': 'V-001', '場地': '攝影棚A', '日期': addDays(t, 1), '開始': 13, '結束': 16, 'CoserID': 'momo', '預約帳號': 'momo', '狀態': '已預約', '備註': '預約', '取消時間': null },
-    { '預約編號': 'V-002', '場地': '工作室', '日期': addDays(t, 2), '開始': 10, '結束': 12, 'CoserID': 'cocoa', '預約帳號': 'cocoa', '狀態': '已預約', '備註': '預約', '取消時間': null }
-  ];
+  // 本機假資料已清除（2026-12-07）：不再產生測試場地預約。
+  return [];
 }
 
 // ================= 服裝（照 Y-5） =================
@@ -3402,7 +3268,7 @@ function resetData(dataset) {
   // 服裝照 Y-5；已售出（不可借）的不出現在 App 裡
   S.costumes = NOTION_SEED['Y-5 COS服拍賣'].map(fromNotion.costume).filter(c => c.lendState !== '已售出（不可借）');
   S.loans = (dataset === 'scenario' ? scenarioLoanRows() : NOTION_SEED['服裝借用']).map(fromNotion.loan);
-  if (dataset === 'scenario') { const c7 = S.costumes.find(c => c.id === 'C-7'); c7.suspended = true; c7.suspendReason = '缺件：外套左邊口袋扣子掉了'; }
+  if (dataset === 'scenario') { const c7 = S.costumes.find(c => c.id === 'C-7'); if (c7) { c7.suspended = true; c7.suspendReason = '缺件：外套左邊口袋扣子掉了'; } }
   S.venues = venueRows().map(fromNotion.venue);
   S.sales = salesFromSeed();
   S.seats = freshSeats();
@@ -4097,9 +3963,8 @@ const RETIRED_SHOP_KINDS = [['polaroid', '拍立得（一般）'], ['digitalPhot
 // 客人 App 基礎互動寫進來的加購品項（2026-11-25）：只用在解析／寫回 Notion 對照，不進店舖加購選單與女僕價格表單（名冊沒有這個價格欄）
 const GUEST_ADDON_KINDS = [['mealRitual', '送餐儀式']];
 const SHOP_TEST_PRICE = { ...SHOP_KIND_PRICE };
-// 2026-11-06：女僕連到 Coser 帳號才能排班。測試版：小雪＝小桃（momo，可以登入試排班），小葵、小鈴連到沒有登入帳號的測試 Coser
-// 2026-11-13：ここあ（cocoa）預設同時是 Coser 和女僕
-const SHOP_MAIDS = [{ id: 'yuki', name: '小雪', colorHex: '79B0DC', coserID: 'momo', studentNo: '07' }, { id: 'maid-cocoa', name: 'ここあ', colorHex: 'E8477F', coserID: 'cocoa', studentNo: '01' }, { id: 'aoi', name: '小葵', colorHex: 'F3A23F', coserID: 'aoi-test' }, { id: 'suzu', name: '小鈴', colorHex: 'B4A7E6', coserID: 'suzu-test' }];
+// 2026-11-06：女僕連到 Coser 帳號才能排班。
+const SHOP_MAIDS = []; // 本機假資料已清除（2026-12-07）：本機模式女僕名冊從空開始；真名冊走 LIVE 從後端（女僕名冊）來。
 const shopTestItems = () => SHOP_MAIDS.flatMap(m => SHOP_KINDS.map(([k, label]) => ({ id: `${m.id}-${k}`, maidID: m.id, kind: k, name: label, price: SHOP_TEST_PRICE[k], active: true })));
 const freshSeats = () => ({ sessions: {}, history: [], leaving: {}, cashBoxes: {}, maids: SHOP_MAIDS.map(m => ({ ...m, active: true })), items: shopTestItems(), serial: 0 });
 /** 加購畫面的女僕資料夾：照女僕順序，品項照目錄順序（拍立得（一般）・獨照、拍立得（一般）・合照、拍立得（數位）・獨照、拍立得（數位）・合照、畫盤、施魔法）；停售的不列，沒有品項的女僕不列 */
@@ -4476,20 +4341,9 @@ function adjustCredit(cid, maidID, kind, points, note, user, now = nowMs()) {
 /** 請假、未到之後還缺人的班（已經補到就不算） */
 const vacancies = from => schedule().shifts.filter(x => (x.status === '請假' || x.status === '未到') && x.day >= from && !schedule().shifts.some(y => y.substituteFor === x.id && SHIFT_ACTIVE.includes(y.status)) && openSeats(x.day, x.period) > 0)
   .sort((a, b) => cmp(a.day, b.day) || PERIODS.indexOf(a.period) - PERIODS.indexOf(b.period));
-/** 測試資料：小雪（小桃）、小葵、小鈴；這個月有幾個已公布的班，下個月每人填了一些時段；小鈴之前臨時請假扣過 5 分 */
 function demoSchedule() {
-  const t = today(), mk = fillMonth(), sc = { availability: [], shifts: [], credits: [] };
-  const plan = { yuki: [[2, '早班'], [5, '晚班']], aoi: [[2, '早班'], [3, '晚班']], suzu: [[3, '晚班'], [5, '晚班']] };
-  for (const m of SHOP_MAIDS) for (const [d, p] of plan[m.id] || []) {
-    const day = addDays(t, d); sc.shifts.push({ id: `SH-${day}-${PERIOD_CODE[p]}-${m.id}`, maidID: m.id, coserID: m.coserID, maidName: m.name, day, period: p, status: '已排班', reason: '排班', createdBy: 'maid' });
-  }
-  const pick = { yuki: [6, 0], aoi: [6, 0, 3], suzu: [5, 6] };
-  for (const m of SHOP_MAIDS) for (const day of monthDays(mk)) {
-    const wd = dayDate(day).getDay(); if (!(pick[m.id] || []).includes(wd)) continue;
-    for (const p of PERIODS) sc.availability.push({ maidID: m.id, coserID: m.coserID, day, period: p, preferred: m.id === 'yuki' && wd === 6, submittedAt: nowMs(), submittedBy: m.coserID });
-  }
-  sc.credits.push({ id: 'CR-demo-suzu', coserID: 'suzu-test', maidID: 'suzu', at: nowMs() - 7 * 864e5, kind: '臨時請假（24 小時內）', points: -5, shiftID: null, note: '', by: 'suzu-test', ruleVersion: SCHED.version });
-  return sc;
+  // 本機假資料已清除（2026-12-07）：本機模式班表從空開始（沒有假班、假可排時段、假信用分紀錄）；真班表走 LIVE 從後端來。
+  return { availability: [], shifts: [], credits: [] };
 }
 const role = () => U.user?.role ?? 'coser';
 const selDay = () => U.pickedDay ?? today();
@@ -4708,7 +4562,7 @@ function viewLogin() {
       <div class="field"><label for="f-login-account" class="cap soft">帳號</label>${inp('login.account', { ph: '例如 company', enter: 'doLogin' })}</div>
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
       ${L.error ? `<div class="row g8 bold sub" style="color:var(--danger)">${icon('circle-x', 18)}${esc(L.error)}</div>` : ''}
-      ${btn('登入', 'doLogin')}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div><div class="cap soft">登入密碼：Coser 管理／女僕管理／店鋪管理 yume2026；Coser demo2026</div>`)}
+      ${btn('登入', 'doLogin')}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div><div class="cap soft">登入密碼：Coser 管理／女僕管理／店鋪管理 yume2026</div>`)}
     <div style="text-align:center"><button class="link" id="login-reset"${act('askReset')}>重設資料</button></div>
   </main>`;
 }
@@ -5917,36 +5771,10 @@ const MAID_RANKS = [
 ];
 
 function demoMaidSide() {
-  const t = today(), now = nowMs(), at = (d, h, m = 0) => { const x = dayDate(d); x.setHours(h, m, 0, 0); return x.getTime(); };
-  const guests = [
-    { memberID: '05200871', name: '希' },
-    { memberID: '03010891', name: '阿明' },
-    { memberID: '12250311', name: '小美' }
-  ];
-  // 300 方案指名小雪的來店（結帳過的）；最後一筆是今天剛結帳、還沒給分 → 小雪登入會跳出給分
-  const visits = [], ratings = [];
-  const v = (id, memberID, daysAgo, total, rated) => {
-    const day = addDays(t, -daysAgo), closedAt = daysAgo === 0 ? now - 10 * 60000 : at(day, 16, 30);
-    visits.push({ id, memberID, maidID: 'yuki', day, plan: '300', total, seatFee: 200, closedAt, seatRecordID: `SEAT-${id}` });
-    if (rated != null) ratings.push({ id: `RT-${id}`, visitID: id, maidID: 'yuki', memberID, points: rated, kind: rated ? '給分' : '暫不給分', at: closedAt + 5 * 60000, by: 'momo' });
-  };
-  [[40, 900, 3], [33, 1200, 3], [26, 800, 2], [19, 1500, 3], [12, 700, 3], [5, 1000, 3], [3, 1200, 3], [2, 900, 3], [1, 800, 2]].forEach(([d, total, r], i) => v(`V-H${i + 1}`, '05200871', d, total, r));
-  [[20, 600, 2], [8, 900, 0], [4, 700, 1]].forEach(([d, total, r], i) => v(`V-A${i + 1}`, '03010891', d, total, r));
-  v('V-M1', '12250311', 15, 400, 1);
-  v('V-NEW', '03010891', 0, 1100, null);
-  const letters = [
-    { id: 'L-1', memberID: '05200871', maidID: 'yuki', kind: '信紙', at: at(addDays(t, -2), 15), status: '待回信' },
-    { id: 'L-2', memberID: '05200871', maidID: 'yuki', kind: '告白信紙', at: at(addDays(t, -6), 18), status: '待回信' },
-    { id: 'L-3', memberID: '03010891', maidID: 'yuki', kind: '信紙', at: at(addDays(t, -12), 14), status: '已回信', repliedAt: at(addDays(t, -10), 20), stamp: 10 }
-  ];
-  const messages = [
-    { id: 'MSG-1', memberID: '05200871', maidID: 'yuki', text: '今天的紅茶好好喝！下次還要指名妳～', at: now - 3 * 3600000, read: false },
-    { id: 'MSG-2', memberID: '12250311', maidID: 'yuki', text: '上次拍的拍立得我貼在書桌前了', at: now - 26 * 3600000, read: false },
-    { id: 'MSG-3', memberID: '03010891', maidID: 'yuki', text: '生日快樂！', at: now - 5 * 864e5, read: true, reply: '謝謝你記得～', repliedAt: now - 5 * 864e5 + 3600000 }
-  ];
+  // 本機假資料已清除（2026-12-07）：本機模式女僕端從空開始（沒有假來賓、假來店／給分、假書信、假訊息、假業績來源、假個人檔案）；真資料走 LIVE 從後端來。
   return {
-    guests, visits, ratings, letters, messages, stories: [], toggles: {}, interactMenu: [],
-    profiles: { yuki: { studentNo: '07', joined: addDays(t, -150), baseHours: 96, photo: null } }
+    guests: [], visits: [], ratings: [], letters: [], messages: [], stories: [], toggles: {}, interactMenu: [],
+    profiles: {}
   };
 }
 const MS = () => (S.maidSide ||= demoMaidSide());
