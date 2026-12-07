@@ -143,9 +143,6 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .tile{border-radius:16px;padding:14px;background:var(--bg,#fff);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0;text-align:left}
 .tile .tl{font-size:14px;font-weight:900;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tv{font-size:24px;font-weight:900;color:var(--fg,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.tile.hero{padding:18px;gap:8px}
-.tile.hero .tl{font-size:16px}
-.tile.hero .tv{font-size:36px}
 .mtile{border-radius:14px;padding:12px;background:var(--bg,var(--cream));display:flex;flex-direction:column;gap:6px;min-width:0}
 .mtile .tl{font-size:12px;font-weight:800;color:var(--ink-soft)}
 .mtile .tv{font-size:19px;font-weight:900;color:var(--fg,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -4360,7 +4357,7 @@ const qtyInCart = id => U.cart.find(i => i.productID === id)?.quantity ?? 0;
 
 function sectionsFor() {
   switch (role()) {
-    case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'more'];
+    case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'coserStats', 'more']; // 2026-12-07：更多加 Coser 業績排名
     case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'redeem', 'guestBookings', 'more'];
     case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'redeem', 'guestBookings', 'reconcile', 'more']; // 2026-12-05 22:39：會員管理與收銀對帳再對調（換回來）
     default: return isMaidUser() ? MAID_LAYOUT : ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), 'more'];
@@ -4378,8 +4375,8 @@ function tabsFor() {
 // 待辦事項（首頁）、抽成、服務、排班、我的來賓、訊息與書信、收銀對帳（與店家同一份錢箱）、我的資料、兌換道具；不再沿用 Coser 個人版面
 const MAID_LAYOUT = ['mHome', 'mCommission', 'mServices', 'mSched', 'mGuests', 'mMsg', 'reconcile', 'mMe', 'redeem', 'more'];
 const moreSectionsFor = () => sectionsFor().filter(s => !tabsFor().includes(s) && s !== 'more');
-const SEC_ICON = { maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'clipboard-list', mCommission: 'coins', mServices: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
-const SEC_GROUP = { maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mCommission: '女僕', mServices: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
+const SEC_ICON = { coserStats: 'chart-column', maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'clipboard-list', mCommission: 'coins', mServices: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
+const SEC_GROUP = { coserStats: 'Coser', maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mCommission: '女僕', mServices: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
 function secTitle(s) {
   const c = role() === 'coser';
   if (role() === 'maidManager' && s === 'home') return '營業額';
@@ -4390,12 +4387,13 @@ function secTitle(s) {
   if (s === 'redeem') return '兌換道具';
   if (s === 'guestBookings') return '來賓預約';
   if (s === 'maidStats') return role() === 'maidManager' ? '業績排名' : '女僕業績';
+  if (s === 'coserStats') return '業績排名';
   const ms = { mHome: '待辦事項', mCommission: '抽成', mServices: '服務', mSched: '排班', mGuests: '我的來賓', mMsg: '訊息與書信', mMe: '我的資料' }[s]; if (ms) return ms;
   return { home: '首頁', costumes: 'Cos服倉庫', records: '預約紀錄', bookings: '預約', checkout: '記帳', mySales: '我的銷售', inventory: c ? '我的商品' : '商品庫存', reconcile: '收銀對帳', members: '會員', cosers: '名冊', seats: '座位圖', more: '更多' }[s];
 }
 function secShort(s) {
   const c = role() === 'coser';
-  return { maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
+  return { coserStats: '業績', maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
 }
 
 // ================= 小元件 =================
@@ -4743,6 +4741,7 @@ function sectionView(s) {
     case 'checkout': return viewCheckout();
     case 'reconcile': return (role() === 'shopManager' || isMaidUser()) ? viewShopReconcile() : viewReconcile();
     case 'maidStats': return viewShopMaidStats();
+    case 'coserStats': return viewCoserStats();
     case 'costumes': return viewCostumes();
     case 'records': return viewRecords();
     case 'bookings': return viewBookings();
@@ -4775,7 +4774,7 @@ function viewCompanyHome() {
   // 「全部」時收入格佔兩欄寬（字才顯示得完整），下一列是交易筆數＋Coser 人數；選到個人時維持原三格（2026-12-05）
   // 「全部」時三格可鑽取：收入／Coser 人數 → 每位 Coser 業績；交易筆數 → 當日商品販售數量（2026-12-05）
   const tiles = [
-    numTile(cid == null ? (isToday() ? '今日 Cosplay 收入' : '當天 Cosplay 收入') : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)', cid == null ? 'span2 hero' : 'hero', cid == null ? 'openCoserDay' : null),
+    numTile(cid == null ? (isToday() ? '今日 Cosplay 收入' : '當天 Cosplay 收入') : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)', cid == null ? 'span2' : '', cid == null ? 'openCoserDay' : null),
     numTile('交易筆數', `${s.transactionCount} 筆`, 'var(--ink)', '#fff', '', cid == null ? 'openProductDay' : null),
     cid == null ? numTile('Coser 人數', `${activeCosers} 人`, 'var(--ink)', '#fff', '', 'openCoserDay') : numTile('售出件數', `${s.itemCount} 件`, 'var(--ink)', '#fff')
   ].join('');
@@ -5597,6 +5596,79 @@ function statsDayBreakdown(d) {
   const groups = (d.groups || []).map(g => `<div style="padding:6px 0"><div class="row"><b class="grow sub">${esc(g.label)}</b><b class="num">${money(g.gross)}</b><span class="cap soft">提成 ${money(g.share)}</span></div>${(g.kinds || []).map(k => `<div class="row"><span class="cap soft grow">・${esc(k.kind)}×${k.count}</span><span class="cap num">${money(k.gross)}</span></div>`).join('')}</div>`).join(HR);
   const sold = (d.sold || []).length ? `${HR}<div style="padding:6px 0"><b class="sub">當天賣出</b>${d.sold.map(s => `<div class="row"><span class="cap soft grow">・${esc(s.kind)}×${s.qty}</span><span class="cap num">${money(s.gross)}</span></div>`).join('')}<div class="cap soft">店內加購（畫盤、施魔法、拍立得款式等）目前不在分潤組成裡，只列賣出件數與金額。</div></div>` : '';
   return `<div style="padding:4px 12px 10px;background:var(--cream);border-radius:12px">${groups || '<div class="cap soft">這天沒有分潤組成。</div>'}${sold}</div>`;
+}
+
+// ================= Coser 業績排名（Coser 管理帳號，2026-12-07 Yume 指示：yume.coser 的「更多」也要有業績排名） =================
+// 入口：Coser 管理帳號「更多」的「業績排名」（本頁）；點一位 Coser 看她整月的逐日營業額。
+// 口徑跟 Coser 首頁／公司首頁同一套：只算「已收」＋「歸屬＝公司」的交易，個人互動不算；
+// 排名金額統一折台幣（本機模式照 total×匯率、台幣沒匯率以 1 計；LIVE 模式改打後端 /link/shop/coser-stats，
+// 台幣金額以 Notion「台幣金額」公式欄為準，同一套計算）。權限比照女僕業績架構：只有管理帳號看全體排名。
+const cstatsLiveCache = {};
+async function cstatsLiveLoad(key, path) {
+  if (cstatsLiveCache[key]) return cstatsLiveCache[key];
+  try { const d = await liveFetch(path); cstatsLiveCache[key] = d; render(); return d; } catch (e) { cstatsLiveCache[key] = { error: liveMessage(e) }; return cstatsLiveCache[key]; }
+}
+const cSaleTWD = s => s.total * (s.rate != null ? s.rate : (s.currency === 'TWD' ? 1 : 0));
+function localCoserRankRows(period) {
+  const counted = visibleSales(U.user).filter(s => s.status === 'paid' && s.scope === 'company' && (period.day ? s.day === period.day : s.day.startsWith(period.month)));
+  const byID = new Map(COSERS.map(c => [c.id, { coserID: c.id, name: c.shortName, color: c.colorHex, gross: 0, count: 0, items: 0 }]));
+  for (const s of counted) {
+    if (!byID.has(s.coserID)) byID.set(s.coserID, { coserID: s.coserID, name: s.coserID, color: null, gross: 0, count: 0, items: 0 });
+    const r = byID.get(s.coserID); r.gross += cSaleTWD(s); r.count += 1; r.items += saleItems(s);
+  }
+  return [...byID.values()].map(r => ({ ...r, gross: Math.round(r.gross) })).sort((a, b) => b.gross - a.gross);
+}
+function coserRankRows(period) {
+  if (LIVE) {
+    const key = period.day ? `day|${period.day}` : `month|${period.month}`;
+    const d = cstatsLiveCache[key];
+    if (d && !d.error) return d.cosers;
+    cstatsLiveLoad(key, period.day ? `/link/shop/coser-stats?day=${period.day}` : `/link/shop/coser-stats?month=${period.month}`);
+    return null;
+  }
+  return localCoserRankRows(period);
+}
+function coserDetailData(coserID, mk) {
+  if (LIVE) {
+    const key = `detail|${coserID}|${mk}`;
+    const d = cstatsLiveCache[key];
+    if (d && !d.error) return { detail: d, loading: false };
+    cstatsLiveLoad(key, `/link/shop/coser-stats/detail?coserID=${encodeURIComponent(coserID)}&month=${mk}`);
+    return { detail: null, loading: !d };
+  }
+  const byDay = new Map();
+  for (const s of visibleSales(U.user).filter(s => s.coserID === coserID && s.status === 'paid' && s.scope === 'company' && s.day.startsWith(mk))) {
+    const d = byDay.get(s.day) || { day: s.day, gross: 0, count: 0, items: 0 };
+    d.gross += cSaleTWD(s); d.count += 1; d.items += saleItems(s); byDay.set(s.day, d);
+  }
+  const days = [...byDay.values()].map(d => ({ ...d, gross: Math.round(d.gross) })).sort((a, b) => cmp(b.day, a.day));
+  const c = COSERS.find(x => x.id === coserID);
+  return { detail: { coserID, name: c?.shortName || coserID, month: mk, gross: days.reduce((n, d) => n + d.gross, 0), count: days.reduce((n, d) => n + d.count, 0), items: days.reduce((n, d) => n + d.items, 0), days }, loading: false };
+}
+function viewCoserStats() {
+  const st = (U.cstats ||= { mode: 'month', month: today().slice(0, 7), coserID: null });
+  const mk = st.month;
+  const modeBar = `<div class="row g8"><button class="cbtn ${st.mode === 'today' ? '' : 'ghost'}" id="cstats-mode-today"${act('cstatsMode', 'today')}>今日</button><button class="cbtn ${st.mode === 'month' ? '' : 'ghost'}" id="cstats-mode-month"${act('cstatsMode', 'month')}>本月</button></div>`;
+  const monthBar = `<div class="row"><button class="cbtn ghost" id="cstats-prev"${act('cstatsMonth', '-1')}>‹ 上個月</button><b class="grow" style="text-align:center">${esc(monthLabel(mk))}</b><button class="cbtn ghost" id="cstats-next"${act('cstatsMonth', '1')}>下個月 ›</button></div>`;
+  if (st.mode === 'month' && st.coserID) {
+    const { detail, loading } = coserDetailData(st.coserID, mk);
+    let html = monthBar;
+    if (loading || !detail) html += card(empty('history', '讀取中…'));
+    else {
+      html += card(`${stitle(`${detail.name}・${monthLabel(mk)} 總覽`)}${info('營業額（台幣）', money(detail.gross))}${info('交易筆數', `${detail.count} 筆`)}${info('售出件數', `${detail.items} 件`)}`);
+      html += card(stitle('逐日業績', detail.days.length) + (detail.days.length ? joinRows(detail.days, d => `<div class="row" style="min-height:50px"><b class="grow">${esc(dayText(d.day))}</b><span class="cap soft">${d.count} 筆・${d.items} 件</span><b class="num">${money(d.gross)}</b></div>`) : empty('calendar', '這個月還沒有業績')));
+    }
+    html += btn('回排名', 'cstatsBack', null, { ic: 'chevron-left' });
+    return { title: detail?.name || 'Coser 業績', cls: 'narrowcol', html: html + testNotice() };
+  }
+  const rows = coserRankRows(st.mode === 'today' ? { day: today() } : { month: mk });
+  let html = modeBar + (st.mode === 'month' ? monthBar : '');
+  if (rows == null) html += card(empty('history', '讀取中…'));
+  else html += card(stitle('Coser 業績排名', rows.length) + (rows.length ? joinRows(rows, (r, i) => st.mode === 'month'
+    ? `<button class="row" style="width:100%;min-height:54px" id="cstats-${esc(r.coserID)}"${act('cstatsOpen', r.coserID)}><b style="width:26px;color:var(--ink-soft)">${i + 1}</b><i class="dot" style="background:#${r.color || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(r.name)}</b><span class="stack" style="gap:1px;text-align:right"><b class="num">${money(r.gross)}</b><span class="cap soft">${r.count} 筆・${r.items} 件</span></span>${icon('chevron-right', 16, 3)}</button>`
+    : `<div class="row" style="min-height:54px"><b style="width:26px;color:var(--ink-soft)">${i + 1}</b><i class="dot" style="background:#${r.color || 'CCCCCC'}"></i><b class="grow">${esc(r.name)}</b><span class="stack" style="gap:1px;text-align:right"><b class="num">${money(r.gross)}</b><span class="cap soft">${r.count} 筆・${r.items} 件</span></span></div>`) : empty('chart-column', '還沒有 Coser')));
+  html += `<div class="cap soft">只算已收款、歸屬公司的交易；外幣照匯率折台幣。個人互動不算在 Cosplay 營業額裡。</div>`;
+  return { title: '業績排名', cls: 'narrowcol', html: html + testNotice() };
 }
 
 function viewMaidRoster() {
@@ -7748,6 +7820,11 @@ const A = {
   saveShopCash() { const sh = U.sheet; if (sh.amount === '' || !sh.registrar) return; if (perform(() => shopSetCash(sh.kind, selDay(), parseInt(sh.amount, 10), U.user, sh.registrar), `已儲存${sh.kind === 'opening' ? '起始現金' : '下班前清點'}`)) U.sheet = null; },
   // 女僕業績統計／結算／發薪（2026-12-05）
   statsMonth(d) { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); const [y, m] = st.month.split('-').map(Number); const dt = new Date(y, m - 1 + Number(d), 1); st.month = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; st.day = null; },
+  // Coser 業績排名（Coser 管理帳號，2026-12-07）
+  cstatsMode(mode) { const st = (U.cstats ||= { mode: 'month', month: today().slice(0, 7), coserID: null }); st.mode = mode; st.coserID = null; },
+  cstatsMonth(d) { const st = (U.cstats ||= { mode: 'month', month: today().slice(0, 7), coserID: null }); const [y, m] = st.month.split('-').map(Number); const dt = new Date(y, m - 1 + Number(d), 1); st.month = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; st.coserID = null; },
+  cstatsOpen(coserID) { const st = (U.cstats ||= { mode: 'month', month: today().slice(0, 7), coserID: null }); st.coserID = coserID; },
+  cstatsBack() { const st = (U.cstats ||= { mode: 'month', month: today().slice(0, 7), coserID: null }); st.coserID = null; },
   statsOpen(maidID) { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.maidID = maidID; st.day = null; },
   statsBack() { const st = (U.stats ||= { month: today().slice(0, 7), maidID: null, day: null, payroll: false }); st.maidID = null; st.day = null; if (st.fromRoster) { const back = st.fromRoster; st.fromRoster = null; U.section = 'maids'; U.stack = []; U.rosterMaid = back; scrollTop(); } },
   // 女僕名冊個人頁（2026-12-05 追加定案：點女僕看基本資料＋個人業績；編輯表單改從個人頁開）
