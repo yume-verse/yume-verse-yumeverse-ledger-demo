@@ -4153,7 +4153,7 @@ function maidLinkCoser(id, coserID, user) {
   checkMaidManager(user);
   const b = seatBoard(), m = b.maids.find(x => x.id === id); if (!m) fail('找不到這位女僕。');
   const v = (coserID || '').trim().toLowerCase() || null;
-  if (v && b.maids.some(x => x.id !== id && x.coserID === v)) fail('這個 Coser 帳號已經連到另一位女僕。');
+  if (v && b.maids.some(x => x.id !== id && x.coserID === v)) fail('這個女僕帳號已經連到另一位女僕。');
   m.coserID = v; return m;
 }
 function maidUpdate(id, name, colorHex, prices, active, user) {
@@ -4272,13 +4272,13 @@ const checkSchedManager = u => { if (!isScheduleManager(u)) fail('只有店鋪�
 function ownShift(id, user, allowManager) {
   const x = shiftByID(id); if (!x) fail('找不到這個班次。');
   if (allowManager && isScheduleManager(user)) return x;
-  const m = maidOf(user); if (!m) fail('只有有簽約當女僕的 Coser 帳號可以用女僕店排班。');
+  const m = maidOf(user); if (!m) fail('只有女僕帳號可以用女僕店排班。');
   if (x.maidID !== m.id) fail('這不是你的班。');
   return x;
 }
 /** 填可以上班的時段（整個月一次送出，取代之前送的） */
 function submitAvailability(mk, entries, user, now = nowMs()) {
-  const m = maidOf(user); if (!m) fail('只有有簽約當女僕的 Coser 帳號可以用女僕店排班。');
+  const m = maidOf(user); if (!m) fail('只有女僕帳號可以用女僕店排班。');
   if (now > schedDeadline(mk)) fail(`${mk} 的可上班時段已經截止，要改請聯絡管理端。`);
   const days = new Set(monthDays(mk)); if (!entries.every(e => days.has(e.day) && PERIODS.includes(e.period))) fail('日期不在這個月。');
   const sc = schedule(); sc.availability = sc.availability.filter(a => !(a.maidID === m.id && a.day.startsWith(mk + '-')));
@@ -4320,7 +4320,7 @@ function generateSchedule(mk, user, now = nowMs()) {
 function publishSchedule(mk, user) { checkSchedManager(user); const list = schedule().shifts.filter(x => x.status === '草稿' && x.day.startsWith(mk + '-')); if (!list.length) fail('這個月沒有草稿可以公布。'); list.forEach(x => Object.assign(x, { status: '已排班', updatedBy: user.id })); return list.length; }
 function assignShift(day, p, maidID, replacing, user, now = nowMs()) {
   checkSchedManager(user); const m = seatBoard().maids.find(x => x.id === maidID && x.active !== false); if (!m) fail('找不到這位女僕。');
-  if (!m.coserID) fail('這位女僕還沒連到 Coser 帳號，請先在女僕名冊填 Coser 帳號。'); if (now >= shiftEnd(day, p)) fail('這一班已經結束了。');
+  if (!m.coserID) fail('這位女僕還沒連到女僕帳號，請先在女僕名冊填女僕帳號。'); if (now >= shiftEnd(day, p)) fail('這一班已經結束了。');
   if (slotMembers(day, p).some(x => x.maidID === m.id)) fail('她已經在這一班了。'); if (!openSeats(day, p)) fail(`這一班已經 ${SCHED.max} 個人了。`);
   const x = { id: newShiftID(day, p, m.id), maidID: m.id, coserID: m.coserID, maidName: m.name, day, period: p, status: '已排班', substituteFor: replacing || null, reason: replacing ? `補班（${replacing}）` : '管理端加排', createdBy: user.id };
   schedule().shifts.push(x); return x;
@@ -5602,12 +5602,12 @@ function viewMaidRoster() {
   const prof = U.rosterMaid ? seatBoard().maids.find(m => m.id === U.rosterMaid) : null;
   if (prof) {
     const html = btn('回名冊', 'rosterMaidBack', null, { ic: 'chevron-left' })
-      + card(`<div class="row g8"><span class="swatch" style="background:#${prof.colorHex};width:44px;height:44px;border-radius:10px"></span><div class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:18px">${esc(prof.name)}</b>${prof.active === false ? '<span class="pill-off">停用</span>' : ''}${prof.rank ? pill(prof.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(prof.coserID)}</span><span class="cap soft">${prof.studentNo ? `學號 ${esc(prof.studentNo)}・` : ''}${prof.coserID ? `Coser 帳號：${esc(prof.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span></div></div><div class="row g8" style="margin-top:12px">${btn('編輯資料', 'openMaidForm', prof.id, { kind: 'secondary', ic: 'pencil', cls: 'maid-profile-edit' })}${btn('看個人業績', 'rosterMaidStats', prof.id, { ic: 'chart-column', cls: 'maid-profile-stats' })}</div>`);
+      + card(`<div class="row g8"><span class="swatch" style="background:#${prof.colorHex};width:44px;height:44px;border-radius:10px"></span><div class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:18px">${esc(prof.name)}</b>${prof.active === false ? '<span class="pill-off">停用</span>' : ''}${prof.rank ? pill(prof.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(prof.coserID)}</span><span class="cap soft">${prof.studentNo ? `學號 ${esc(prof.studentNo)}・` : ''}${prof.coserID ? `女僕帳號：${esc(prof.coserID)}` : '還沒連女僕帳號（不能排班）'}</span></div></div><div class="row g8" style="margin-top:12px">${btn('編輯資料', 'openMaidForm', prof.id, { kind: 'secondary', ic: 'pencil', cls: 'maid-profile-edit' })}${btn('看個人業績', 'rosterMaidStats', prof.id, { ic: 'chart-column', cls: 'maid-profile-stats' })}</div>`);
     return { title: prof.name, cls: 'narrowcol', html: html + testNotice() };
   }
   const maids = seatBoard().maids;
   let html = ''; // 2026-12-05：不在 App 裡新增女僕（名冊由後台直接維護）
-  html += card(joinRows(maids, m => { return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openRosterMaid', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${m.rank ? pill(m.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(m.coserID)}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `Coser 帳號：${esc(m.coserID)}` : '還沒連 Coser 帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');  return { title: '女僕名冊', cls: 'narrowcol', html: html + testNotice() };
+  html += card(joinRows(maids, m => { return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openRosterMaid', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${m.rank ? pill(m.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(m.coserID)}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `女僕帳號：${esc(m.coserID)}` : '還沒連女僕帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');  return { title: '女僕名冊', cls: 'narrowcol', html: html + testNotice() };
 }
 
 // ================= 女僕店排班、信用分（2026-11-06） =================
@@ -5718,7 +5718,7 @@ function viewSchedule() {
         return `<button class="slot-row" id="slot-${d}-${PERIOD_CODE[p]}"${act('openSlot', `${d}|${p}`)}><span class="stack" style="gap:2px;text-align:left;min-width:92px"><b class="sub">${p}</b><span class="cap soft">${periodTime(p)}</span></span><span class="grow row wrap" style="gap:6px">${mem.map(x => `<span class="mchip" style="background:${SHIFT_TONE[x.status][0]};color:${SHIFT_TONE[x.status][1]}">${esc(x.maidName)}</span>`).join('')}${others.map(x => `<span class="mchip" style="background:${SHIFT_TONE[x.status][0]};color:${SHIFT_TONE[x.status][1]};text-decoration:line-through">${esc(x.maidName)}</span>`).join('')}${!mem.length && !others.length ? `<span class="cap soft">${av ? `${av} 人可以` : '沒人填'}</span>` : ''}</span><b class="num cap">${mem.length}/${SCHED.max}</b>${icon('chevron-right', 16, 3)}</button>`; }).join(''), 'sched-day');
   }).join('') : card(empty('calendar', `${monthLabel(mk)} 還沒有人填可以上班的時間`));
   const maids = seatBoard().maids.filter(m => m.coserID);
-  html += card(stitle('信用分', maids.length) + (maids.length ? maids.map(m => { const p = maidPerformance(m.id, now); return `<button class="row" id="credit-${esc(m.id)}" style="width:100%;min-height:52px"${act('openCredit', m.id)}><i class="dot" style="background:#${m.colorHex}"></i><span class="grow stack" style="gap:2px;text-align:left"><b>${esc(m.name)}</b><span class="cap soft">近 90 天：拍立得＋照片組 ${money(p.amount)}・工時 ${p.hours.toFixed(1)} 小時${p.rate != null ? `・每小時 ${money(Math.round(p.rate))}` : ''}</span></span>${creditPill(m.coserID)}${icon('chevron-right', 16, 3)}</button>`; }).join(HR) : empty('user-round', '女僕名冊還沒有連 Coser 帳號的女僕')));
+  html += card(stitle('信用分', maids.length) + (maids.length ? maids.map(m => { const p = maidPerformance(m.id, now); return `<button class="row" id="credit-${esc(m.id)}" style="width:100%;min-height:52px"${act('openCredit', m.id)}><i class="dot" style="background:#${m.colorHex}"></i><span class="grow stack" style="gap:2px;text-align:left"><b>${esc(m.name)}</b><span class="cap soft">近 90 天：拍立得＋照片組 ${money(p.amount)}・工時 ${p.hours.toFixed(1)} 小時${p.rate != null ? `・每小時 ${money(Math.round(p.rate))}` : ''}</span></span>${creditPill(m.coserID)}${icon('chevron-right', 16, 3)}</button>`; }).join(HR) : empty('user-round', '女僕名冊還沒有連女僕帳號的女僕')));
   return { title: '女僕班表', cls: 'narrowcol', html: html + testNotice() };
 }
 
@@ -5836,7 +5836,7 @@ const msProfile = maidID => { const m = seatBoard().maids.find(x => x.id === mai
 const myMaid = () => maidOf(U.user);
 const guestName = memberID => LIVE ? (liveG(memberID)?.name || [...(LMx()?.pending || []), ...(LMx()?.letters || []), ...(LMx()?.messages || [])].find(x => x.memberCode === memberID)?.name || `會員 ${memberNoText(memberID)}`) : MS().guests.find(g => g.memberID === memberID)?.name || S.shopMembers?.find(m => m.id === memberID)?.name || `會員 ${memberNoText(memberID)}`;
 function checkMaid(user, maidID) {
-  const m = maidOf(user); if (!m) fail('只有有簽約當女僕的 Coser 帳號可以用女僕端。');
+  const m = maidOf(user); if (!m) fail('只有女僕帳號可以用女僕端。');
   if (maidID && m.id !== maidID) fail('這不是你的來賓。');
   return m;
 }
@@ -6790,7 +6790,7 @@ function sheetMaidForm(sh) {
   body += `<div class="stack g8"><b class="sub">顏色（加購資料夾的底色）</b><div class="swatches">${PALETTE.map(h => `<button class="swatch-btn${f.colorHex === h ? ' on' : ''}" style="background:#${h};color:${readableInk(h)}"${act('maidColor', h)} aria-label="顏色 ${h}" aria-pressed="${f.colorHex === h}">${f.colorHex === h ? icon('check', 18, 3) : ''}</button>`).join('')}</div></div>`;
   body += `<div class="row g8"><div class="field grow"><label for="f-sheet-form-studentNo">學號</label>${inp('sheet.form.studentNo', { ph: '例如 07' })}</div><div class="field grow"><label for="f-sheet-form-joinedAt">到職日</label>${inp('sheet.form.joinedAt', { type: 'date' })}</div></div>`;
   body += `<div class="stack g8"><b class="sub">公式照</b><div class="row g8">${f.photo ? `<img src="${esc(f.photo)}" alt="公式照" id="maid-photo-preview" style="width:72px;height:96px;object-fit:cover;border-radius:12px">` : `<div class="cap soft">還沒有公式照</div>`}<span class="grow"></span>${f.photoBusy ? '<span class="cap soft">上傳中…</span>' : `<label class="cbtn ghost filebtn">${icon('image', 16)}${f.photo ? '換一張' : '上傳'}<input type="file" accept="image/*" data-photos="maidPhoto"></label>`}${f.photo ? `<button class="cbtn ghost"${act('maidPhotoClear')}>移除</button>` : ''}</div><div class="cap soft">學院 App、女僕端「我的資料」會顯示。</div></div>`;
-  body += `<div class="field"><label for="f-sheet-form-coserID">Coser 帳號（排班用）</label>${inp('sheet.form.coserID', { ph: '例如 momo（有簽約當女僕的 Coser 帳號）' })}</div>`;
+  body += `<div class="field"><label for="f-sheet-form-coserID">女僕帳號（排班用）</label>${inp('sheet.form.coserID', { ph: '例如 maid.001（她登入用的女僕帳號）' })}</div>`;
   // 2026-12-06 Yume 指示：名冊不顯示價目敘述，原「價格（台幣）」固定價列表整段移除（儲存仍照固定價帶入）
   if (sh.id) body += `<button class="switch" role="switch" id="maid-active" aria-checked="${f.active}"${act('maidActive')}><span class="stack" style="gap:2px;text-align:left"><b>在店裡（出現在座位加購）</b></span><span class="knob"></span></button>`;
   body += btn(sh.id ? '儲存' : '新增女僕', 'saveMaid', null, { ic: 'check', cls: 'save-maid' });
