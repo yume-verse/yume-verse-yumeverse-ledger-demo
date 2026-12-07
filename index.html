@@ -6198,13 +6198,12 @@ function viewMsHome() {
   const pend = pendingRatings(m.id), lets = pendingLetters(m.id), unread = myMessages(m.id).filter(x => !x.read);
   const maidLoading = LIVE && !S.liveMaid && LIVE.link !== false;
   let html = `<div class="row" style="gap:14px">${avatar({ colorHex: m.colorHex, initial: (coser(u.coserID)?.initial ?? m.name[0]) }, 54)}<div class="grow"><div class="t-big">${esc(m.name.replace(/（.*）/, ''))}</div><div class="sub bold soft">學號 ${esc(msProfile(m.id).studentNo ?? '—')}</div></div></div>`;
-  // 打卡卡：今天的班＋打卡狀態＋我的女僕碼（店家 iPad 掃這個碼幫我打卡）
+  // 打卡卡：今天的班＋打卡狀態（女僕碼 QR 打卡已於 2026-12-08 廢除，改姓名＋生日打卡，首頁不再顯示 QR）
   const shiftRow = x => {
     const state = x.checkOutAt ? '已下班' : x.checkInAt ? `已報到 ${clockText(x.checkInAt)}` : '尚未報到';
     return `<div class="row" id="today-shift-${esc(x.id)}"><b class="grow">${x.period} ${periodTime(x.period)}</b><span class="cap soft">${esc(state)}</span>${statusPill(x.status)}</div>`;
   };
-  html += card(stitle('今日打卡') + (todays.length ? todays.map(shiftRow).join('') : `<div class="sub soft">今天沒有班</div>`)
-    + `<div class="row" style="gap:14px;align-items:center"><div class="qr" id="maid-qr" role="img" aria-label="我的女僕碼 QR code" style="width:132px">${qrSvg(`YUME-MAID|${m.id}`)}</div><div class="grow stack" style="gap:2px"><b>我的女僕碼</b><span class="cap soft">上班時請店家用 iPad 掃這個碼幫你打卡（報到／下班）。</span><span class="cap soft">${esc(m.id)}</span></div></div>`, 'maid-checkin-card');
+  html += card(stitle('今日打卡') + (todays.length ? todays.map(shiftRow).join('') : `<div class="sub soft">今天沒有班</div>`), 'maid-checkin-card');
   if (maidLoading) html += card(`<div class="row g8" id="maid-loading">${icon('history', 18)}<span class="sub soft">讀取待辦中…</span></div>`);
   // 待辦三類：店內（座位即將到期）／互動（客人點的加購・互動）／書信（待回信・未讀訊息）
   const todos = LIVE ? (LMx()?.todos || { seats: [], services: [] }) : localMaidTodos(m.id);
