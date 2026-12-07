@@ -4388,12 +4388,12 @@ function secTitle(s) {
   if (s === 'guestBookings') return '來賓預約';
   if (s === 'maidStats') return role() === 'maidManager' ? '業績排名' : '女僕業績';
   if (s === 'coserStats') return '業績排名';
-  const ms = { mHome: '待辦事項', mCommission: '抽成', mServices: '服務', mSched: '排班', mGuests: '我的來賓', mMsg: '訊息與書信', mMe: '我的資料' }[s]; if (ms) return ms;
+  const ms = { mHome: '待辦事項', mCommission: '抽成', mServices: '專屬服務', mSched: '排班', mGuests: '我的來賓', mMsg: '訊息與書信', mMe: '我的資料' }[s]; if (ms) return ms;
   return { home: '首頁', costumes: 'Cos服倉庫', records: '預約紀錄', bookings: '預約', checkout: '記帳', mySales: '我的銷售', inventory: c ? '我的商品' : '商品庫存', reconcile: '收銀對帳', members: '會員', cosers: '名冊', seats: '座位圖', more: '更多' }[s];
 }
 function secShort(s) {
   const c = role() === 'coser';
-  return { coserStats: '業績', maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
+  return { coserStats: '業績', maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '專屬服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
 }
 
 // ================= 小元件 =================
@@ -6343,10 +6343,10 @@ function viewMsInteractSettings(asSection = false) {
   let html = '';
   for (const tier of INTERACT_MENU) {
     html += card(`<div class="row"><b class="grow">${tier.tier}</b><span class="cap soft">好感 ${tier.level} 解鎖</span></div>`
-      + (tier.items.length ? tier.items.map(i => { const on = maidMenuHas(i.id); return `<button class="switch" role="switch" id="menu-${esc(i.id)}" aria-checked="${on}"${act('maidMenuToggle', i.id)}><span class="grow stack" style="gap:1px;text-align:left"><b class="sub">${esc(i.name)}</b><span class="cap soft">公定價 ${money(i.price)}・特殊互動抽成 80%</span></span><span class="knob"></span></button>`; }).join('') : `<div class="row"><span class="grow soft">這一階的公定互動清單還在定案中，定案後會出現在這裡讓你選。</span></div>`), 'tier-card');
+      + (tier.items.length ? tier.items.map(i => { const on = maidMenuHas(i.id); return `<button class="switch" role="switch" id="menu-${esc(i.id)}" aria-checked="${on}"${act('maidMenuToggle', i.id)}><span class="grow stack" style="gap:1px;text-align:left"><b class="sub">${esc(i.name)}</b><span class="cap soft">公定價 ${money(i.price)}・抽成 80%</span></span><span class="knob"></span></button>`; }).join('') : `<div class="row"><span class="grow soft">這一階的公定互動清單還在定案中，定案後會出現在這裡讓你選。</span></div>`), 'tier-card');
   }
   html += `<div class="cap soft">打勾的項目會放進你的互動清單；價格照店家公定價（唯讀），抽成照特殊互動 80% 計。</div>`;
-  return { title: asSection ? '服務' : '互動設定', html, cls: 'narrowcol' };
+  return { title: asSection ? '專屬服務' : '互動設定', html, cls: 'narrowcol' };
 }
 
 /** M06 訊息與書信 */
