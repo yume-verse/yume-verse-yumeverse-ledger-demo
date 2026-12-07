@@ -3961,7 +3961,7 @@ const LEGACY_SHOP_KINDS = [['performance', '表演'], ['deluxePhotoSet', '豪華
 /** 2026-12-05 獨照／合照改版前的拍立得品項：只供舊紀錄解析（kindLabel／kindOf），不進名冊合成（合成照固定價會誤建） */
 const RETIRED_SHOP_KINDS = [['polaroid', '拍立得（一般）'], ['digitalPhoto', '拍立得（數位）']];
 // 客人 App 基礎互動寫進來的加購品項（2026-11-25）：只用在解析／寫回 Notion 對照，不進店舖加購選單與女僕價格表單（名冊沒有這個價格欄）
-const GUEST_ADDON_KINDS = [['mealRitual', '送餐儀式']];
+const GUEST_ADDON_KINDS = [['mealRitual', '畫盤']];
 const SHOP_TEST_PRICE = { ...SHOP_KIND_PRICE };
 // 2026-11-06：女僕連到 Coser 帳號才能排班。
 const SHOP_MAIDS = []; // 本機假資料已清除（2026-12-07）：本機模式女僕名冊從空開始；真名冊走 LIVE 從後端（女僕名冊）來。
@@ -4076,10 +4076,10 @@ function shopSummary(day) {
   const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
   const seatFees = list.reduce((n, r) => n + (r.seatFee ?? 0), 0);
   // 加購分類（2026-12-05 Yume 定案，與後端 link.ts incomeCategoryOf 同一份規則）：
-  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩送餐儀式；
+  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩畫盤（舊名送餐儀式）；
   // 線上服務（付費訊息＋線上拍立得）與書信、道具核銷都不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。
   // 座位加購「拍立得（數位）」是現場品項、不是線上拍立得（線上拍立得是獨立品項、尚未上架），算基礎加購。其餘也算基礎加購。
-  const PERSONAL_ADDON_NAMES = ['送餐儀式'];
+  const PERSONAL_ADDON_NAMES = ['畫盤', '送餐儀式'];
   const allAddOns = list.flatMap(r => r.addOns);
   const personalAddOns = allAddOns.filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
   // 已收款照方式拆（固定四列）：結帳方式是四種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進四列
@@ -4087,8 +4087,8 @@ function shopSummary(day) {
   return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
-// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息・線上拍立得→線上服務；送餐儀式→個人互動；其餘→現場
-const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '線上拍立得': '線上服務', '送餐儀式': '個人互動' })[kind] || '現場';
+// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息・線上拍立得→線上服務；畫盤（舊名送餐儀式，歷史紀錄照舊名）→個人互動；其餘→現場
+const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '線上拍立得': '線上服務', '送餐儀式': '個人互動', '畫盤': '個人互動' })[kind] || '現場';
 // 店鋪當日的連動分類彙總：書信（照收到時間）→道具核銷、付費訊息（照傳送時間）→線上服務、客人道具核銷（照兌換時間）→道具核銷。
 // 本地模式照 MS() 即時算（本地沒有道具核銷紀錄，道具核銷只含書信）；LIVE 模式打後端 /link/shop/day-extras（全店、含道具核銷件數與有定價金額），抓回來前先回零值墊著。
 const dayExtrasCache = {};
@@ -5796,8 +5796,8 @@ const INTERACT_MENU = [ // 公定互動目錄（2026-12-05 定案：四階 35 �
 ];
 // 2026-11-13：好友限動要第 4 級（好感 40、累積消費 NT$8,000 都到）；書信要第 2 級
 const STORY_MIN_SCORE = 40, STORY_LEVEL_TEXT = '第 4 級（好感 40、累積消費 NT$8,000）以上';
-/** 分潤（PDF 方案、道具與分潤；籌備中）：入場費店家 50%、當班女僕平分 50%；拍立得 50%；信紙、告白信紙、送餐儀式、付費訊息 80% */
-const SHARE = { '入場費': 0.5, '拍立得': 0.5, '信紙': 0.8, '告白信紙': 0.8, '送餐儀式': 0.8, '付費訊息': 0.8 };
+/** 分潤（PDF 方案、道具與分潤；籌備中）：入場費店家 50%、當班女僕平分 50%；拍立得 50%；信紙、告白信紙、畫盤、付費訊息 80%（畫盤 2026-12-07 由送餐儀式改名，舊名保留供歷史紀錄判讀） */
+const SHARE = { '入場費': 0.5, '拍立得': 0.5, '信紙': 0.8, '告白信紙': 0.8, '送餐儀式': 0.8, '畫盤': 0.8, '付費訊息': 0.8 };
 const LETTER_PRICE = { '信紙': 500, '告白信紙': 3000 };
 const MSG_PRICE = 50;
 /** 階級（M01 階級條；M09 不做五階階梯）：時數＋年資 */
@@ -6050,7 +6050,7 @@ function maidIncome(maidID, mk = today().slice(0, 7)) {
   for (const x of MS().messages.filter(x => x.maidID === maidID && monthOf(x.at) === mk)) lines.push({ kind: '付費訊息', gross: MSG_PRICE, at: x.at, note: guestName(x.memberID) });
   }
   for (const l of lines) { if (!l.live) l.share = Math.round(l.gross * SHARE[l.kind]); if (!l.category) l.category = incomeCategoryOf(l.kind); }
-  const groups = ['入場費', '拍立得', '信紙', '告白信紙', '送餐儀式', '付費訊息'].map(k => ({ kind: k, rate: SHARE[k], gross: lines.filter(l => l.kind === k).reduce((n, l) => n + l.gross, 0), share: lines.filter(l => l.kind === k).reduce((n, l) => n + l.share, 0), count: lines.filter(l => l.kind === k).length }));
+  const groups = ['入場費', '拍立得', '信紙', '告白信紙', '畫盤', '送餐儀式', '付費訊息'].map(k => ({ kind: k, rate: SHARE[k], gross: lines.filter(l => l.kind === k).reduce((n, l) => n + l.gross, 0), share: lines.filter(l => l.kind === k).reduce((n, l) => n + l.share, 0), count: lines.filter(l => l.kind === k).length }));
   // 營業分類小計（2026-12-05）：道具核銷／線上服務／個人互動（我的分潤）
   const categories = ['道具核銷', '線上服務', '個人互動'].map(c => ({ category: c, share: lines.filter(l => l.category === c).reduce((n, l) => n + l.share, 0), gross: lines.filter(l => l.category === c).reduce((n, l) => n + l.gross, 0) })).filter(x => x.share > 0);
   return { month: mk, total: lines.reduce((n, l) => n + l.share, 0), groups, categories, lines: lines.sort((a, b) => b.at - a.at) };
