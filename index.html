@@ -143,6 +143,9 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .tile{border-radius:16px;padding:14px;background:var(--bg,#fff);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0;text-align:left}
 .tile .tl{font-size:14px;font-weight:900;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tv{font-size:24px;font-weight:900;color:var(--fg,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.tile.hero{padding:18px;gap:8px}
+.tile.hero .tl{font-size:16px}
+.tile.hero .tv{font-size:36px}
 .mtile{border-radius:14px;padding:12px;background:var(--bg,var(--cream));display:flex;flex-direction:column;gap:6px;min-width:0}
 .mtile .tl{font-size:12px;font-weight:800;color:var(--ink-soft)}
 .mtile .tv{font-size:19px;font-weight:900;color:var(--fg,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -4774,7 +4777,7 @@ function viewCompanyHome() {
   // 「全部」時收入格佔兩欄寬（字才顯示得完整），下一列是交易筆數＋Coser 人數；選到個人時維持原三格（2026-12-05）
   // 「全部」時三格可鑽取：收入／Coser 人數 → 每位 Coser 業績；交易筆數 → 當日商品販售數量（2026-12-05）
   const tiles = [
-    numTile(cid == null ? (isToday() ? '今日 Cosplay 收入' : '當天 Cosplay 收入') : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)', cid == null ? 'span2' : '', cid == null ? 'openCoserDay' : null),
+    numTile(cid == null ? (isToday() ? '今日 Cosplay 收入' : '當天 Cosplay 收入') : `${sc?.shortName ?? ''} ${dn}收入`, money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)', cid == null ? 'span2 hero' : 'hero', cid == null ? 'openCoserDay' : null),
     numTile('交易筆數', `${s.transactionCount} 筆`, 'var(--ink)', '#fff', '', cid == null ? 'openProductDay' : null),
     cid == null ? numTile('Coser 人數', `${activeCosers} 人`, 'var(--ink)', '#fff', '', 'openCoserDay') : numTile('售出件數', `${s.itemCount} 件`, 'var(--ink)', '#fff')
   ].join('');
