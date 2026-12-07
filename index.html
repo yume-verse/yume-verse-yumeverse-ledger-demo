@@ -5224,18 +5224,18 @@ function memberNoHint(raw, showName) {
   return '';
 }
 const maskPhone = p => p && p.length > 6 ? `${p.slice(0, 4)}••${p.slice(-3)}` : (p || '');
-// ================= 客人 App 連動：兌換道具、客人預約（2026-11-13；店鋪管理、女僕管理） =================
+// ================= 客人 App 連動：兌換道具、客人預約（2026-11-13；店鋪管理、女僕管理、女僕個人） =================
 const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>${esc(what)}要接後端才能用</b><span class="cap soft">資料在希恩絲學院 App 那邊，網址加上 ?api= 接後端再試。</span></div>`, 'p24'), cls: 'narrowcol' });
 function viewRedeem() {
   if (!LIVE) return liveOnly('兌換道具', '兌換');
   const r = U.redeem || (U.redeem = { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null });
   const ex = dayExtrasOf(today());
   let html = ex.itemRedemptions.count ? card(`<div class="stack g8" id="redeem-today">${stitle('今日道具核銷', ex.itemRedemptions.count)}${info('核銷金額（有定價的）', money(ex.itemRedemptions.amount))}${ex.itemRedemptions.unpricedCount ? `<span class="cap soft">另有 ${ex.itemRedemptions.unpricedCount} 件沒有定價，只計件數</span>` : ''}</div>`) : '';
-  // 待核銷清單（2026-12-06）：客人指定女僕使用道具後轉待兌換，列在這裡等女僕核銷；女僕個人帳號後端只回她自己的。清單是空的就不顯示卡（同今日彙總的慣例）。
+  // 待核銷清單（2026-12-07 改制）：客人入座後使用道具就轉待兌換、不指名女僕，核銷當下才決定歸屬；女僕個人帳號後端只回未指名＋指名她自己的。清單是空的就不顯示卡（同今日彙總的慣例）。
   if (!r.list && !r.listBusy && !r.listError) liveRedeemList();
   if (r.listError) html += card(`<div class="stack g8" id="redeem-list">${stitle('待核銷清單')}<div class="cap" style="color:var(--danger)">${esc(r.listError)}</div>${btn('重新讀取', 'redeemListReload', null, { kind: 'secondary', ic: 'history' })}</div>`);
   else if (!r.list) html += card(`<div class="stack g8" id="redeem-list">${stitle('待核銷清單')}<div class="cap soft">讀取中…</div></div>`);
-  else if (r.list.length) html += card(`<div id="redeem-list">${stitle('待核銷清單', r.list.length)}${r.list.map(x => `<div class="row g8" id="redeem-item-${esc(x.itemID)}"><span class="grow stack" style="gap:2px"><b>${esc(x.name || '')}</b><span class="cap soft">${esc(x.memberName || '')}${x.memberCode ? `・會員 ${esc(memberNoText(x.memberCode))}` : ''}・指定 ${esc(x.maidName || '')}</span><span class="cap soft num">兌換碼 ${esc(x.code || '')}</span></span>${btn(r.redeemingID === x.itemID ? '核銷中…' : '核銷', 'redeemItem', x.itemID, { ic: 'check', cls: 'redeem-item-btn', dis: !!r.redeemingID })}</div>`).join(HR)}</div>`);
+  else if (r.list.length) html += card(`<div id="redeem-list">${stitle('待核銷清單', r.list.length)}${r.list.map(x => `<div class="row g8" id="redeem-item-${esc(x.itemID)}"><span class="grow stack" style="gap:2px"><b>${esc(x.name || '')}</b><span class="cap soft">${esc(x.memberName || '')}${x.memberCode ? `・會員 ${esc(memberNoText(x.memberCode))}` : ''}・${x.maidName ? `指定 ${esc(x.maidName)}` : '未指定女僕（核銷時決定歸屬）'}</span><span class="cap soft num">兌換碼 ${esc(x.code || '')}${x.at ? `・使用 ${esc(x.at)}` : ''}</span></span>${btn(r.redeemingID === x.itemID ? '核銷中…' : '核銷', 'redeemItem', x.itemID, { ic: 'check', cls: 'redeem-item-btn', dis: !!r.redeemingID })}</div>`).join(HR)}</div>`);
   html += card(`<div class="stack g8"><b class="sub">對方出示的兌換碼</b>${inp('redeem.code', { ph: '例如 AB12CD34', upper: true, enter: 'redeemSubmit' })}
     <div class="row g8 wrap">${btn(r.busy ? '兌換中…' : '兌換', 'redeemSubmit', null, { ic: 'check', dis: r.busy || (r.code || '').replace(/[^A-Za-z0-9]/g, '').length < 6 })}<button class="cbtn ghost"${act('redeemScan')}>${icon('camera', 16)}${r.scanning ? '停止掃描' : '用相機掃描'}</button></div>
     ${r.scanning ? '<video id="redeem-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
@@ -5264,6 +5264,45 @@ async function liveRedeemList() {
   try { const d = await liveFetch('/link/shop/redeem-list'); if (U.redeem === r) r.list = Array.isArray(d.items) ? d.items : []; }
   catch (e) { if (U.redeem === r) r.listError = liveMessage(e); }
   r.listBusy = false; render();
+}
+// 核銷選人（2026-12-07 改制）：當下在班的女僕＝今日班表已報到、未下班（跟後端 onDutyMaidIDs 同口徑）；名字以名冊為準
+const onDutyMaidsForRedeem = () => {
+  const seen = new Map();
+  for (const x of schedule().shifts) {
+    if (x.day === today() && x.status === '已報到' && !x.checkOutAt && x.maidID && !seen.has(x.maidID)) {
+      const m = seatBoard().maids.find(m => m.id === x.maidID);
+      seen.set(x.maidID, { id: x.maidID, name: m?.name || x.maidName || x.maidID });
+    }
+  }
+  return [...seen.values()];
+};
+// 店鋪／女僕管理核銷前先選在班女僕（女僕個人不走這裡：後端以核銷人本人為歸屬並驗她在班）；沒人在班就擋下
+function pickRedeemMaid(run) {
+  const duty = onDutyMaidsForRedeem();
+  if (!duty.length) { show('failure', '目前沒有在班女僕，不能核銷。等女僕報到後再試。'); return; }
+  ask('這張算哪位女僕的？', '核銷後業績與分潤算給她，請選當下在班的女僕。', duty.map(m => ({ label: m.name, run: () => run(m.id) })), '取消');
+}
+function doRedeemCode(code, maidId) {
+  const r = U.redeem; if (!r || r.busy) return;
+  r.busy = true; r.last = null;
+  liveFetch('/link/shop/redeem', maidId ? { code, maidId } : { code })
+    .then(x => { r.last = x; r.code = ''; if (x.result === 'redeemed') { show('success', `已兌換 ${x.name}`); delete dayExtrasCache[today()]; liveDayExtras(today()); if (r.list) { r.list = null; liveRedeemList(); } } })
+    .catch(e => { r.last = { result: 'notFound', message: e.status === 404 ? '找不到這個兌換碼' : liveMessage(e) }; })
+    .finally(() => { r.busy = false; render(); });
+}
+function doRedeemItem(itemId, maidId) {
+  const r = U.redeem; if (!r || r.redeemingID) return;
+  const item = (r.list || []).find(x => x.itemID === itemId);
+  r.redeemingID = itemId; render();
+  liveFetch('/link/shop/redeem-item', maidId ? { itemId, maidId } : { itemId })
+    .then(x => {
+      if (x.result === 'redeemed') { show('success', `已核銷 ${x.name || item?.name || '道具'}`); delete dayExtrasCache[today()]; liveDayExtras(today()); }
+      else if (x.result === 'alreadyRedeemed') show('info', '這件道具已經核銷過了');
+      else show('failure', '找不到這件待核銷道具');
+      r.list = null; liveRedeemList();
+    })
+    .catch(e => { show('failure', liveMessage(e)); })
+    .finally(() => { r.redeemingID = null; render(); });
 }
 async function liveGuestBookings() {
   const g = U.guestBk; g.busy = true; g.error = null;
@@ -7758,26 +7797,16 @@ const A = {
   redeemSubmit() {
     const r = U.redeem; if (!LIVE || !r || r.busy) return;
     const code = (r.code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(); if (code.length < 6) return;
-    r.busy = true; r.last = null;
-    liveFetch('/link/shop/redeem', { code })
-      .then(x => { r.last = x; r.code = ''; if (x.result === 'redeemed') { show('success', `已兌換 ${x.name}`); delete dayExtrasCache[today()]; liveDayExtras(today()); if (r.list) { r.list = null; liveRedeemList(); } } })
-      .catch(e => { r.last = { result: 'notFound', message: e.status === 404 ? '找不到這個兌換碼' : liveMessage(e) }; })
-      .finally(() => { r.busy = false; render(); });
+    // 2026-12-07 改制：女僕個人直接核銷（歸屬＝本人，後端驗在班）；店鋪／女僕管理先選在班女僕
+    if (maidOf(U.user)) { doRedeemCode(code, null); return; }
+    pickRedeemMaid(maidId => doRedeemCode(code, maidId));
   },
   redeemListReload() { const r = U.redeem; if (!LIVE || !r) return; r.list = null; r.listError = null; liveRedeemList(); render(); },
   redeemItem(itemId) {
     const r = U.redeem; if (!LIVE || !r || r.redeemingID) return;
-    const item = (r.list || []).find(x => x.itemID === itemId);
-    r.redeemingID = itemId; render();
-    liveFetch('/link/shop/redeem-item', { itemId })
-      .then(x => {
-        if (x.result === 'redeemed') { show('success', `已核銷 ${x.name || item?.name || '道具'}`); delete dayExtrasCache[today()]; liveDayExtras(today()); }
-        else if (x.result === 'alreadyRedeemed') show('info', '這件道具已經核銷過了');
-        else show('failure', '找不到這件待核銷道具');
-        r.list = null; liveRedeemList();
-      })
-      .catch(e => { show('failure', liveMessage(e)); })
-      .finally(() => { r.redeemingID = null; render(); });
+    // 2026-12-07 改制：女僕個人直接核銷（歸屬＝本人，後端驗在班）；店鋪／女僕管理先選在班女僕
+    if (maidOf(U.user)) { doRedeemItem(itemId, null); return; }
+    pickRedeemMaid(maidId => doRedeemItem(itemId, maidId));
   },
   guestBkDay(n) { const g = U.guestBk; if (!g) return; g.day = +n ? dayKey(new Date(Date.parse(g.day + 'T12:00:00') + +n * 864e5)) : today(); g.data = null; liveGuestBookings(); },
   openMaidForm(id) {
