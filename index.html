@@ -6285,7 +6285,8 @@ function viewMsGuests() {
   html += card(`<div class="row"><b class="grow">來賓分組</b><button class="cbtn ghost" id="open-guest-groups"${act('openGuestGroups')}>管理分組</button></div>`
     + (groups.length ? `<div class="row g8 wrap">${groups.map(g => `<span class="pill" style="background:${g.color}2b;color:var(--ink)"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${g.color};margin-right:5px"></i>${esc(g.name)}・${list.filter(x => x.groupId === g.id).length}</span>`).join('')}</div>`
       : ''));
-  const guestRow = g => { const grp = g.groupId ? guestGroupById(g.groupId) : null; return `<button class="row guest-row" style="width:100%;min-height:64px;text-align:left" id="guest-${esc(g.memberID)}"${act('pushMaidGuest', g.memberID)}><span class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:16px">${esc(g.name)}</b>${g.pinned ? `<span style="color:var(--pink-deep);display:flex">${icon('pin', 14, 2.4)}</span>` : ''}</span><span class="cap soft">#${esc(memberNoText(g.memberID))}</span><span class="row g8 wrap cap"><span class="pill" style="background:var(--gray-pale);color:var(--ink)">累積消費 ${esc(money(g.spend))}</span><span class="pill" style="background:var(--gray-pale);color:var(--ink)">最近來店 ${g.last ? esc(g.last.day.slice(5).replace('-', '/')) : '—'}</span>${g.cheki ? `<span class="pill" style="background:var(--gray-pale);color:var(--ink)">拍立得 ${g.cheki} 張</span>` : ''}${g.special ? `<span class="pill" style="background:var(--gray-pale);color:var(--ink)">特殊互動 ${g.special} 次</span>` : ''}${grp ? `<span class="pill" style="background:${grp.color}2b;color:var(--ink)"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${grp.color};margin-right:5px"></i>${esc(grp.name)}</span>` : ''}</span></span>${heartPill(g.score)}${icon('chevron-right', 16, 3)}</button>`; };
+  // 2026-12-07 改版（與原生端同步）：清單列只留來賓名、釘選與分組標籤；累積消費／最近來店／拍立得・特殊互動統計移到來賓詳情
+  const guestRow = g => { const grp = g.groupId ? guestGroupById(g.groupId) : null; return `<button class="row guest-row" style="width:100%;min-height:64px;text-align:left" id="guest-${esc(g.memberID)}"${act('pushMaidGuest', g.memberID)}><span class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:16px">${esc(g.name)}</b>${g.pinned ? `<span style="color:var(--pink-deep);display:flex">${icon('pin', 14, 2.4)}</span>` : ''}</span>${grp ? `<span class="row g8 wrap cap"><span class="pill" style="background:${grp.color}2b;color:var(--ink)"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${grp.color};margin-right:5px"></i>${esc(grp.name)}</span></span>` : ''}</span>${icon('chevron-right', 16, 3)}</button>`; };
   if (!list.length) html += card(empty('user-round', U.maidGuestSearch ? '找不到符合的來賓' : '還沒有跟你互動過的來賓'));
   for (const [zk, zt] of GUEST_ZONES) {
     const rows = list.filter(g => g.zone === zk);
@@ -6299,7 +6300,8 @@ function viewMsGuests() {
 function viewMsGuestDetail(memberID) {
   const m = myMaid(), st = bondState(m.id, memberID), pend = pendingRatings(m.id).filter(v => v.memberID === memberID);
   const hist = LIVE ? (liveG(memberID)?.history || []).map(h => ({ kind: h.kind, points: h.points, at: isoMs(h.at) })).slice(0, 8) : MS().ratings.filter(r => r.maidID === m.id && r.memberID === memberID).sort((a, b) => b.at - a.at).slice(0, 8);
-  let html = card(`<div class="row"><span class="grow stack" style="gap:2px"><b style="font-size:20px">${esc(guestName(memberID))}</b><span class="cap soft">#${esc(memberNoText(memberID))}</span></span>${heartPill(st.score)}</div>`
+  const tc = guestTierCounts(m.id, memberID);
+  let html = card(`<div class="row"><span class="grow stack" style="gap:2px"><b style="font-size:20px">${esc(guestName(memberID))}</b><span class="cap soft">#${esc(memberNoText(memberID))}</span></span>${heartPill(st.score)}</div><div class="cap" style="color:var(--pink-deep)"><b>拍立得 ${tc.cheki} 張・特殊互動 ${tc.special} 次</b></div>`
     + (st.next ? `<div class="gate" id="gate"><b class="sub">下一階段雙閘門</b>
       <div class="row"><span class="grow">累積消費 ${esc(money(st.spend))}／門檻 ${st.next.spend == null ? '不公開' : esc(money(st.next.spend))}</span>${okMark(st.spendOk)}</div>
       <div class="row"><span class="grow">我的給分 ${st.score}／需要 ${st.next.score}</span>${okMark(st.scoreOk)}</div></div>` : '<div class="cap soft">已經到最高階段。</div>'));
@@ -6321,6 +6323,9 @@ function viewMsGuestDetail(memberID) {
     + (st.reached ? `<div class="cap soft">目前已解鎖：${esc(BOND_LEVELS.filter(l => l.score <= st.reached.score).map(l => l.unlock).join('、'))}</div>` : '<div class="cap soft">還沒解鎖任何內容。</div>'));
   html += card(`<button class="row" style="width:100%;min-height:52px" id="open-toggles"${act('pushMaidToggles', memberID)}><span style="color:var(--pink)">${icon('heart', 20)}</span><b class="grow" style="text-align:left">對 ${esc(guestName(memberID))} 的互動菜單</b>${icon('chevron-right', 18, 3)}</button>`, 'p8');
   html += card(stitle('給分紀錄') + (hist.length ? hist.map(r => `<div class="row cap"><span class="grow soft">${esc(timeText(r.at))}・${esc(r.kind)}</span><b style="color:${r.kind === '舉報歸零' ? 'var(--danger, #C62828)' : 'var(--ink)'}">${r.kind === '給分' ? `+${r.points}` : r.kind === '舉報歸零' ? '歸零' : '—'}</b></div>`).join('') : empty('heart', '還沒有給分紀錄')));
+  // 消費紀錄（2026-12-07 改版，與原生端同步）：後端 overview 的 spendDays 逐日分組；示範模式沒有這份資料就顯示空狀態
+  { const sd = LIVE ? (liveG(memberID)?.spendDays || []) : [];
+    html += card(stitle('消費紀錄') + (sd.length ? sd.map(d => `<div class="row"><b class="grow">${esc(dayText(d.day))}</b><b class="num">${esc(money(d.total))}</b></div>` + (d.lines || []).map(l => `<div class="row cap"><span class="grow soft">${esc(l.label)}</span><span class="soft">${esc(money(l.amount))}</span></div>`).join('')).join(HR) : empty('coins', '還沒有消費紀錄'))); }
   html += `<button class="btn secondary report-btn" id="report-private" style="--b:var(--danger, #C62828)"${act('maidReport', memberID)}>${icon('triangle-alert', 20, 2.6)}<span>舉報私下聯繫</span></button>`;
   return { title: '來賓詳情・給分', html, cls: 'narrowcol' };
 }
@@ -7470,10 +7475,7 @@ async function liveStatus() {
 async function liveLogin(account, password, fromQuick = false) {
   U.login.busy = true; U.login.error = null; render();
   try {
-    const r = await liveFetch('/auth/login', { account, password });
-    // 首登強制改密碼（2026-12-07）：還在用暫時密碼的帳號，網頁版不做改密碼畫面，先擋下請她去 App 改
-    if (r.mustChange) { U.login.error = '這個帳號還在用暫時密碼，請先在夢次元 App 完成改密碼，再回來登入。'; return; }
-    await liveStart(r);
+    await liveStart(await liveFetch('/auth/login', { account, password }));
     saveLiveQuick(account, password); // 登入成功就存進這台的快速登入清單（多筆，同帳號更新密碼）
   } catch (e) {
     U.login.error = e.status === 401 || e.status === 400
