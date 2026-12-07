@@ -4984,7 +4984,9 @@ function viewReconcile() {
 function viewSalesHistory() {
   const u = U.user, day = selDay(), s = reconcile(day, u, null, reportCurrency()), list = visibleSales(u, day);
   const others = activeDays(u).filter(d => d !== day).slice(0, 14);
-  const tiles = [mtile('商品收入', money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'), mtile('App 售出件數', `${s.itemCount} 件`)];
+  // 我的抽成（2026-12-07 Yume 定案）：40% 方案實拿銷售額 60%、10% 方案實拿 90%（基數＝商品收入）；其他方案維持 App 售出件數
+  const shareRate = { '40%方案': 0.6, '10%方案': 0.9 }[rosterProfile(u.coserID)?.plan] ?? null;
+  const tiles = [mtile('商品收入', money(s.companySales, s.currency), 'var(--pink-deep)', 'var(--pink-pale)'), shareRate != null ? mtile('我的抽成', money(Math.round(s.companySales * shareRate), s.currency)) : mtile('App 售出件數', `${s.itemCount} 件`)];
   if (s.personalSales > 0) tiles.push(mtile('個人互動收入', money(s.personalSales, s.currency), 'var(--ink-soft)'));
   const html = [dayPicker() + currencySwitch(), `<div class="tiles">${tiles.join('')}</div>`,
     card(stitle('交易紀錄', list.length) + (list.length ? joinRows(list, x => saleRow(x)) : empty('inbox', '這天還沒有你的交易'))),
