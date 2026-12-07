@@ -510,6 +510,23 @@ body.host{background:#E9DFD0}
 .switch-off{width:51px;height:31px;border-radius:16px;background:var(--gray-pale);opacity:.6}
 .seg button .n{margin-left:6px;background:var(--pink);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}
 .tier-card .switch + .switch{border-top:1px solid var(--line);padding-top:8px}
+  /* 待辦面板・座位明細・請款・訊息輸入（2026-12-08 比照原生端 build 35 同步） */
+  .seat-badge{display:inline-block;background:var(--gray-pale);border-radius:6px;padding:1px 7px;font-weight:800;font-size:13px}
+  .todo-row{align-items:flex-start}
+  .gname{color:var(--pink-deep);text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+  .mcomposer{display:flex;gap:8px;align-items:center}
+  .mcomposer-field{flex:1;min-width:0;display:block}
+  .mcomposer-input{width:100%;height:44px;border:2px solid #22295A;border-radius:999px;padding:0 16px;font-size:16px;font-weight:500;background:#fff;color:var(--ink);outline:none;box-sizing:border-box}
+  .mcomposer-input:focus{box-shadow:0 0 0 3px #F4B3C8}
+  .mcomposer-send{height:44px;border:none;border-radius:999px;background:#34417A;color:#FFF3D7;padding:0 14px;font-weight:800;font-size:15px;display:inline-flex;gap:5px;align-items:center;cursor:pointer;flex:none}
+  .mcomposer-send:disabled{opacity:.45}
+  .mcomposer-count{text-align:center;font-size:12px;color:var(--ink-soft);margin-top:6px}
+  .mcomposer-count.over{color:var(--danger)}
+  .claim-receipts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .claim-receipts a img{width:64px;height:64px;object-fit:cover;border-radius:10px;display:block}
+  .claim-thumb{position:relative;display:inline-block}
+  .claim-thumb img{width:64px;height:64px;object-fit:cover;border-radius:10px;display:block}
+  .claim-del{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--danger);color:#fff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 </style>
 </head>
 <body>
@@ -4360,10 +4377,10 @@ const qtyInCart = id => U.cart.find(i => i.productID === id)?.quantity ?? 0;
 
 function sectionsFor() {
   switch (role()) {
-    case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'coserStats', 'more']; // 2026-12-07：更多加 Coser 業績排名
+    case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'coserStats', 'claims', 'more']; // 2026-12-07：更多加 Coser 業績排名
     case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'redeem', 'guestBookings', 'more'];
     case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'redeem', 'guestBookings', 'reconcile', 'more']; // 2026-12-05 22:39：會員管理與收銀對帳再對調（換回來）
-    default: return isMaidUser() ? MAID_LAYOUT : ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), 'more'];
+    default: return isMaidUser() ? MAID_LAYOUT : ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), 'claims', 'more'];
   }
 }
 function tabsFor() {
@@ -4377,9 +4394,9 @@ function tabsFor() {
 // 女僕個人版面（2026-12-05 全面改版，Yume 定案）：有女僕身分的帳號改成比照店家管理的版面——
 // 待辦事項（首頁）、抽成、服務、排班、我的來賓、訊息與書信、收銀對帳（與店家同一份錢箱）、我的資料、兌換道具；不再沿用 Coser 個人版面
 const MAID_LAYOUT = ['mHome', 'mCommission', 'mServices', 'mSched', 'mGuests', 'mMsg', 'reconcile', 'mMe', 'redeem', 'more'];
-const moreSectionsFor = () => sectionsFor().filter(s => !tabsFor().includes(s) && s !== 'more');
-const SEC_ICON = { coserStats: 'chart-column', maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'clipboard-list', mCommission: 'coins', mServices: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
-const SEC_GROUP = { coserStats: 'Coser', maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mCommission: '女僕', mServices: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
+const moreSectionsFor = () => sectionsFor().filter(s => !tabsFor().includes(s) && s !== 'more' && (s !== 'claims' || claimsEntryVisible()));
+const SEC_ICON = { claims: 'banknote', coserStats: 'chart-column', maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'clipboard-list', mCommission: 'coins', mServices: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
+const SEC_GROUP = { claims: 'Coser', coserStats: 'Coser', maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mCommission: '女僕', mServices: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
 function secTitle(s) {
   const c = role() === 'coser';
   if (role() === 'maidManager' && s === 'home') return '營業額';
@@ -4391,16 +4408,18 @@ function secTitle(s) {
   if (s === 'guestBookings') return '來賓預約';
   if (s === 'maidStats') return role() === 'maidManager' ? '業績排名' : '女僕業績';
   if (s === 'coserStats') return '業績排名';
+  if (s === 'claims') return role() === 'company' ? '請款審核' : '請款';
   const ms = { mHome: '待辦事項', mCommission: '抽成', mServices: '專屬服務', mSched: '排班', mGuests: '我的來賓', mMsg: '訊息與書信', mMe: '我的資料' }[s]; if (ms) return ms;
   return { home: '首頁', costumes: 'Cos服倉庫', records: '預約紀錄', bookings: '預約', checkout: '記帳', mySales: '我的銷售', inventory: c ? '我的商品' : '商品庫存', reconcile: '收銀對帳', members: '會員', cosers: '名冊', seats: '座位圖', more: '更多' }[s];
 }
 function secShort(s) {
   const c = role() === 'coser';
-  return { coserStats: '業績', maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '專屬服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
+  return { claims: '請款', coserStats: '業績', maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '專屬服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
 }
 
 // ================= 小元件 =================
 Object.assign(ICONS, {
+  send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
   armchair: '<path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3" /> <path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z" /> <path d="M5 18v2" /> <path d="M19 18v2" />',
   coffee: '<path d="M10 2v2" /> <path d="M14 2v2" /> <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /> <path d="M6 2v2" />',
   coins: '<circle cx="8" cy="8" r="6" /> <path d="M18.09 10.37A6 6 0 1 1 10.34 18" /> <path d="M7 6h1v4" /> <path d="m16.71 13.88.7.71-2.82 2.82" />',
@@ -4671,7 +4690,7 @@ function tabbar() {
   return `<nav class="tabbar" aria-label="主要功能">${tabsFor().map(s => { const b = badgeFor(s); return `<button class="tab${U.section === s ? ' on' : ''}"${act('tab', s)} aria-current="${U.section === s ? 'page' : 'false'}">${icon(SEC_ICON[s], 24, 2.2)}<span>${secShort(s)}</span>${b > 0 ? `<span class="bdg">${b}</span>` : ''}</button>`; }).join('')}</nav>`;
 }
 function sidebar() {
-  const secs = sectionsFor(); const groups = unique(secs.map(s => SEC_GROUP[s])); const u = U.user;
+  const secs = sectionsFor().filter(s => s !== 'claims' || claimsEntryVisible()); const groups = unique(secs.map(s => SEC_GROUP[s])); const u = U.user;
   let h = `<aside class="sidebar"><div class="brand">Yumeverse<small>${LIVE ? '夢次元記帳' : '夢次元記帳・網頁版'}</small></div>`;
   for (const g of groups) {
     h += `<div class="side-group">${g}</div>`;
@@ -4745,6 +4764,7 @@ function sectionView(s) {
     case 'reconcile': return (role() === 'shopManager' || isMaidUser()) ? viewShopReconcile() : viewReconcile();
     case 'maidStats': return viewShopMaidStats();
     case 'coserStats': return viewCoserStats();
+    case 'claims': return role() === 'company' ? viewClaimsReview() : viewCoserClaims();
     case 'costumes': return viewCostumes();
     case 'records': return viewRecords();
     case 'bookings': return viewBookings();
@@ -5413,6 +5433,10 @@ function viewSeats() {
   // 門口投放區（2026-12-04）：平常低調，拖東西靠近時亮起來（.hot 由拖放程式切換）
   const door = `<div class="seat-door" id="seat-door">${icon('log-out', 20)}<div class="grow" style="text-align:left"><b>門口</b><div class="cap">結帳後把座位拖到這裡離店</div></div></div>`;
   const html = card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}</div><div class="seat-map">${colHeads}${rows}</div>${door}${legend}`);
+  if (LIVE && (role() === 'shopManager' || role() === 'maidManager')) {
+    if (!SHOP_TODOS.data && !SHOP_TODOS.loading && nowMs() - SHOP_TODOS.lastTry > 4000) loadShopTodos();
+    return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + shopTodosPanelHTML() };
+  }
   return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html };
 }
 
@@ -6169,6 +6193,7 @@ const maidTestTools = () => LIVE ? '' : card(`<b>來賓動作</b><div class="cap
 /** M01 首頁：上班前要知道的事一頁看完 */
 function viewMsHome() {
   const m = myMaid(), u = U.user, now = nowMs(), t = today();
+  if (!m) return { title: '我的首頁', cls: 'narrowcol', html: card(`<div class="sub soft">讀取中…</div>`) }; // 資料還沒抓到（首次登入）先顯示讀取中，抓到會自動重畫
   const todays = myShifts(m.id).filter(x => x.day === t && SHIFT_ACTIVE.includes(x.status));
   const pend = pendingRatings(m.id), lets = pendingLetters(m.id), unread = myMessages(m.id).filter(x => !x.read);
   const maidLoading = LIVE && !S.liveMaid && LIVE.link !== false;
@@ -6185,9 +6210,12 @@ function viewMsHome() {
   const todos = LIVE ? (LMx()?.todos || { seats: [], services: [] }) : localMaidTodos(m.id);
   const todoCard = (id, title, ic, rows) => rows.length ? card(stitle(title, rows.length) + rows.join(HR), id) : '';
   html += todoCard('todo-shop', '店內', 'armchair', todos.seats.map(x => `<div class="row" id="todo-seat-${esc(x.seatRecordID)}"><span style="color:var(--orange-deep)">${icon('armchair', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>座位 ${esc(x.seat)} 即將到期</b><span class="cap soft">${esc(x.name)}・剩 ${x.minsLeft} 分鐘，請準備結帳</span></span></div>`));
-  html += todoCard('todo-services', '互動', 'sparkles', todos.services.map(x => (x.kind === 'interact' || x.kind === 'basic')
-    ? `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act(x.kind === 'basic' ? 'maidBasicDone' : 'maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${esc(x.label)}</b><span class="cap soft">${esc(x.name)}・${esc(timeText(Date.parse(x.at) || now))}</span></span><span class="cbtn">完成</span></button>`
-    : `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${esc(x.label)}</b><span class="cap soft">${esc(x.name)}・${esc(timeText(Date.parse(x.at) || now))}</span></span></div>`));
+  html += todoCard('todo-services', '互動', 'sparkles', todos.services.map(x => {
+    const lbl = `${esc(x.label)}${x.qty > 1 ? ` ×${x.qty}` : ''}`, sub = `${esc(x.name)}${x.seat ? `・座位 ${esc(x.seat)}` : ''}・${esc(timeText(Date.parse(x.at) || now))}`;
+    if (x.kind === 'interact' || x.kind === 'basic') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act(x.kind === 'basic' ? 'maidBasicDone' : 'maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
+    if (LIVE && x.kind === 'addon') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act('maidAddonDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
+    return `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span></div>`;
+  }));
   html += todoCard('todo-letters-card', '書信', 'mail', [
     ...(lets.length ? [`<button class="row" style="width:100%;min-height:48px" id="todo-letters"${act('jump', 'mMsg')}><span style="color:var(--pink-deep)">${icon('mail', 18)}</span><b class="grow" style="text-align:left">待回信 ${lets.length} 封（書信一定要回）</b>${icon('chevron-right', 16, 3)}</button>`] : []),
     ...(unread.length ? [`<button class="row" style="width:100%;min-height:48px" id="todo-messages"${act('maidMsgTabJump')}><span style="color:var(--ink-soft)">${icon('message-square-text', 18)}</span><b class="grow" style="text-align:left">付費訊息未讀 ${unread.length} 則（可以不回）</b>${icon('chevron-right', 16, 3)}</button>`] : [])
@@ -6365,13 +6393,13 @@ function viewMsMessages() {
   const unread = msgs.filter(x => !x.read).length, pend = letters.filter(l => l.status === '待回信');
   let html = `<div class="seg" role="tablist"><button class="${tab === 'messages' ? 'on' : ''}" id="mm-tab-messages"${act('maidMsgTab', 'messages')}>訊息${unread ? `<span class="n">${unread}</span>` : ''}</button><button class="${tab === 'letters' ? 'on' : ''}" id="mm-tab-letters"${act('maidMsgTab', 'letters')}>書信${pend.length ? `<span class="n">${pend.length}</span>` : ''}</button></div>`;
   if (tab === 'letters') {
-    const row = l => `<button class="row" style="width:100%;min-height:60px;text-align:left" id="letter-${esc(l.id)}"${act('openMaidLetter', l.id)}><span style="color:var(--pink)">${icon('mail', 22)}</span><span class="grow stack" style="gap:2px"><b>${esc(guestName(l.memberID))}</b><span class="row g8"><span class="pill" style="background:${l.kind === '告白信紙' ? 'var(--pink-pale)' : 'var(--green-pale)'};color:${l.kind === '告白信紙' ? 'var(--pink-deep)' : 'var(--green-deep)'}">${esc(l.kind)}</span></span></span><span class="stack" style="gap:3px;align-items:flex-end"><span class="cap soft">收到 ${esc(timeText(l.at).split(' ')[0])}</span>${l.status === '待回信' ? '<span class="pill" style="background:var(--danger-pale, #FDE4E4);color:var(--danger, #C62828)">必回</span>' : `<span class="pill" style="background:var(--gray-pale);color:var(--ink-soft)">已回・${esc(stampText(l.stamp))}</span>`}</span></button>`;
+    const row = l => `<button class="row" style="width:100%;min-height:60px;text-align:left" id="letter-${esc(l.id)}"${act('openMaidLetter', l.id)}><span style="color:var(--pink)">${icon('mail', 22)}</span><span class="grow stack" style="gap:2px"><b><span class="gname"${act('openGuestInfo', l.memberID)}>${esc(guestName(l.memberID))}</span></b><span class="row g8"><span class="pill" style="background:${l.kind === '告白信紙' ? 'var(--pink-pale)' : 'var(--green-pale)'};color:${l.kind === '告白信紙' ? 'var(--pink-deep)' : 'var(--green-deep)'}">${esc(l.kind)}</span></span></span><span class="stack" style="gap:3px;align-items:flex-end"><span class="cap soft">收到 ${esc(timeText(l.at).split(' ')[0])}</span>${l.status === '待回信' ? '<span class="pill" style="background:var(--danger-pale, #FDE4E4);color:var(--danger, #C62828)">必回</span>' : `<span class="pill" style="background:var(--gray-pale);color:var(--ink-soft)">已回・${esc(stampText(l.stamp))}</span>`}</span></button>`;
     html += card(stitle('待回信', pend.length) + (pend.length ? pend.map(row).join(HR) : empty('mail', '沒有待回的信')));
     const done = letters.filter(l => l.status === '已回信');
     if (done.length) html += card(stitle('已回信', done.length) + done.map(row).join(HR));
     html += `<div class="cap soft">信紙、告白信紙必回：手寫回信並蓋上對應的印章。</div>`;
   } else {
-    html += card(stitle('付費訊息', msgs.length) + (msgs.length ? msgs.map(x => `<button class="row" style="width:100%;min-height:60px;text-align:left;align-items:flex-start" id="msg-${esc(x.id)}"${act('openMaidMsg', x.id)}><span style="color:var(--pink)">${icon('message-square-text', 22)}</span><span class="grow stack" style="gap:3px"><span class="row g8"><b>${esc(guestName(x.memberID))}</b>${x.read ? '' : '<i class="unread-dot"></i>'}</span><span class="sub">${esc(x.text)}</span>${x.reply ? `<span class="cap soft">你回：${esc(x.reply)}</span>` : ''}</span><span class="cap soft">${esc(timeText(x.at))}</span></button>`).join(HR) : empty('message-square-text', '還沒有訊息')));
+    html += card(stitle('付費訊息', msgs.length) + (msgs.length ? msgs.map(x => `<button class="row" style="width:100%;min-height:60px;text-align:left;align-items:flex-start" id="msg-${esc(x.id)}"${act('openMaidMsg', x.id)}><span style="color:var(--pink)">${icon('message-square-text', 22)}</span><span class="grow stack" style="gap:3px"><span class="row g8"><b><span class="gname"${act('openGuestInfo', x.memberID)}>${esc(guestName(x.memberID))}</span></b>${x.read ? '' : '<i class="unread-dot"></i>'}</span><span class="sub">${esc(x.text)}</span>${x.reply ? `<span class="cap soft">你回：${esc(x.reply)}</span>` : ''}</span><span class="cap soft">${esc(timeText(x.at))}</span></button>`).join(HR) : empty('message-square-text', '還沒有訊息')));
     html += `<div class="cap soft">付費訊息可以不回。</div>`;
   }
   return { title: '訊息與書信', html, cls: 'narrowcol' };
@@ -6451,7 +6479,7 @@ function sheetMsLetter(sh) {
 function sheetMsMsg(sh) {
   const x = msMsg(sh.id); if (!x) return '';
   const body = card(`<b>${esc(guestName(x.memberID))}</b><div class="sub" style="font-size:17px">${esc(x.text)}</div><div class="cap soft">${esc(timeText(x.at))}・付費訊息</div>`)
-    + (x.reply ? card(`<b>你的回覆</b><div class="sub">${esc(x.reply)}</div>`) : `<div class="field"><label for="f-sheet-reply">回覆（可以不回，最多 70 字）</label>${inp('sheet.reply', { ph: '想說的話', area: true })}</div><div class="cap soft">${[...(sh.reply || '')].length}/70 字</div>` + btn(maidBusy() ? '送出中…' : '送出回覆', 'maidMsgReply', x.id, { ic: 'check', dis: maidBusy() || !(sh.reply || '').trim() || [...(sh.reply || '')].length > 70, cls: 'msg-reply' }));
+    + (x.reply ? card(`<b>你的回覆</b><div class="sub">${esc(x.reply)}</div>`) : `<div class="mcomposer"><span class="mcomposer-field">${inp('sheet.reply', { ph: '回覆（1–70 字）', cls: 'mcomposer-input' })}</span><button class="mcomposer-send"${act('maidMsgReply', x.id)}${maidBusy() || !(sh.reply || '').trim() ? ' disabled' : ''}>${icon('send', 16, 2.4)}<span>${maidBusy() ? '送出中…' : '送出'}</span></button></div><div class="mcomposer-count${(sh.reply || '').trim().length > 70 ? ' over' : ''}">${(sh.reply || '').trim().length}/70</div><div class="cap soft">回覆（可以不回，最多 70 字）</div>`);
   return sheetFrame({ title: '付費訊息', left: tb('返回', 'closeSheet'), body, cls: 'short' });
 }
 
@@ -6467,6 +6495,9 @@ function viewMore() {
   }
   // 2026-12-05：拿掉「Coser 登入帳號」設密碼卡——帳號密碼由後台直接分配，App 不設密碼、不建帳號
   if (!LIVE) html += card(`<b>資料管理</b><div class="cap soft">資料存在這個瀏覽器，登出、重新整理都會保留。重設會清掉在網頁上做過的所有操作，回到一開始的資料。</div><div class="row g8 wrap">${FB.db ? `<button class="cbtn ghost"${act('openFeedback')}>${icon('message-square-text', 16)}意見回饋</button>` : ''}<button class="cbtn ghost" style="--b:var(--orange-deep)"${act('askReset')}>${icon('rotate-ccw', 16)}重設資料</button></div>`);
+  if (LIVE && role() === 'coser' && !isMaidUser() && !CLAIMS.mine && !CLAIMS.mineError && !CLAIMS.loading) loadClaimsMine();
+  if (LIVE && role() === 'company' && !CLAIMS.review && !CLAIMS.reviewError && !CLAIMS.reviewLoading) loadClaimsReview();
+  if (LIVE) html += card(`<button class="row" style="width:100%;min-height:52px"${act('openPasswordSheet')}><span style="color:var(--pink)">${icon('lock', 22)}</span><b class="grow" style="text-align:left">更改密碼</b>${icon('chevron-right', 18, 3)}</button>`, 'p8');
   html += btn('登出', 'askSignOut', null, { kind: 'secondary', ic: 'log-out', style: '--b:var(--danger)' });
   html += `<div class="cap soft" style="text-align:center">${LIVE ? `Yumeverse 夢次元 App・網頁版（已接 Notion${LIVE.notionLabel ? '・' + esc(LIVE.notionLabel) : ''}）` : 'Yumeverse 夢次元 App・網頁版'}</div>`;
   return { title: '更多', html, cls: 'narrowcol' };
@@ -6490,6 +6521,12 @@ function viewSheet() {
     case 'rankTable': return sheetRankTable();
     case 'maidLetter': return sheetMsLetter(sh);
     case 'maidMsg': return sheetMsMsg(sh);
+    case 'guestInfo': return sheetGuestInfo(sh);
+    case 'addonConfirm': return sheetAddonConfirm(sh);
+    case 'claimForm': return sheetClaimForm(sh);
+    case 'claimReject': return sheetClaimReject(sh);
+    case 'password': return sheetPassword(sh);
+    case 'todoRedeemPick': return sheetTodoRedeemPick(sh);
     case 'calendar': return sheetCalendar(sh);
     case 'payment': return sheetPayment(sh);
     case 'settle': return sheetSettle(sh);
@@ -6536,21 +6573,22 @@ function sheetSeat(sh) {
   if (!ss) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short seat-sheet', body: empty('circle-check', `${sh.id} 目前是空位`) });
   const now = nowMs(), r = seatRemain(ss, now), lv = seatLevel(r), addOnTotal = seatAddOnTotal(ss), fee = seatFee(ss), total = addOnTotal;
   // 已加購清單：每一行「－ 數量 ＋」調整（2026-11-03：格子只管加 1，減少在這裡）
-  const addOnList = ss.addOns.length ? `<div class="stack g8"><b class="cap heavy soft">已加購</b>${ss.addOns.map(a => `<div class="addon-line"><b class="grow">${esc(`${a.maidName}・${a.name}`)}</b><button class="stepbtn minus" id="seat-minus-${esc(a.itemID)}"${act('seatRemoveItem', a.itemID)} aria-label="減少 1 件 ${esc(a.name)}">${icon('minus', 18, 3)}</button><b class="num q" id="seat-line-qty-${esc(a.itemID)}">${a.quantity}</b><button class="stepbtn plus" id="seat-plus-${esc(a.itemID)}"${act('seatAddItem', a.itemID)} aria-label="增加 1 件 ${esc(a.name)}">${icon('plus', 18, 3)}</button><b class="num amt">${money(a.unitPrice * a.quantity)}</b></div>`).join('')}</div>` : '';
   let body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-${lv}">${SEAT_LEVEL[lv]}</span></div>
     ${info(lv === 'overtime' ? '已超時' : '剩餘時間', seatClock(r))}${info('入座', clockText(ss.startedAt))}${info('到期', clockText(ss.endsAt))}
     ${ss.extensions.length ? info('續座', ss.extensions.map(e => extLabel(e.minutes)).join('、')) : ''}${ss.memberID ? info('會員', memberNoText(ss.memberID)) : ''}${info('來源', ss.openedBy === 'guest-app' ? `學院 App（${(ss.openFee ?? 0) >= 520 ? '520 女僕套餐' : (ss.openFee ?? 0) >= 300 ? '300 方案・可指名' : '200 方案'}）` : `店員開桌（${seatPlanOf(ss.openFee ?? 0).label}）`)}${ss.openedBy === 'guest-app' ? '<div class="cap soft">學院 App 選完方案自動安排，不用再手動開桌。</div>' : ''}${info('座位費', money(fee))}${info('加購', ss.addOns.length ? money(addOnTotal) : '沒有')}<div class="row" id="seat-running-total"><b class="grow">目前合計</b><b class="num" style="font-size:20px;color:var(--pink-deep)">${money(fee + addOnTotal)}</b></div>`, 'seat-head');
   if (sh.step === 'menu') {
     body += seatTimeline(ss) + seatSyncNote(ss);
     const tools = card(`<b class="row g8" style="color:var(--orange-deep)">${icon('puzzle', 18)}調整剩餘時間</b><div class="seat-test">${SEAT_TEST.map(([sec, t, h]) => `<button class="seat-test-btn" id="seat-test-${sec}"${act('seatTest', sec)}><b>${t}</b><small>${h}</small></button>`).join('')}</div><div class="cap soft">不算續座、不留紀錄。</div>`);
-    body += `<div class="stack g8">${[['addOn', '加購', 'shopping-bag'], ['extend', '續座', 'history'], ...(ss.memberID ? [] : [['bind', '綁定會員', 'user-plus']]), ['checkout', '結帳', 'circle-check']].map(([k, t, ic]) => btn(t, k === 'checkout' ? 'seatAskCheckout' : k === 'bind' ? 'seatOpenBind' : 'seatStep', k, { kind: 'secondary', ic, cls: `seat-act-${k}`, style: '--b:var(--pink-deep)' })).join('')}</div>` + (LIVE ? '' : tools); // 接資料庫時不顯示測試工具
+    body += `<div class="stack g8">${[['addOn', '加購', 'shopping-bag'], ['statement', '明細', 'file-text'], ['extend', '續座', 'history'], ...(ss.memberID ? [] : [['bind', '綁定會員', 'user-plus']]), ['checkout', '結帳', 'circle-check']].map(([k, t, ic]) => btn(t, k === 'checkout' ? 'seatAskCheckout' : k === 'bind' ? 'seatOpenBind' : 'seatStep', k, { kind: 'secondary', ic, cls: `seat-act-${k}`, style: '--b:var(--pink-deep)' })).join('')}</div>` + (LIVE ? '' : tools); // 接資料庫時不顯示測試工具
   } else if (sh.step === 'addOn') {
     // 跟 Coser 記帳畫面一樣：一位女僕一個資料夾，點開是色塊格子；點格子 +1，下方「已加購」清單用 －／＋ 調整
     const folders = maidFolders();
     body += folders.length ? `<div class="folders">${folders.map(f => maidFolder(f, ss, folders.length === 1, sh)).join('')}</div>` : card(`<div id="seat-items-pending">${empty('package', '還沒有可以加購的品項')}</div>`);
     // S03（2026-11-13）：點格子就直接加在這桌（沒有另外的送單），點錯用 － 減回來；接資料庫時顯示有沒有存好
-    body += `<div class="cap soft" id="addon-hint">點一下就直接加在這桌（不用另外送單）；點錯了在下面「已加購」按 － 減回來。</div>`;
-    if (addOnList) body += card(addOnList + HR + info('加購合計', money(total)) + seatSyncNote(ss));
+    body += `<div class="cap soft" id="addon-hint">點品項會先跳確認（品項／數量／金額），確認後才加在這桌；已成立的加購請到「明細」看。</div>`;
+    if (seatSyncNote(ss)) body += card(seatSyncNote(ss));
+  } else if (sh.step === 'statement') {
+    body += seatStatementHTML(sh, ss);
   } else if (sh.step === 'extend') {
     body += card(stitle('續座') + `<div class="cap soft">從目前的到期時間（${clockText(ss.endsAt)}）往後加。</div>` + [...SEAT_EXT].reverse().map(m => btn(`續座 ${extLabel(m)}・${money(SEAT_FEE_EXT[m])}（到 ${clockText(ss.endsAt + m * SEAT_MIN)}）`, 'seatExtend', m, { kind: 'secondary', cls: `seat-ext-${m}`, style: '--b:var(--pink-deep)' })).join(''));
   }
@@ -6885,12 +6923,12 @@ function sheetMaidForm(sh) {
 function maidFolder(f, ss, only, sh) {
   const m = f.maid, open = sh.openMaids?.[m.id] ?? only;
   const picked = f.items.reduce((n, i) => n + seatQty(ss, i.id), 0);
-  const label = [m.name, `${f.items.length} 項`, picked ? `已選 ${picked} 件` : '', open ? '已展開' : '已收起'].filter(Boolean).join('，');
+  const label = [m.name, `${f.items.length} 項`, open ? '已展開' : '已收起'].filter(Boolean).join('，');
   const tiles = f.items.map(it => {
     const qty = seatQty(ss, it.id), hex = m.colorHex, bar = shadeHex(hex);
-    return `<div class="ptile-wrap${qty ? ' has' : ''}" id="seat-item-${esc(it.id)}"><button class="ptile${qty ? ' has' : ''}" style="--pbg:#${hex};--pink-on:${readableInk(hex)};--pbar:#${bar};--pbar-on:${readableInk(bar)}"${act('seatAddItem', it.id)} aria-label="${esc(`${it.name}，${money(it.price)}`)}"><span class="pn">${esc(it.name)}</span><span class="pb"><b>${money(it.price)}</b></span></button>${qty ? `<span class="pbadge" id="seat-qty-${esc(it.id)}" style="pointer-events:none" aria-label="已選 ${qty} 件">${qty}</span>` : ''}</div>`;
+    return `<div class="ptile-wrap" id="seat-item-${esc(it.id)}"><button class="ptile" style="--pbg:#${hex};--pink-on:${readableInk(hex)};--pbar:#${bar};--pbar-on:${readableInk(bar)}"${act('seatAddPick', it.id)} aria-label="${esc(`${it.name}，${money(it.price)}`)}"><span class="pn">${esc(it.name)}</span><span class="pb"><b>${money(it.price)}</b></span></button></div>`;
   }).join('');
-  return `<section class="folder${open ? ' open' : ''}" style="${tintVars(m.colorHex)}"><button class="folder-h" id="maid-folder-${esc(m.id)}"${act('seatMaidFolder', m.id, only ? 1 : 0)} aria-expanded="${open}" aria-label="${esc(label)}"><span class="grow stack" style="min-width:0"><span class="c ellip">${esc(m.name)}</span></span>${picked ? `<span class="sel num">已選 ${picked}</span>` : ''}<span class="cnt">${f.items.length} 項</span><span class="chev">${icon('chevron-down', 22, 3)}</span></button>${open ? `<div class="folder-b"><div class="tile-grid">${tiles}</div></div>` : ''}</section>`;
+  return `<section class="folder${open ? ' open' : ''}" style="${tintVars(m.colorHex)}"><button class="folder-h" id="maid-folder-${esc(m.id)}"${act('seatMaidFolder', m.id, only ? 1 : 0)} aria-expanded="${open}" aria-label="${esc(label)}"><span class="grow stack" style="min-width:0"><span class="c ellip">${esc(m.name)}</span></span><span class="cnt">${f.items.length} 項</span><span class="chev">${icon('chevron-down', 22, 3)}</span></button>${open ? `<div class="folder-b"><div class="tile-grid">${tiles}</div></div>` : ''}</section>`;
 }
 
 function sheetCalendar(sh) {
@@ -7251,7 +7289,8 @@ function scrollTop() { wantScrollTop = true; }
 function signIn(acc) {
   lsSet(LAST_ACCOUNT_KEY, acc.id); // 快速登入：記住上次帳號
   if (!LIVE) rememberQuick(acc.id); // 快速登入清單（多筆）：本機模式登入成功就把這筆加到最前面
-  U.user = { ...acc }; U.section = acc.role === 'shopManager' ? 'seats' : (maidOf(acc) ? 'mHome' : 'home'); U.stack = []; U.rateSnooze = []; U.maidStoryDraft = null; S.liveMaid = null; if (LIVE) LIVE.maidAt = null; U.sideCollapsed = false; U.costumeFilter = 'all'; U.pickedDay = null;
+  U.user = { ...acc }; U.section = acc.role === 'shopManager' ? 'seats' : ((maidOf(acc) || (LIVE && acc.maidAccount === true)) ? 'mHome' : 'home'); U.stack = []; U.rateSnooze = []; U.maidStoryDraft = null; S.liveMaid = null; if (LIVE) LIVE.maidAt = null; U.sideCollapsed = false; U.costumeFilter = 'all'; U.pickedDay = null;
+  SHOP_TODOS.data = null; SHOP_TODOS.error = null; maidTodoBaseline = null; CLAIMS.mine = null; CLAIMS.mineError = null; CLAIMS.review = null; CLAIMS.reviewError = null; U.pwForm = null;
   U.cart = []; U.cartMember = ''; U.cartMemberPick = null; U.cartDebtor = ''; U.login = { account: '', password: '', error: null }; U.reportCur = null; U.openFolders = {}; U.justOpened = null; U.cashCoserID = null;
   // 2026-11-05：登入、登出都不重設測試資料（換帳號測試時資料都在）；要從頭開始用「重設測試資料」
   scrollTop();
@@ -7310,7 +7349,7 @@ const LIVE = (() => {
   if (q === 'off') lsSet(LIVE_KEY.api, null);
   else if (q && (/^https:\/\/[^\s/]+/.test(q) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(q))) lsSet(LIVE_KEY.api, q.replace(/\/+$/, ''));
   const api = lsGet(LIVE_KEY.api);
-  return api ? { api, gen: 0, token: null, outbox: [], rejected: [], sending: false, lastError: null, notionLabel: '', refreshedAt: null, serverSync: null, refreshing: false, stale: false } : null;
+  return api ? { api, gen: 0, token: null, outbox: [], rejected: [], sending: false, lastError: null, notionLabel: '', refreshedAt: null, serverSync: null, refreshing: false, stale: false, mustChange: false } : null;
 })();
 // 還沒接的會改資料的先擋下來，請直接在 Notion 改
 // 已接：結帳、收款、錢箱、今日幣別（第一批）；商品、作品・角色、補貨盤點、會員、會員卡（第二批）；店鋪座位、女僕名冊、店鋪錢箱、座位賒帳登記已收（第三批）
@@ -7393,6 +7432,7 @@ const liveMine = () => LIVE.outbox.filter(o => o.by === U.user?.id);
 /** 從後端拿最新資料。這台還有沒上傳的就先不換（避免蓋掉），先上傳 */
 async function liveRefresh(force) {
   if (!LIVE?.token || LIVE.refreshing) return false;
+  if (LIVE.mustChange) return false;
   if (liveMine().length) { await liveFlush(); if (liveMine().length) return false; }
   LIVE.refreshing = true; render();
   try {
@@ -7432,6 +7472,7 @@ function liveEnqueue(op) {
 }
 async function liveFlush() {
   if (!LIVE?.token || LIVE.sending) return;
+  if (LIVE.mustChange) return;
   LIVE.sending = true;
   let sent = 0;
   try {
@@ -7489,15 +7530,17 @@ async function liveLogin(account, password, fromQuick = false) {
 /** 登入（或重設密碼）成功後：存登入狀態、補送、抓最新資料 */
 async function liveStart(r) {
   LIVE.token = r.token;
+  LIVE.mustChange = r.mustChange === true;
   const user = { id: r.user.id, displayName: r.user.displayName, role: r.user.role, coserID: r.user.coserID || null, email: r.user.email || null, maidAccount: r.user.maidAccount === true };
-  lsSet(LIVE_KEY.session, JSON.stringify({ token: r.token, user }));
+  lsSet(LIVE_KEY.session, JSON.stringify({ token: r.token, user, mustChange: LIVE.mustChange }));
   if (!liveRestore(user.id)) liveApply({});
   signIn(user);
+  if (LIVE.mustChange) return; // 首登強制改密碼：改完才放行其他功能（2026-12-08 比照原生端）
   await liveFlush();
   if (!(await liveRefresh(false)) && LIVE.lastError) show('failure', `暫時抓不到 Notion 資料：${LIVE.lastError}`);
 }
 function liveSignOut() {
-  LIVE.token = null; LIVE.serverSync = null;
+  LIVE.token = null; LIVE.serverSync = null; LIVE.mustChange = false;
   lsSet(LIVE_KEY.session, null); lsSet(LIVE_KEY.data, null);
   liveApply({});
 }
@@ -7508,9 +7551,11 @@ function liveBoot() {
   const sess = lsJSON(LIVE_KEY.session);
   if (sess?.token && sess.user) {
     LIVE.token = sess.token;
+    if (sess.mustChange) LIVE.mustChange = true;
     if (!liveRestore(sess.user.id)) liveApply({});
     signIn(sess.user);
-    liveFlush().then(() => liveRefresh(false));
+    liveFetch('/auth/me').then(r => { if (r && typeof r.mustChange === 'boolean' && r.mustChange !== LIVE.mustChange) { LIVE.mustChange = r.mustChange; if (!r.mustChange) { liveFlush(); liveRefresh(false); } render(); } }).catch(() => {});
+    if (!LIVE.mustChange) liveFlush().then(() => liveRefresh(false));
   } else liveApply({});
   liveFetch('/').then(r => { LIVE.notionLabel = r?.notion || ''; render(); }).catch(() => {});
   setInterval(liveFlush, 15000);
@@ -7520,6 +7565,17 @@ function liveBoot() {
   // 2026-11-12：客人 App 選完方案會自動安排座位 → 店鋪管理開著座位圖時每 20 秒更新一次，客人入座很快就出現
   setInterval(() => { if (U.user?.role === 'shopManager' && seatMapOpen() && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 20000);
   window.addEventListener('online', liveFlush);
+  // 待辦 5 秒輪詢（2026-12-08 比照原生端 build 35）：只在前景、且對應頁面開著時打
+  setInterval(() => {
+    if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
+    if ((U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen()) loadShopTodos();
+    if (isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome') liveMaidLoad();
+  }, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
+    if ((U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen()) loadShopTodos();
+    if (isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome') liveMaidLoad();
+  });
 }
 
 // 畫面資料 → 寫入（欄位名稱照 Notion，跟 toNotion() 一樣）
@@ -8318,19 +8374,19 @@ Object.assign(A, {
 async function liveMaidLoad() {
   if (!LIVE || LIVE.maidLoading) return;
   LIVE.maidLoading = true;
-  try { S.liveMaid = await liveFetch('/link/maid/overview'); LIVE.link = true; }
+  try { S.liveMaid = await liveFetch('/link/maid/overview'); LIVE.link = true; noteMaidTodos(S.liveMaid?.todos, false); }
   catch (e) { if (e.status === 404 || e.status === 403) LIVE.link = false; }
   finally { LIVE.maidLoading = false; LIVE.maidAt = Date.now(); render(); }
 }
 async function liveMaidCall(path, body, ok, after) {
   if (LIVE.maidBusy) return;
   LIVE.maidBusy = true; render();
-  try { const r = await liveFetch(path, body); S.liveMaid = r && r.maid ? r : { ...(S.liveMaid || {}), ...r }; LIVE.maidAt = Date.now(); if (ok) show('success', typeof ok === 'function' ? ok() : ok); if (after) after(); }
+  try { const r = await liveFetch(path, body); S.liveMaid = r && r.maid ? r : { ...(S.liveMaid || {}), ...r }; LIVE.maidAt = Date.now(); noteMaidTodos(S.liveMaid?.todos, true); if (ok) show('success', typeof ok === 'function' ? ok() : ok); if (after) after(); }
   catch (e) { show('failure', `${liveMessage(e)} 這次沒有存進去，畫面上的內容還在，可以再按一次。`); }
   finally { LIVE.maidBusy = false; render(); }
 }
 function liveMaidTick() {
-  if (!LIVE || U.user?.role !== 'coser' || !maidOf(U.user) || LIVE.link === false || LIVE.maidLoading) return;
+  if (!LIVE || U.user?.role !== 'coser' || !maidOf(U.user) || LIVE.link === false || LIVE.maidLoading || LIVE.mustChange) return;
   if (!LIVE.maidAt || Date.now() - LIVE.maidAt > 30000) liveMaidLoad();
 }
 const LIVE_MAID_ACTIONS = {
@@ -8358,6 +8414,7 @@ const LIVE_MAID_ACTIONS = {
   },
   maidInteractDone(id) { liveMaidCall('/link/maid/interact-done', { orderId: id }, '專屬互動已完成'); },
   maidBasicDone(id) { liveMaidCall('/link/maid/basic-done', { orderId: id }, '基礎互動已完成'); },
+  maidAddonDone(id) { liveMaidCall('/link/maid/addon-done', { detailId: id }, '加購已完成'); },
   maidLetterDone(id) { liveMaidCall('/link/maid/letter-reply', { letterId: id }, () => `已回信，蓋${stampText(msLetter(id)?.stamp ?? 0)}`, () => { U.sheet = null; }); },
   openMaidMsg(id) { U.sheet = { type: 'maidMsg', id, reply: '' }; if (!msMsg(id)?.read) liveMaidCall('/link/maid/messages-read', {}); },
   maidMsgReply(id) { liveMaidCall('/link/maid/message-reply', { messageId: id, text: U.sheet.reply }, '已送出回覆', () => { U.sheet = null; }); },
@@ -8413,7 +8470,7 @@ function checkoutRatingPrompt() {
 function maidBadge(s) {
   if (!isMaidUser()) return 0;
   const m = myMaid();
-  if (s === 'mHome') return pendingRatings(m.id).length;
+  if (s === 'mHome') { const t = LIVE ? LMx()?.todos : null; return t ? (t.seats?.length || 0) + (t.services?.length || 0) : pendingRatings(m.id).length; }
   if (s === 'mMsg') return pendingLetters(m.id).length + myMessages(m.id).filter(x => !x.read).length;
   return 0;
 }
@@ -8530,7 +8587,7 @@ function render() {
   if (HOST_MODE) return;
   const flip = captureTiles();
   if (U.user) { liveMaidTick(); maidAutoPrompt(); }
-  const html = (U.user ? viewShell() : viewLogin()) + (U.sheet ? viewSheet() : '') + (U.confirm ? viewConfirm() : '')
+  const html = (U.user ? (LIVE?.mustChange ? viewForcePassword() : viewShell()) : viewLogin()) + (U.sheet ? viewSheet() : '') + (U.confirm ? viewConfirm() : '')
     + (U.toast ? `<div class="toast t-${U.toast.kind}" id="toast-${U.toast.id}" role="status"${act('toastClose')}>${icon(U.toast.kind === 'success' ? 'circle-check' : U.toast.kind === 'failure' ? 'circle-x' : 'info', 22, 2.4)}<span>${esc(U.toast.text)}</span></div>` : '');
   if (window.morphdom) {
     morphdom(APP, `<div id="app">${html}</div>`, {
@@ -8613,6 +8670,11 @@ document.addEventListener('change', async e => {
       try { f.photo = (await liveUpload(srcs[0], `maid:${sh.id || 'new'}`)).url; } catch (err) { show('failure', liveMessage(err)); }
       f.photoBusy = false;
     }
+  } else if (target === 'claimReceipt' && U.sheet?.type === 'claimForm') {
+    const sh = U.sheet; sh.busy = true; render();
+    try { for (const src of srcs) { const up = await liveUpload(src, `claim:${CLAIMS.mine?.coserID || ''}`); sh.receipts.push(up.url); } }
+    catch (err) { show('failure', liveMessage(err)); }
+    sh.busy = false;
   } else if (target === 'profile' && U.sheet?.type === 'profile') {
     if (!LIVE) perform(() => addContractPhotos(U.sheet.id, srcs, U.user), `已加入 ${srcs.length} 頁合約照片`);
     else {
@@ -8638,6 +8700,284 @@ window.matchMedia('(min-width: 768px)').addEventListener('change', render);
 setInterval(() => { if (!U.sheet && !document.activeElement?.dataset?.bind) render(); }, 60000);
 // 座位倒數：在座位圖時每秒重畫（懸浮視窗開著也更新）
 setInterval(() => { if (U.user?.role === 'shopManager' && U.section === 'seats' && !U.confirm && !seatDrag && !document.activeElement?.dataset?.bind) render(); }, 1000);
+
+// ================= 2026-12-08 同步原生端 build 35：待辦面板・座位明細・強制改密碼・請款・來賓資訊 =================
+const currentSectionName = () => { const top = U.stack[U.stack.length - 1]; return top ? (top.type === 'section' ? top.section : null) : U.section; };
+
+// ---------- 座位圖待辦面板（店家彙整，獨立刷新鏈） ----------
+const SHOP_TODOS = { data: null, error: null, loading: false, busy: false, lastTry: 0, updatedAt: 0 };
+async function loadShopTodos() {
+  if (!LIVE?.token || SHOP_TODOS.loading) return;
+  SHOP_TODOS.loading = true; SHOP_TODOS.lastTry = nowMs();
+  try { SHOP_TODOS.data = await liveFetch('/link/shop/todos'); SHOP_TODOS.error = null; SHOP_TODOS.updatedAt = nowMs(); }
+  catch (e) { SHOP_TODOS.error = liveMessage(e); }
+  finally { SHOP_TODOS.loading = false; if (seatMapOpen()) render(); }
+}
+async function shopTodoPost(path, body) {
+  if (SHOP_TODOS.busy) return;
+  SHOP_TODOS.busy = true; render();
+  try { SHOP_TODOS.data = await liveFetch(path, body); SHOP_TODOS.error = null; SHOP_TODOS.updatedAt = nowMs(); show('success', '已完成'); }
+  catch (e) { show('failure', liveMessage(e)); }
+  finally { SHOP_TODOS.busy = false; render(); }
+}
+function shopTodoRowHTML(g, s) {
+  let actionBtn = '';
+  if (s.kind === 'basic' || s.kind === 'interact') actionBtn = `<button class="cbtn"${act('shopTodoDone', s.kind, s.id)}${SHOP_TODOS.busy ? ' disabled' : ''}>完成</button>`;
+  else if (s.kind === 'item') actionBtn = g.maidID ? `<button class="cbtn"${act('shopTodoRedeem', s.id, g.maidID)}>核銷</button>` : `<button class="cbtn"${act('shopTodoRedeemPick', s.id)}>核銷</button>`;
+  return `<div class="row todo-row"${s.seat ? act('tapSeat', s.seat) : ''}><span class="grow stack" style="gap:1px;text-align:left;min-width:0"><span class="row g8" style="flex-wrap:wrap">${s.seat ? `<span class="seat-badge">${esc(s.seat)}</span>` : ''}<b>${esc(s.label)}${s.qty > 1 ? ` ×${s.qty}` : ''}</b></span><span class="cap soft">${esc(s.name || '')}・${esc(timeText(Date.parse(s.at) || nowMs()))}</span></span>${actionBtn}</div>`;
+}
+function shopTodosPanelHTML() {
+  const d = SHOP_TODOS.data, err = SHOP_TODOS.error;
+  const total = d ? d.groups.reduce((n, g) => n + g.services.length, 0) : 0;
+  let inner = `<div class="row"><b class="grow" style="font-size:17px">待辦事項${d ? `（${total}）` : ''}</b>${d?.period ? `<span class="cap soft">${esc(d.period)}</span>` : ''}</div>`;
+  if (d && err) inner += `<div class="row g8" style="color:var(--danger)">${icon('triangle-alert', 16)}<span class="grow sub bold">待辦更新失敗，先顯示上次的資料</span><button class="cbtn ghost"${act('shopTodosRetry')}>重試</button></div>`;
+  if (!d) inner += err ? `<div class="sub bold" style="color:var(--danger)">待辦讀取失敗：${esc(err)}</div>` + btn('再試一次', 'shopTodosRetry', null, { kind: 'secondary', ic: 'history' }) : `<div class="sub soft">待辦讀取中…</div>`;
+  if (d) {
+    if (!d.groups.length) inner += empty('circle-check', '目前沒有待辦');
+    inner += d.groups.map(g => {
+      const col = String(g.color || '999999').replace(/^#/, '');
+      let h = `<div class="row g8" style="margin-top:10px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${esc(col)}"></i><b class="grow">${esc(g.name)}${g.maidID ? ` <span class="cap" style="color:${g.onDuty ? 'var(--pink-deep)' : 'var(--ink-soft)'}">${g.onDuty ? '已報到' : esc(g.shiftStatus || '')}</span>` : ''}</b><span class="cap soft">${g.services.length} 件</span></div>`;
+      if (!g.services.length) h += `<div class="cap soft">沒有待辦</div>`;
+      h += g.services.map(s => shopTodoRowHTML(g, s)).join('');
+      return h;
+    }).join('');
+  }
+  return card(inner, 'shop-todos');
+}
+function sheetTodoRedeemPick(sh) {
+  const groups = (SHOP_TODOS.data?.groups || []).filter(g => g.maidID);
+  const body = groups.length ? groups.map(g => `<button class="row" style="width:100%;min-height:52px"${act('shopTodoRedeem', sh.itemId, g.maidID)}><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${esc(String(g.color || '999999').replace(/^#/, ''))}"></i><b class="grow" style="text-align:left">${esc(g.name)}</b>${icon('chevron-right', 18, 3)}</button>`).join(HR) : empty('user-x', '現在沒有在班的女僕可以核銷');
+  return sheetFrame({ title: '選核銷的女僕', left: tb('取消', 'closeSheet'), body, cls: 'short' });
+}
+
+// ---------- 女僕新待辦偵測（前景提示；徽章在 maidBadge） ----------
+let maidTodoBaseline = null;
+function noteMaidTodos(todos, silent) {
+  const services = todos?.services || [];
+  const ids = new Set(services.map(s => s.id));
+  if (!maidTodoBaseline) { maidTodoBaseline = ids; return; }
+  const fresh = services.filter(s => !maidTodoBaseline.has(s.id));
+  maidTodoBaseline = ids;
+  if (fresh.length && !silent) show('info', fresh.length === 1 ? `有新的待辦：${fresh[0].label}` : `有 ${fresh.length} 件新的待辦`);
+}
+
+// ---------- 座位明細 ----------
+function seatStatementHTML(sh, ss) {
+  const KIND = { seatFee: '座位費', addon: '加購', interact: '專屬互動', wallet: '道具・線上' };
+  const lineRow = l => `<div class="row" style="align-items:flex-start"><span class="grow stack" style="gap:1px;min-width:0"><b class="sub">${esc(l.label)}${l.qty > 1 ? ` ×${l.qty}` : ''}</b><span class="cap soft">${esc([KIND[l.kind] || '', l.at ? timeText(Date.parse(l.at) || 0) : ''].filter(Boolean).join('・'))}</span></span><b class="num">${money(l.amount)}</b></div>`;
+  const frame = (lines, total) => card(stitle('消費明細') + (lines.length ? lines.map(lineRow).join(HR) : empty('inbox', '還沒有消費')) + HR + `<div class="row"><b class="grow">本次消費合計</b><b class="num" style="font-size:19px;color:var(--pink-deep)">${money(total)}</b></div>` + `<div class="cap soft">含已用儲值餘額支付的專屬互動與道具等；櫃檯結帳只收座位費＋加購。</div>`);
+  if (!LIVE) {
+    const lines = [{ kind: 'seatFee', label: '座位費', qty: 1, amount: seatFee(ss), at: new Date(ss.startedAt).toISOString() }, ...ss.addOns.map(a => ({ kind: 'addon', label: `${a.maidName}・${a.name}`, qty: a.quantity, amount: a.unitPrice * a.quantity, at: new Date(a.addedAt).toISOString() }))];
+    return frame(lines, lines.reduce((s, l) => s + l.amount, 0));
+  }
+  if (sh.stmtError) return card(stitle('消費明細') + `<div class="sub bold" style="color:var(--danger)">明細讀取失敗：${esc(sh.stmtError)}</div>` + btn('再試一次', 'seatStmtRetry', null, { kind: 'secondary', ic: 'history' }));
+  if (!sh.stmt) {
+    if (!sh.stmtLoading) {
+      sh.stmtLoading = true;
+      liveFetch(`/link/shop/seat-statement?seatRecordId=${encodeURIComponent(ss.id)}`)
+        .then(d => { sh.stmt = d; sh.stmtLoading = false; render(); })
+        .catch(e => { sh.stmtError = liveMessage(e); sh.stmtLoading = false; render(); });
+    }
+    return card(stitle('消費明細') + `<div class="sub soft">明細讀取中…</div>`);
+  }
+  return frame(sh.stmt.lines || [], sh.stmt.total || 0);
+}
+
+// ---------- 加購確認 ----------
+function sheetAddonConfirm(sh) {
+  const ss = seatSession(sh.seatID), item = seatBoard().items.find(i => i.id === sh.itemID);
+  if (!ss || !item) return sheetFrame({ title: '確認加購', left: tb('返回', 'addonBack'), cls: 'short', body: empty('circle-x', '找不到這個品項或座位') });
+  const maid = seatBoard().maids.find(m => m.id === item.maidID), qty = sh.qty || 1;
+  const body = card(`<b style="font-size:19px">${esc(maid?.name || '')}・${esc(item.name)}</b>${info('座位', sh.seatID)}${info('單價', money(item.price))}`
+    + `<div class="row"><b class="grow">數量</b><button class="stepbtn minus"${act('addonQty', -1)} aria-label="減少">${icon('minus', 18, 3)}</button><b class="num q" style="min-width:36px;text-align:center">${qty}</b><button class="stepbtn plus"${act('addonQty', 1)} aria-label="增加">${icon('plus', 18, 3)}</button></div>`
+    + info('金額', `${money(item.price)} × ${qty} ＝ ${money(item.price * qty)}`))
+    + btn(`確認加購 ${money(item.price * qty)}`, 'seatAddConfirm', null, { ic: 'check', cls: 'addon-confirm' })
+    + btn('取消', 'addonBack', null, { kind: 'secondary', ic: 'chevron-left' });
+  return sheetFrame({ title: '確認加購', left: tb('返回', 'addonBack'), cls: 'short', body });
+}
+
+// ---------- 來賓資訊（點暱稱；與「我的來賓」明細同源，不顯示好感分數） ----------
+function guestInfoOf(memberID) {
+  if (LIVE) { const g = liveG(memberID); return g ? { name: g.name, level: g.level ?? 0, spend: g.spend ?? 0, lastVisit: g.lastVisit, chekiCount: g.chekiCount, specialCount: g.specialCount } : null; }
+  const m = myMaid(); if (!m) return null;
+  if (!MS().guests.some(x => x.memberID === memberID)) return null;
+  const st = bondState(m.id, memberID), tc = guestTierCounts(m.id, memberID);
+  const last = MS().visits.filter(v => v.maidID === m.id && v.memberID === memberID).map(v => v.day).sort().pop() || null;
+  return { name: guestName(memberID), level: st.reached ? BOND_LEVELS.indexOf(st.reached) : 0, spend: st.spend, lastVisit: last, chekiCount: tc.cheki, specialCount: tc.special };
+}
+function sheetGuestInfo(sh) {
+  const g = guestInfoOf(sh.id);
+  const body = g ? card(`<b style="font-size:20px">${esc(g.name)}</b>`
+    + ((g.chekiCount || g.specialCount) ? `<div class="cap" style="color:var(--pink-deep)"><b>${[g.chekiCount ? `拍立得 ${g.chekiCount} 張` : '', g.specialCount ? `特殊互動 ${g.specialCount} 次` : ''].filter(Boolean).join('・')}</b></div>` : '')
+    + info('會員編號', memberNoText(sh.id)) + info('好感等級', `第 ${g.level} 級`) + info('累積消費', money(g.spend))
+    + (g.lastVisit ? info('最後來店', dayText(String(g.lastVisit).slice(0, 10))) : ''))
+    : card(info('會員編號', memberNoText(sh.id)) + `<div class="sub soft">這位來賓還沒有跟你的互動紀錄。</div>`);
+  return sheetFrame({ title: '來賓資訊', left: tb('完成', 'closeSheet'), body, cls: 'short' });
+}
+
+// ---------- 改密碼（首登強制＋自願更改共用） ----------
+function pwFormState() { return U.pwForm || (U.pwForm = { current: '', next: '', confirm: '', error: null, busy: false }); }
+function pwFieldsHTML() {
+  return `<div class="field"><label for="f-pwForm-current">目前密碼</label>${inp('pwForm.current', { type: 'password', ph: '目前的密碼' })}</div>`
+    + `<div class="field"><label for="f-pwForm-next">新密碼（至少 8 碼）</label>${inp('pwForm.next', { type: 'password', ph: '新密碼' })}</div>`
+    + `<div class="field"><label for="f-pwForm-confirm">再輸入一次新密碼</label>${inp('pwForm.confirm', { type: 'password', ph: '確認新密碼' })}</div>`;
+}
+function viewForcePassword() {
+  const F = pwFormState();
+  return `<div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px"><div style="width:100%;max-width:420px">`
+    + card(`<b style="font-size:20px">先設定你的新密碼</b><div class="sub soft">這是你的第一次登入。用暫時密碼登入後，要先換成你自己的密碼，才能開始使用其他功能。</div>`
+      + pwFieldsHTML()
+      + (F.error ? `<div class="sub bold" style="color:var(--danger)">${esc(F.error)}</div>` : '')
+      + btn(F.busy ? '儲存中…' : '設定新密碼', 'pwSubmit', null, { ic: 'lock', dis: F.busy }))
+    + `</div></div>`;
+}
+function sheetPassword(sh) {
+  const F = pwFormState();
+  const body = card(pwFieldsHTML()
+    + (F.error ? `<div class="sub bold" style="color:var(--danger)">${esc(F.error)}</div>` : '')
+    + btn(F.busy ? '儲存中…' : '儲存新密碼', 'pwSubmit', null, { ic: 'lock', dis: F.busy }));
+  return sheetFrame({ title: '更改密碼', left: tb('取消', 'closeSheet'), body, cls: 'short' });
+}
+
+// ---------- Coser 請款 ----------
+const CLAIMS = { mine: null, mineError: null, review: null, reviewError: null, loading: false, reviewLoading: false };
+function claimsEntryVisible() {
+  if (!LIVE || !U.user) return false;
+  if (role() === 'company') return true;
+  if (role() === 'coser' && !isMaidUser()) return CLAIMS.mine?.canClaim === true;
+  return false;
+}
+async function loadClaimsMine() {
+  if (!LIVE?.token || CLAIMS.loading) return;
+  CLAIMS.loading = true;
+  try { CLAIMS.mine = await liveFetch('/claims/mine'); CLAIMS.mineError = null; }
+  catch (e) { CLAIMS.mineError = liveMessage(e); }
+  finally { CLAIMS.loading = false; render(); }
+}
+async function loadClaimsReview() {
+  if (!LIVE?.token || CLAIMS.reviewLoading) return;
+  CLAIMS.reviewLoading = true;
+  try { const d = await liveFetch('/claims/review'); CLAIMS.review = d.claims || []; CLAIMS.reviewError = null; }
+  catch (e) { CLAIMS.reviewError = liveMessage(e); }
+  finally { CLAIMS.reviewLoading = false; render(); }
+}
+function claimStatusPill(status) {
+  const style = { '待審核': 'background:var(--orange-pale, #FBEED3);color:var(--orange-deep, #9A5B00)', '已通過': 'background:var(--green-pale, #E2F2DF);color:var(--green-deep, #2F6B2F)', '已銷帳': 'background:var(--gray-pale);color:var(--ink-soft)', '退回': 'background:#FBE3E3;color:var(--danger)' }[status] || '';
+  return `<span class="pill" style="${style}">${esc(status)}</span>`;
+}
+function claimCard(c, review) {
+  const items = (c.items || []).map(i => `<div class="row"><span class="grow">${esc(i.name)}</span><b class="num">${money(i.amount)}</b></div>`).join(HR);
+  let h = `<div class="row"><b class="grow">${review ? esc(c.cosName || '') + '・' : ''}${esc(timeText(Date.parse(c.createdAt) || nowMs()))}</b>${claimStatusPill(c.status)}</div>` + items + HR
+    + `<div class="row"><b class="grow">合計</b><b class="num" style="color:var(--pink-deep)">${money(c.total)}</b></div>`
+    + (c.note ? `<div class="cap soft">備註：${esc(c.note)}</div>` : '')
+    + (c.receipts?.length ? `<div class="claim-receipts">${c.receipts.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="單據"></a>`).join('')}</div>` : '')
+    + (c.status === '退回' && c.rejectReason ? `<div class="sub bold" style="color:var(--danger)">退回理由：${esc(c.rejectReason)}</div>` : '');
+  if (review) {
+    if (c.status === '待審核') h += `<div class="row g8">${btn('通過', 'claimApprove', c.id, { ic: 'check' })}${btn('退回', 'claimRejectOpen', c.id, { kind: 'secondary', ic: 'circle-x' })}</div>`;
+    else if (c.status === '已通過') h += btn('銷帳', 'claimSettle', c.id, { ic: 'check' });
+  }
+  return card(h);
+}
+function viewCoserClaims() {
+  if (!LIVE) return { title: '請款', cls: 'narrowcol', html: card(empty('lock', '本機展示模式沒有請款功能')) };
+  if (!CLAIMS.mine && !CLAIMS.mineError) { loadClaimsMine(); return { title: '請款', cls: 'narrowcol', html: card(`<div class="sub soft">讀取中…</div>`) }; }
+  if (CLAIMS.mineError) return { title: '請款', cls: 'narrowcol', html: card(`<div class="sub bold" style="color:var(--danger)">讀取失敗：${esc(CLAIMS.mineError)}</div>` + btn('再試一次', 'claimsRetry', null, { kind: 'secondary', ic: 'history' })) };
+  const mine = CLAIMS.mine;
+  let html = card(`<b>請款</b><div class="cap soft">方案：${esc(mine.plan || '')}</div>`
+    + (mine.canClaim ? btn('新增請款', 'claimNew', null, { ic: 'plus' }) : `<div class="sub soft">只有 40% 方案的 Coser 可以請款。</div>`));
+  html += mine.claims?.length ? mine.claims.map(c => claimCard(c, false)).join('') : card(empty('inbox', '還沒有請款紀錄'));
+  return { title: '請款', cls: 'narrowcol', html };
+}
+function viewClaimsReview() {
+  if (!LIVE) return { title: '請款審核', cls: 'narrowcol', html: card(empty('lock', '本機展示模式沒有請款功能')) };
+  if (!CLAIMS.review && !CLAIMS.reviewError) { loadClaimsReview(); return { title: '請款審核', cls: 'narrowcol', html: card(`<div class="sub soft">讀取中…</div>`) }; }
+  if (CLAIMS.reviewError) return { title: '請款審核', cls: 'narrowcol', html: card(`<div class="sub bold" style="color:var(--danger)">讀取失敗：${esc(CLAIMS.reviewError)}</div>` + btn('再試一次', 'claimsRetry', null, { kind: 'secondary', ic: 'history' })) };
+  const html = CLAIMS.review.length ? CLAIMS.review.map(c => claimCard(c, true)).join('') : card(empty('inbox', '目前沒有請款單'));
+  return { title: '請款審核', cls: 'narrowcol', html };
+}
+function sheetClaimForm(sh) {
+  const rows = sh.items.map((it, i) => `<div class="row g8"><span class="grow">${inp(`sheet.items.${i}.name`, { ph: '項目名稱（例：服裝）' })}</span><span style="width:120px;flex:none">${inp(`sheet.items.${i}.amount`, { ph: '金額', num: true })}</span>${sh.items.length > 1 ? `<button class="stepbtn minus"${act('claimItemDel', i)} aria-label="刪除這一筆">${icon('minus', 16, 3)}</button>` : ''}</div>`).join('');
+  const body = card(`<b>請款項目</b>` + rows
+    + (sh.items.length < 30 ? btn('加一筆項目', 'claimItemAdd', null, { kind: 'secondary', ic: 'plus' }) : '')
+    + `<div class="field"><label for="f-sheet-note">備註</label>${inp('sheet.note', { ph: '備註（可不填）', area: true })}</div>`
+    + `<div class="cap soft">單據照片（可不附，最多 10 張）</div>`
+    + `<div class="row g8 wrap"><label class="cbtn ghost filebtn">${icon('image', 16)}<span>上傳單據照片</span><input type="file" accept="image/*" multiple data-photos="claimReceipt" hidden></label>`
+    + sh.receipts.map((u, i) => `<span class="claim-thumb"><img src="${esc(u)}" alt="單據"><button class="claim-del"${act('claimReceiptDel', i)} aria-label="移除單據">${icon('x', 12, 3)}</button></span>`).join('') + `</div>`
+    + (sh.error ? `<div class="sub bold" style="color:var(--danger)">${esc(sh.error)}</div>` : '')
+    + btn(sh.busy ? '送出中…' : '送出請款', 'claimSubmit', null, { ic: 'check', dis: sh.busy }));
+  return sheetFrame({ title: '新增請款', left: tb('取消', 'closeSheet'), body });
+}
+function sheetClaimReject(sh) {
+  const body = card(`<div class="field"><label for="f-sheet-reason">退回理由（必填）</label>${inp('sheet.reason', { ph: '為什麼退回', area: true })}</div>`
+    + (sh.error ? `<div class="sub bold" style="color:var(--danger)">${esc(sh.error)}</div>` : '')
+    + btn('送出退回', 'claimRejectSubmit', null, { ic: 'circle-x' }));
+  return sheetFrame({ title: '退回請款', left: tb('取消', 'closeSheet'), body, cls: 'short' });
+}
+async function claimReviewPost(id, body, okMsg) {
+  try { await liveFetch(`/claims/${encodeURIComponent(id)}/review`, body); CLAIMS.review = null; loadClaimsReview(); show('success', okMsg); }
+  catch (e) { show('failure', liveMessage(e)); }
+}
+
+// ---------- 新增動作 ----------
+Object.assign(A, {
+  shopTodosRetry() { loadShopTodos(); },
+  shopTodoDone(kind, id) { shopTodoPost(kind === 'basic' ? '/link/shop/basic-done' : '/link/shop/interact-done', { orderId: id }); },
+  shopTodoRedeem(itemId, maidId) { U.sheet = null; U.redeem ||= { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null }; doRedeemItem(itemId, maidId); setTimeout(() => loadShopTodos(), 1500); },
+  shopTodoRedeemPick(itemId) { U.sheet = { type: 'todoRedeemPick', itemId }; },
+  seatStmtRetry() { const sh = U.sheet; if (sh) { sh.stmt = null; sh.stmtError = null; sh.stmtLoading = false; } },
+  seatAddPick(itemID) { const sh = U.sheet; if (!sh || sh.type !== 'seat') return; U.sheet = { type: 'addonConfirm', seatID: sh.id, itemID, qty: 1, openMaids: sh.openMaids }; },
+  addonQty(d) { const sh = U.sheet; if (sh?.type === 'addonConfirm') sh.qty = Math.min(99, Math.max(1, (sh.qty || 1) + (parseInt(d, 10) || 0))); },
+  addonBack() { const sh = U.sheet; U.sheet = sh?.seatID ? { type: 'seat', id: sh.seatID, step: 'addOn', openMaids: sh.openMaids } : null; },
+  seatAddConfirm() { const sh = U.sheet; if (sh?.type !== 'addonConfirm') return; if (perform(() => seatAddOn(sh.seatID, sh.itemID, U.user, sh.qty || 1))) U.sheet = { type: 'seat', id: sh.seatID, step: 'addOn', openMaids: sh.openMaids }; },
+  openGuestInfo(memberID) { U.sheet = { type: 'guestInfo', id: memberID }; },
+  openPasswordSheet() { U.pwForm = { current: '', next: '', confirm: '', error: null, busy: false }; U.sheet = { type: 'password' }; },
+  async pwSubmit() {
+    const F = pwFormState(); if (F.busy) return;
+    const cur = F.current || '', nxt = F.next || '', cfm = F.confirm || '';
+    const fail = m => { F.error = m; render(); };
+    if (!cur) return fail('請輸入目前密碼');
+    if (nxt.length < 8) return fail('新密碼至少要 8 碼');
+    if (nxt === cur) return fail('新密碼不能跟目前密碼一樣');
+    if (nxt !== cfm) return fail('兩次輸入的新密碼不一致');
+    F.busy = true; F.error = null; render();
+    try {
+      const r = await liveFetch('/auth/password', { current: cur, new: nxt });
+      LIVE.token = r.token; LIVE.mustChange = false;
+      try { const s = lsJSON(LIVE_KEY.session); if (s) { s.token = r.token; s.mustChange = false; lsSet(LIVE_KEY.session, JSON.stringify(s)); } } catch {}
+      U.pwForm = null; U.sheet = null;
+      show('success', '密碼已更新');
+      liveFlush(); liveRefresh(false);
+    } catch (e) { F.error = liveMessage(e); }
+    finally { if (U.pwForm) U.pwForm.busy = false; render(); }
+  },
+  claimsRetry() { if (role() === 'company') { CLAIMS.reviewError = null; loadClaimsReview(); } else { CLAIMS.mineError = null; loadClaimsMine(); } },
+  claimNew() { U.sheet = { type: 'claimForm', items: [{ name: '', amount: '' }], note: '', receipts: [], error: null, busy: false }; },
+  claimItemAdd() { const sh = U.sheet; if (sh?.type === 'claimForm' && sh.items.length < 30) sh.items.push({ name: '', amount: '' }); },
+  claimItemDel(i) { const sh = U.sheet; if (sh?.type === 'claimForm' && sh.items.length > 1) sh.items.splice(+i, 1); },
+  claimReceiptDel(i) { const sh = U.sheet; if (sh?.type === 'claimForm') sh.receipts.splice(+i, 1); },
+  async claimSubmit() {
+    const sh = U.sheet; if (!sh || sh.type !== 'claimForm' || sh.busy) return;
+    const items = sh.items.map(x => ({ name: (x.name || '').trim(), amount: Math.floor(Number(x.amount) || 0) })).filter(x => x.name || x.amount > 0);
+    if (!items.length || items.some(x => !x.name || !(x.amount > 0))) { sh.error = '每個項目都要有名稱和金額（至少一筆）。'; render(); return; }
+    sh.busy = true; sh.error = null; render();
+    try {
+      await liveFetch('/claims', { items, note: (sh.note || '').trim(), receiptUrls: sh.receipts });
+      U.sheet = null; CLAIMS.mine = null; loadClaimsMine();
+      show('success', '請款已送出');
+    } catch (e) { sh.error = liveMessage(e); }
+    finally { if (U.sheet === sh) sh.busy = false; render(); }
+  },
+  claimApprove(id) { claimReviewPost(id, { action: 'approve' }, '已通過'); },
+  claimSettle(id) { claimReviewPost(id, { action: 'settle' }, '已銷帳'); },
+  claimRejectOpen(id) { U.sheet = { type: 'claimReject', id, reason: '', error: null }; },
+  claimRejectSubmit() {
+    const sh = U.sheet; if (!sh || sh.type !== 'claimReject') return;
+    const reason = (sh.reason || '').trim();
+    if (!reason) { sh.error = '退回要填理由'; render(); return; }
+    U.sheet = null;
+    claimReviewPost(sh.id, { action: 'reject', reason }, '已退回');
+  },
+});
 
 if (HOST_MODE) bootHost();
 else {
