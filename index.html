@@ -6486,7 +6486,7 @@ function sheetMsMsg(sh) {
 function viewMore() {
   const u = U.user, extra = moreSectionsFor();
   let html = card(`<div class="t-title">${esc(u.displayName)}</div>${info('帳號', u.id)}${info('身分', maidIdentityLabel(u) ?? ROLE[u.role].label)}${ROLE[u.role].summary ? `<div class="cap soft">${ROLE[u.role].summary}</div>` : ''}`);
-  if (isCoserUser()) html += card(`<button class="switch" role="switch" aria-checked="${memberCardOn()}"${act('toggleMemberCard')}><span class="row g8 heavy" style="font-size:17px"><span style="color:var(--pink)">${icon('heart', 20)}</span>會員卡</span><span class="knob"></span></button>`);
+  // 會員卡開關已移除（2026-12-08 Yume 指示）：旗標維持各帳號現值，「會員」入口仍照 memberCardOn() 顯示
   if (extra.length) html += card(extra.map(s => `<button class="row" style="width:100%;min-height:56px;gap:14px"${act('pushSection', s)}><span style="color:var(--pink);width:32px;display:grid;place-items:center">${icon(SEC_ICON[s], 22)}</span><b class="grow" style="font-size:16px">${esc(secTitle(s))}</b><span class="soft">${icon('chevron-right', 18, 3)}</span></button>`).join(HR), 'p10');
   if (LIVE) {
     const m = LIVE.refreshedAt ? Math.max(0, Math.round((nowMs() - LIVE.refreshedAt) / 60000)) : null;
@@ -8280,7 +8280,6 @@ const A = {
   askDeleteSeries() { const t = themeByID(U.sheet.themeID); ask(`確定要刪除「${themeName(t)}」嗎？`, null, [{ label: '刪除', danger: true, run: () => { if (perform(() => deleteTheme(t.id, U.user), `已刪除「${themeName(t)}」`)) U.sheet = null; } }], '不要'); },
 
   // 會員
-  toggleMemberCard() { const on = !memberCardOn(); if (on) SB().memberCard.add(U.user.coserID); else SB().memberCard.delete(U.user.coserID); show('success', on ? '已打開會員卡，「會員」在「更多」裡' : '已關閉會員卡，會員資料會保留'); if (!on && U.stack.some(e => e.section === 'members')) U.stack = []; },
   openMember(id) { const m = id ? SB().members.find(x => x.id === id) : null; U.sheet = { type: 'member', memberID: m?.id ?? null, fanID: m?.fanID ?? '', nickname: m?.nickname ?? '', note: m?.note ?? '' }; },
   saveMember() { const sh = U.sheet; const ok = sh.memberID ? perform(() => updateMember(sh.memberID, sh.nickname, sh.note, U.user), '已更新會員資料') : perform(() => addMember(coserMemberLookup(sh.fanID, sh.pick).id || sh.fanID, sh.nickname, sh.note, U.user), r => `已新增會員 ${memberNoText(normalizeMemberNo(coserMemberLookup(sh.fanID, sh.pick).id || sh.fanID))}`); if (ok) U.sheet = null; },
 
