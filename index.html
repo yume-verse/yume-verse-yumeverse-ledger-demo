@@ -8862,7 +8862,7 @@ async function shopTodoPost(path, body) {
 }
 function shopTodoRowHTML(g, s) {
   let actionBtn = '';
-  if (s.kind === 'basic' || s.kind === 'interact') actionBtn = `<button class="cbtn"${act('shopTodoDone', s.kind, s.id)}${SHOP_TODOS.busy ? ' disabled' : ''}>完成</button>`;
+  if (s.kind === 'basic' || s.kind === 'interact' || s.kind === 'addon') actionBtn = `<button class="cbtn"${act('shopTodoDone', s.kind, s.id)}${SHOP_TODOS.busy ? ' disabled' : ''}>完成</button>`;
   else if (s.kind === 'item') actionBtn = g.maidID ? `<button class="cbtn"${act('shopTodoRedeem', s.id, g.maidID)}>核銷</button>` : `<button class="cbtn"${act('shopTodoRedeemPick', s.id)}>核銷</button>`;
   return `<div class="row todo-row"${s.seat ? act('tapSeat', s.seat) : ''}><span class="grow stack" style="gap:1px;text-align:left;min-width:0"><span class="row g8" style="flex-wrap:wrap">${s.seat ? `<span class="seat-badge">${esc(s.seat)}</span>` : ''}<b>${esc(s.label)}${s.qty > 1 ? ` ×${s.qty}` : ''}</b></span><span class="cap soft">${esc(s.name || '')}・${esc(timeText(Date.parse(s.at) || nowMs()))}</span></span>${actionBtn}</div>`;
 }
@@ -9061,7 +9061,7 @@ async function claimReviewPost(id, body, okMsg) {
 // ---------- 新增動作 ----------
 Object.assign(A, {
   shopTodosRetry() { loadShopTodos(); },
-  shopTodoDone(kind, id) { shopTodoPost(kind === 'basic' ? '/link/shop/basic-done' : '/link/shop/interact-done', { orderId: id }); },
+  shopTodoDone(kind, id) { if (kind === 'addon') shopTodoPost('/link/shop/addon-done', { detailId: id }); else shopTodoPost(kind === 'basic' ? '/link/shop/basic-done' : '/link/shop/interact-done', { orderId: id }); },
   shopTodoRedeem(itemId, maidId) { U.sheet = null; U.redeem ||= { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null }; doRedeemItem(itemId, maidId); setTimeout(() => loadShopTodos(), 1500); },
   shopTodoRedeemPick(itemId) { U.sheet = { type: 'todoRedeemPick', itemId }; },
   seatStmtRetry() { const sh = U.sheet; if (sh) { sh.stmt = null; sh.stmtError = null; sh.stmtLoading = false; } },
