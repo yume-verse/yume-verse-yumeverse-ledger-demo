@@ -5777,8 +5777,7 @@ function maidScheduleCard() {
   const actions = x => {
     const st = shiftStart(x.day, x.period), en = shiftEnd(x.day, x.period), b = [];
     if (x.status === '已排班' && now < en) b.push(`<button class="cbtn green" id="shift-confirm-${esc(x.id)}"${act('shiftConfirmNow', x.id)}>確認出勤</button>`);
-    if (['已排班', '已確認出勤'].includes(x.status) && now >= st - SCHED.early && now < en) b.push(`<button class="cbtn" id="shift-checkin-${esc(x.id)}"${act('shiftCheckInNow', x.id)}>報到</button>`);
-    if (x.status === '已報到') b.push(`<button class="cbtn" id="shift-checkout-${esc(x.id)}"${act('shiftCheckOutNow', x.id)}>下班</button>`);
+    /* 打卡（報到／下班）不在個人帳號做（2026-12-09 Yume 定案）：一律在店家 iPad 座位表點名＋輸生日；後端也擋。這裡只顯示狀態 */
     if (['已排班', '已確認出勤'].includes(x.status) && now < st) b.push(`<button class="cbtn ghost" id="shift-leave-${esc(x.id)}"${act('openLeave', x.id)}>請假</button>`);
     return b.length ? `<div class="row g8 wrap" style="justify-content:flex-end">${b.join('')}</div>` : '';
   };
@@ -6341,8 +6340,7 @@ function viewMsSchedule() {
     const actions = x => {
       const st = shiftStart(x.day, x.period), en = shiftEnd(x.day, x.period), b = [];
       if (x.status === '已排班' && now < en) b.push(`<button class="cbtn green" id="shift-confirm-${esc(x.id)}"${act('shiftConfirmNow', x.id)}>確定出席</button>`);
-      if (['已排班', '已確認出勤'].includes(x.status) && now >= st - SCHED.early && now < en) b.push(`<button class="cbtn" id="shift-checkin-${esc(x.id)}"${act('shiftCheckInNow', x.id)}>報到</button>`);
-      if (x.status === '已報到') b.push(`<button class="cbtn" id="shift-checkout-${esc(x.id)}"${act('shiftCheckOutNow', x.id)}>下班</button>`);
+      /* 打卡（報到／下班）不在個人帳號做（2026-12-09 Yume 定案）：一律在店家 iPad 座位表點名＋輸生日；後端也擋。這裡只顯示狀態 */
       return b.length ? `<div class="row g8 wrap" style="justify-content:flex-end">${b.join('')}</div>` : '';
     };
     const mates = x => slotMembers(x.day, x.period, false).filter(y => y.maidID !== m.id).map(y => y.maidName);
@@ -7826,7 +7824,8 @@ function shopSyncDiff(b) {
 }
 
 // 女僕店排班（2026-11-06）：女僕（Coser）、店鋪管理、女僕管理。操作前後比對 scheduleToNotion()，改了什麼就送什麼（跟 BackendOps.schedule 一樣）
-const SCHED_SELF_SHIFT = ['狀態', '確認時間', '報到時間', '下班時間', '請假時間', '請假原因'];
+/* 2026-12-09：本人可寫欄位拿掉報到時間／下班時間（打卡只能在店家 iPad 用姓名＋生日，後端 /ops 也擋 403） */
+const SCHED_SELF_SHIFT = ['狀態', '確認時間', '請假時間', '請假原因'];
 const SCHED_SELF_CREDIT = ['事件ID', '女僕ID', '時間', '事件', '分數', '班次ID', '說明', '規則版本'];
 function schedCapture() {
   const o = scheduleToNotion(), key = { '排班申請': '申請ID', '女僕班表': '班次ID', '信用分紀錄': '事件ID' }, out = {};
@@ -8088,8 +8087,7 @@ const A = {
     if (perform(() => submitAvailability(sh.month, entries, U.user), entries.length ? `已送出 ${monthLabel(sh.month)} ${entries.length} 個時段` : `已清除 ${monthLabel(sh.month)} 的時段`)) U.sheet = null;
   },
   shiftConfirmNow(id) { perform(() => shiftConfirm(id, U.user), '已確認出勤'); },
-  shiftCheckInNow(id) { perform(() => shiftCheckIn(id, U.user), x => `已報到 ${clockText(x.checkInAt)}`); },
-  shiftCheckOutNow(id) { const r = perform(() => shiftCheckOut(id, U.user), x => `已下班 ${clockText(x.checkOutAt)}，辛苦了`); if (r) checkoutRatingPrompt(); },
+  /* 打卡 handler 已移除（2026-12-09）：個人帳號不再有報到／下班動作，打卡只在店家 iPad 生日打卡 */
   openLeave(id) { U.sheet = { type: 'leave', id, reason: '' }; },
   leaveSubmit() { const sh = U.sheet; const r = perform(() => ({ e: shiftLeave(sh.id, sh.reason, U.user) }), x => x.e ? `已請假，信用分 ${x.e.points}` : '已請假'); if (r) U.sheet = null; },
   schedMonth(n) { U.schedMonth = shiftMonth(U.schedMonth || fillMonth(), +n); },
@@ -8446,7 +8444,7 @@ Object.assign(A, {
   maidRateNext() { const m = myMaid(); const v = m && pendingRatings(m.id)[0]; U.rateFlowDay = null; if (v) U.sheet = { type: 'maidRate', visitID: v.id }; },
   maidRateOpen(id) { U.rateFlowDay = null; U.sheet = { type: 'maidRate', visitID: id }; },
   maidMsgTabJump() { U.maidMsgTab = 'messages'; goSection('mMsg'); },
-  maidRateLater() { if (U.sheet?.visitID) (U.rateSnooze ||= []).push(U.sheet.visitID); U.rateFlowDay = null; U.sheet = null; },
+  maidRateLater() { if (U.sheet?.visitID) (U.rateSnooze ||= []).push(U.sheet.visitID); U.rateFlowDay = null; U.sheet = null; consumeRatingPrompt(); },
   maidRate(visitID, p) {
     const r = perform(() => rateVisit(visitID, +p, U.user), x => x.points ? `已給 ${guestName(x.memberID)} +${x.points}` : `${guestName(x.memberID)}：這次暫不給分`);
     if (!r) return;
@@ -8477,7 +8475,7 @@ Object.assign(A, {
 async function liveMaidLoad() {
   if (!LIVE || LIVE.maidLoading) return;
   LIVE.maidLoading = true;
-  try { S.liveMaid = await liveFetch('/link/maid/overview'); LIVE.link = true; noteMaidTodos(S.liveMaid?.todos, false); }
+  try { S.liveMaid = await liveFetch('/link/maid/overview'); LIVE.link = true; noteMaidTodos(S.liveMaid?.todos, false); if (S.liveMaid?.ratingPrompt && U.ratingPromptDay !== today()) { U.ratingPromptDay = today(); checkoutRatingPrompt(); } }
   catch (e) { if (e.status === 404 || e.status === 403) LIVE.link = false; }
   finally { LIVE.maidLoading = false; LIVE.maidAt = Date.now(); render(); }
 }
@@ -8496,7 +8494,7 @@ const LIVE_MAID_ACTIONS = {
   maidRate(visitID, p) {
     const name = guestName(msVisit(visitID)?.memberID);
     liveMaidCall('/link/maid/rate', { seatRecordId: visitID, points: +p }, +p ? `已給 ${name} +${+p}` : `${name}：這次暫不給分`, () => {
-      if (U.sheet?.type === 'maidRate') { const next = pendingRatings(myMaid()?.id).find(v => !(U.rateSnooze || []).includes(v.id) && (!U.rateFlowDay || v.day === U.rateFlowDay)); if (!next) U.rateFlowDay = null; U.sheet = next ? { type: 'maidRate', visitID: next.id } : null; }
+      if (U.sheet?.type === 'maidRate') { const next = pendingRatings(myMaid()?.id).find(v => !(U.rateSnooze || []).includes(v.id) && (!U.rateFlowDay || v.day === U.rateFlowDay)); if (!next) { U.rateFlowDay = null; consumeRatingPrompt(); } U.sheet = next ? { type: 'maidRate', visitID: next.id } : null; }
     });
   },
   maidReport(memberID) {
@@ -8558,11 +8556,22 @@ const LIVE_MAID_ACTIONS = {
 for (const [k, fn] of Object.entries(LIVE_MAID_ACTIONS)) { const local = A[k]; A[k] = (...args) => (LIVE ? fn(...args) : local ? local(...args) : undefined); }
 
 /** 給分提醒改制（2026-12-04 定案）：不再登入／重整就跳出給分視窗；
-    改成女僕打卡下班後才跳今天的（見 checkoutRatingPrompt）。平常待給分留在女僕首頁待辦，隨時補評 */
+    改成女僕打卡下班後才跳今天的（見 checkoutRatingPrompt）。平常待給分留在女僕首頁待辦，隨時補評。
+    2026-12-09 觸發點搬家：打卡只能在店家 iPad 用生日進行，本人下班成功後後端在總覽帶
+    ratingPrompt 旗標，liveMaidLoad 讀到旗標才跳（見 liveMaidLoad）；經理代下班後端不立旗標、不觸發。
+    本函式保留為登入時的空操作（真正的觸發在 liveMaidLoad 完成後）。 */
 function maidAutoPrompt() { }
 
-/** 下班後一次評分（2026-12-04 定案）：本人打卡下班成功後，今天還有客人沒給分才跳出流程，
-    一次評完今天的；沒有就不打擾，下班照常完成。「稍後」可跳過，待給分留在女僕首頁待辦補評 */
+/** 消耗後端下班評分提示旗標（POST /link/maid/rating-prompt-done）：評完或按「稍後再評」後呼叫，
+    同一個下班在別的裝置／下次開啟不再重複跳；失敗就算了（旗標還在也只是再提醒一次） */
+function consumeRatingPrompt() {
+  if (!LIVE || !S.liveMaid?.ratingPrompt) return;
+  S.liveMaid.ratingPrompt = false;
+  liveFetch('/link/maid/rating-prompt-done', {}).catch(() => {});
+}
+
+/** 下班後一次評分（2026-12-04 定案，觸發點 2026-12-09 改為 iPad 生日下班的後端旗標）：
+    今天還有客人沒給分才跳出流程，一次評完今天的；沒有就不打擾。「稍後」可跳過，待給分留在女僕首頁待辦補評 */
 function checkoutRatingPrompt() {
   if (!isMaidUser() || U.sheet || U.confirm) return;
   const m = myMaid(); if (!m) return;
