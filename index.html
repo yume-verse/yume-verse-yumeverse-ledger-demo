@@ -206,6 +206,7 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .seat-lbl{font-weight:900;font-size:14px;color:var(--ink-soft)}
 .seat-row.portrait{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seat-colhead{text-align:center;font-weight:900;font-size:14px;color:var(--ink-soft)}
+.seat-pending-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:var(--pink-pale);border:1.5px solid var(--pink);border-radius:12px;padding:10px 14px;margin-bottom:12px;color:var(--ink);cursor:pointer}
 .seat-blackboard{display:flex;align-items:center;justify-content:center;gap:10px;background:#2f3b33;color:#f7efdc;border:3px solid #9a7b52;border-radius:10px;padding:10px 14px}
 .seat-blackboard b{font-size:17px;font-weight:900;letter-spacing:6px}
 .seat-blackboard .cap{color:#e8dfc8;font-weight:700}
@@ -4388,12 +4389,13 @@ function tabsFor() {
     case 'company': return ['home', 'cosers', 'records', 'more'];
     case 'maidManager': return ['home', 'schedule', 'maids', 'more'];
     case 'shopManager': return ['seats', 'reconcile', 'schedule', 'more']; // 2026-12-05 22:39：收銀對帳回底部分頁、會員管理回「更多」
-    default: return isMaidUser() ? ['mHome', 'mSched', 'mGuests', 'more'] : ['home', 'checkout', 'inventory', 'bookings', 'more'];
+    default: return isMaidUser() ? ['mHome', 'seats', 'mSched', 'mGuests', 'more'] : ['home', 'checkout', 'inventory', 'bookings', 'more'];
   }
 }
 // 女僕個人版面（2026-12-05 全面改版，Yume 定案）：有女僕身分的帳號改成比照店家管理的版面——
 // 待辦事項（首頁）、抽成、服務、排班、我的來賓、訊息與書信、收銀對帳（與店家同一份錢箱）、我的資料、兌換道具；不再沿用 Coser 個人版面
-const MAID_LAYOUT = ['mHome', 'mCommission', 'mServices', 'mSched', 'mGuests', 'mMsg', 'reconcile', 'mMe', 'redeem', 'more'];
+// 2026-12-09（Yume 新授權）：女僕個人版面加「座位圖」頁（seats）——跟店家同一份座位資料，可開桌、看座位資訊，不含打卡與店家管理操作
+const MAID_LAYOUT = ['mHome', 'seats', 'mCommission', 'mServices', 'mSched', 'mGuests', 'mMsg', 'reconcile', 'mMe', 'redeem', 'more'];
 const moreSectionsFor = () => sectionsFor().filter(s => !tabsFor().includes(s) && s !== 'more' && (s !== 'claims' || claimsEntryVisible()));
 const SEC_ICON = { claims: 'banknote', coserStats: 'chart-column', maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'clipboard-list', mCommission: 'coins', mServices: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
 const SEC_GROUP = { claims: 'Coser', coserStats: 'Coser', maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mCommission: '女僕', mServices: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
@@ -4755,7 +4757,7 @@ function sectionView(s) {
     case 'mMe': return viewMsMe();
     case 'maids': return viewMaidRoster();
     case 'schedule': return viewSchedule();
-    case 'seats': return viewSeats();
+    case 'seats': return isMaidUser() ? viewMaidSeats() : viewSeats();
     case 'shopMembers': return viewShopMembers();
     case 'redeem': return viewRedeem();
     case 'guestBookings': return viewGuestBookings();
@@ -5437,6 +5439,50 @@ function viewSeats() {
     if (!SHOP_TODOS.data && !SHOP_TODOS.loading && nowMs() - SHOP_TODOS.lastTry > 4000) loadShopTodos();
     return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + shopTodosPanelHTML() };
   }
+  return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html };
+}
+
+// ================= 女僕個人帳號座位圖（2026-12-09，Yume 新授權） =================
+// 精簡版：上方一條待核銷狀態列（只顯示全店待核銷張數，點開才展開詳細清單）＋座位圖，同一畫面放得下、不用捲動；
+// 點空位開桌（200／520、90 分鐘、會員選填，接後端走 POST /link/shop/seat-open）、點已開座位只看資訊。
+// 不做打卡，也沒有加購／續座／結帳／換位／離店等店家管理操作（那些留在店家座位圖）。
+const MAID_SEATS = { list: null, loading: false, lastTry: 0, expanded: false, error: null };
+async function loadMaidSeatPending() {
+  if (!LIVE?.token || MAID_SEATS.loading) return;
+  MAID_SEATS.loading = true; MAID_SEATS.lastTry = nowMs();
+  try { const d = await liveFetch('/link/shop/redeem-list?scope=all'); MAID_SEATS.list = Array.isArray(d.items) ? d.items : []; MAID_SEATS.error = null; }
+  catch (e) { MAID_SEATS.error = liveMessage(e); }
+  MAID_SEATS.loading = false;
+  if (seatMapOpen()) render();
+}
+function maidSeatTile(id, now) {
+  const ss = seatSession(id);
+  if (!ss) {
+    const lv = seatLeaving(id);
+    if (lv) { const remain = (lv.endsAt ?? now) - now, expired = remain <= 0; return `<button class="seat lv-left" id="seat-${id}"${act('tapMaidSeat', id)} aria-label="座位 ${id}，已結帳，使用中"><span class="row g4">${icon('circle-check', 18)}<b>${id}</b></span><span class="st">已結帳</span><span class="tm num">${expired ? '時間到・可清座' : `剩 ${seatClock(remain)}`}</span></button>`; }
+    return `<button class="seat" id="seat-${id}"${act('tapMaidSeat', id)} aria-label="座位 ${id}，空位"><span class="row g4">${icon('armchair', 18)}<b>${id}</b></span><span class="st soft">空位</span></button>`;
+  }
+  const r = seatRemain(ss, now), lv = seatLevel(r), time = seatClock(r);
+  return `<button class="seat lv-${lv}" id="seat-${id}"${act('tapMaidSeat', id)} aria-label="座位 ${id}，${lv === 'overtime' ? `超時 ${time}` : `${SEAT_LEVEL[lv]}，剩 ${time}`}"><span class="row g4">${icon('armchair', 18)}<b>${id}</b></span><span class="tm num">${time}</span><span class="st">${SEAT_LEVEL[lv]}</span></button>`;
+}
+function viewMaidSeats() {
+  const now = nowMs(), used = seatsOccupied(), leavingN = Object.keys(seatBoard().leaving || {}).length, all = SEAT_LAYOUT.flat().length;
+  if (LIVE?.token && !MAID_SEATS.list && !MAID_SEATS.loading && now - MAID_SEATS.lastTry > 4000) loadMaidSeatPending();
+  const count = MAID_SEATS.list ? MAID_SEATS.list.length : null;
+  let pending = `<button class="seat-pending-bar" id="maid-seat-pending-bar"${act('maidPendingToggle')} aria-expanded="${MAID_SEATS.expanded}"><span class="row g8">${icon('ticket', 18)}<b>待核銷 ${count === null ? '…' : `${count} 張`}</b></span>${icon(MAID_SEATS.expanded ? 'chevron-up' : 'chevron-down', 18)}</button>`;
+  if (MAID_SEATS.expanded) {
+    let inner;
+    if (MAID_SEATS.error) inner = `<div class="cap" style="color:var(--danger)">${esc(MAID_SEATS.error)}</div>`;
+    else if (!MAID_SEATS.list) inner = `<div class="cap soft">${LIVE?.token ? '讀取中…' : '要接後端才看得到待核銷清單'}</div>`;
+    else if (!MAID_SEATS.list.length) inner = `<div class="cap soft">目前沒有待核銷的道具</div>`;
+    else inner = MAID_SEATS.list.map(x => `<div class="row g8"><span class="grow stack" style="gap:2px"><b>${esc(x.name || '')}</b><span class="cap soft">${esc(x.memberName || '')}${x.memberCode ? `・會員 ${esc(memberNoText(x.memberCode))}` : ''}・${x.maidName ? `指定 ${esc(x.maidName)}` : '未指名'}</span></span></div>`).join(HR);
+    pending += card(`<div class="stack g8" id="maid-seat-pending-panel">${stitle('待核銷清單（全店）')}${inner}</div>`);
+  }
+  const colHeads = `<div class="seat-row portrait">${SEAT_ROWS.map(c => `<span class="seat-colhead">${c}</span>`).join('')}</div>`;
+  const rows = Array.from({ length: SEATS_PER_ROW }, (_, i) => `<div class="seat-row portrait">${SEAT_ROWS.map(c => maidSeatTile(`${c}${i + 1}`, now)).join('')}</div>`).join('');
+  const blackboard = `<div class="seat-blackboard" id="seat-blackboard"><b>黑板</b><span class="cap">教室前方</span></div>`;
+  const legend = `<div class="seat-legend">${[['empty', '空位'], ['plenty', '30 分鐘以上'], ['half', '30 分鐘內'], ['low', '5 分鐘內／超時']].map(([k, t]) => `<span><i class="lv-${k}"></i>${t}</span>`).join('')}</div>`;
+  const html = pending + card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span></div><div class="seat-map">${colHeads}${rows}</div>${legend}`);
   return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html };
 }
 
@@ -6550,6 +6596,8 @@ function viewSheet() {
     case 'seatOpen': return sheetSeatOpen(sh);
     case 'seatBind': return sheetSeatBind(sh);
     case 'seatRedeem': return sheetSeatRedeem(sh);
+    case 'maidSeatOpen': return sheetMaidSeatOpen(sh);
+    case 'maidSeatDetail': return sheetMaidSeatDetail(sh);
     case 'maidScan': return sheetMaidScan(sh);
     case 'shopCash': return sheetShopCash(sh);
     case 'maidForm': return sheetMaidForm(sh);
@@ -6621,6 +6669,39 @@ function sheetSeatOpen(sh) {
    
     + btn(`入座，開始計時 90 分鐘（${plan.label} ${money(plan.fee)}）`, 'seatDoOpen', null, { ic: 'check', dis: bad, cls: 'seat-open-confirm' });
   return sheetFrame({ title: `${sh.id} 開始入座`, left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
+}
+
+// ----- 女僕個人座位圖：開桌與座位資訊（2026-12-09） -----
+// 開桌：選方案（200／520）＋會員編號（選填，原始編號直送後端驗證）；接後端走 /link/shop/seat-open，
+// 本機模式用店家身分代行本機 seatOpen（展示用；正式權限以後端端點為準）。
+function sheetMaidSeatOpen(sh) {
+  if (seatSession(sh.id)) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short', body: empty('armchair', `${sh.id} 已經有人入座`) });
+  const plan = SEAT_PLANS.find(p => p.id === String(sh.plan || '200')) || SEAT_PLANS[0];
+  const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
+  const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}`)
+    + planBtns
+    + `<div class="stack g8"><b class="sub">會員編號（選填，帶了客人 App 會連動）</b>${inp('sheet.memberCode', { ph: '例如 02036781' })}</div>`
+    + (sh.error ? `<div class="cap" style="color:var(--danger)">${esc(sh.error)}</div>` : '')
+    + btn(`入座，開始計時 90 分鐘（${plan.label} ${money(plan.fee)}）`, 'maidSeatDoOpen', null, { ic: 'check', cls: 'seat-open-confirm' });
+  return sheetFrame({ title: `${sh.id} 開始入座`, left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
+}
+// 點已開座位的資訊面（唯讀）：客人、方案、剩餘時間、本次消費；沒有任何操作按鈕
+function sheetMaidSeatDetail(sh) {
+  const now = nowMs(), ss = seatSession(sh.id), lv = seatLeaving(sh.id);
+  let body;
+  if (ss) {
+    const plan = seatPlanOf(ss.openFee);
+    const addRows = (ss.addOns || []).map(a => info(`${a.maidName}・${a.name} ×${a.quantity}`, money(a.unitPrice * a.quantity))).join('');
+    body = card(`${info('會員', ss.memberID ? memberNoText(ss.memberID) : '未綁定')}${info('方案', `${plan.label}・${money(plan.fee)}`)}${info('入座', timeText(ss.startedAt))}${info('到期', timeText(ss.endsAt))}${info('剩餘時間', seatClock(seatRemain(ss, now)))}${info('座位費', money(seatFee(ss)))}`)
+      + (addRows ? card(`<div class="stack g8">${stitle('加購', (ss.addOns || []).reduce((n, a) => n + a.quantity, 0))}${addRows}</div>`) : '')
+      + card(info('本次消費合計', money(seatTotal(ss))));
+  } else if (lv) {
+    const plan = seatPlanOf(lv.openFee ?? lv.seatFee ?? 0);
+    body = card(`${info('狀態', '已結帳・使用中')}${info('會員', lv.memberID ? memberNoText(lv.memberID) : '未綁定')}${info('方案', `${plan.label}・${money(plan.fee)}`)}${info('本次消費合計', money(lv.total))}`);
+  } else {
+    body = empty('armchair', `${sh.id} 目前是空位`);
+  }
+  return sheetFrame({ title: `${sh.id} 座位資訊`, left: tb('關閉', 'closeSheet'), cls: 'short seat-sheet', body });
 }
 
 // ----- 店鋪座位：客人打卡核銷（2026-11-20） -----
@@ -7806,6 +7887,28 @@ const A = {
   seatDoOpen() {
     const sh = U.sheet, look = seatMemberLookup(sh.member, sh.memberPick);
     const ss = perform(() => seatOpen(sh.id, U.user, undefined, look.id || '', sh.plan || '200'), r => `${r.seatID} 已入座，開始計時 90 分鐘・${seatPlanOf(r.openFee).label} ${money(r.openFee)}${r.memberID ? `・會員 ${memberNoText(r.memberID)}` : ''}`);
+    if (ss) U.sheet = null;
+  },
+  // 女僕個人座位圖（2026-12-09）：點空位開桌、點已開座位看資訊、狀態列展開／收合待核銷清單
+  tapMaidSeat(id) {
+    if (seatSession(id) || seatLeaving(id)) { U.sheet = { type: 'maidSeatDetail', id }; return; }
+    U.sheet = { type: 'maidSeatOpen', id, plan: '200', memberCode: '', error: null };
+  },
+  maidPendingToggle() { MAID_SEATS.expanded = !MAID_SEATS.expanded; if (MAID_SEATS.expanded && LIVE?.token && !MAID_SEATS.list) loadMaidSeatPending(); render(); },
+  async maidSeatDoOpen() {
+    const sh = U.sheet; if (!sh || sh.type !== 'maidSeatOpen' || sh.busy) return;
+    const code = (sh.memberCode || '').trim();
+    if (LIVE?.token) {
+      sh.busy = true; sh.error = null; render();
+      try {
+        const r = await liveFetch('/link/shop/seat-open', { seatId: sh.id, plan: sh.plan || '200', ...(code ? { memberCode: code } : {}), submissionId: `maid-seat-${nowMs().toString(36)}${rid()}` });
+        show('success', `${r.seat.seatId} 已入座，開始計時 90 分鐘`);
+        U.sheet = null; await liveRefresh(true);
+      } catch (e) { sh.error = liveMessage(e); sh.busy = false; render(); }
+      return;
+    }
+    // 本機模式：以店家身分代行本機開桌（展示用；會員綁定只在接後端時有），正式權限以後端 /link/shop/seat-open 為準
+    const ss = perform(() => seatOpen(sh.id, { ...U.user, role: 'shopManager' }, undefined, '', sh.plan || '200'), r => `${r.seatID} 已入座，開始計時 90 分鐘・${seatPlanOf(r.openFee).label} ${money(r.openFee)}`);
     if (ss) U.sheet = null;
   },
   // 2026-12-04：綁定會員到既有座位（進店流程 (1a)(i)／(2)(i)）
