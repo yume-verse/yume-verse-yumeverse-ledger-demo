@@ -7647,10 +7647,12 @@ async function liveStart(r) {
   if (!liveRestore(user.id)) liveApply({});
   signIn(user);
   if (LIVE.mustChange) return; // 首登強制改密碼：改完才放行其他功能（2026-12-08 比照原生端）
+  pushActivate(); // Android 推播補註冊（Capacitor 包才有效，純網頁自動跳過；比照 iOS 登入成功時機）
   await liveFlush();
   if (!(await liveRefresh(false)) && LIVE.lastError) show('failure', `暫時抓不到 Notion 資料：${LIVE.lastError}`);
 }
 function liveSignOut() {
+  pushDeactivate(); // Android 推播：趁登入 token 還有效先請後端失效這台（比照 iOS 登出順序）
   LIVE.token = null; LIVE.serverSync = null; LIVE.mustChange = false;
   lsSet(LIVE_KEY.session, null); lsSet(LIVE_KEY.data, null);
   liveApply({});
@@ -7665,6 +7667,7 @@ function liveBoot() {
     if (sess.mustChange) LIVE.mustChange = true;
     if (!liveRestore(sess.user.id)) liveApply({});
     signIn(sess.user);
+    pushActivate(); // Android 推播：啟動還原登入後補註冊（比照 iOS 啟動還原補呼叫）
     liveFetch('/auth/me').then(r => { if (r && typeof r.mustChange === 'boolean' && r.mustChange !== LIVE.mustChange) { LIVE.mustChange = r.mustChange; if (!r.mustChange) { liveFlush(); liveRefresh(false); } render(); } }).catch(() => {});
     if (!LIVE.mustChange) liveFlush().then(() => liveRefresh(false));
   } else liveApply({});
@@ -7688,6 +7691,71 @@ function liveBoot() {
     if (isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome') liveMaidLoad();
   });
 }
+
+// ================= Android 推播註冊（2026-12-09，Capacitor 包專用；iOS 走原生 PushCoordinator 不經這裡） =================
+// 只在 Capacitor 的 Android 包裡啟用：Capacitor 不存在、平台不是 android、或 PushNotifications 插件
+// 不在（純網頁開啟）就整段跳過，網頁版行為完全不受影響。時機比照 iOS activateForMaid：登入成功
+// （liveStart）、啟動還原登入（liveBoot）、回到前景（visibilitychange）各呼叫一次 pushActivate()；
+// 只對女僕個人帳號註冊（後端推播本來就只推女僕帳號）；授權已被拒絕就不再重複問。
+// 拿到 FCM token 後走既有 POST /auth/device-token 回報（platform=android，後端冪等 upsert）；
+// 同一支 token 已回報過就不再打後端（本機記住上次回報的 token），token 換新才再送。
+// 點通知（背景／鎖屏／冷啟動）比照 iOS：進女僕待辦頁（mHome）。登出先請後端失效這台再清登入。
+const PUSH_TOKEN_KEY = 'yv-push-token';
+let pushListenersReady = false;
+let pushWantsRegistration = false;
+const pushPlugin = () => {
+  try {
+    const cap = window.Capacitor;
+    if (!cap || typeof cap.getPlatform !== 'function' || cap.getPlatform() !== 'android') return null;
+    return (cap.Plugins && cap.Plugins.PushNotifications) || null;
+  } catch (e) { return null; }
+};
+function pushEnsureListeners() {
+  const pn = pushPlugin();
+  if (!pn || pushListenersReady) return;
+  pushListenersReady = true;
+  pn.addListener('registration', t => {
+    const token = ((t && t.value) || '').trim();
+    if (!token) return;
+    if (lsGet(PUSH_TOKEN_KEY) === token) return; // 同 token 已回報過，不重複打後端
+    lsSet(PUSH_TOKEN_KEY, token);
+    if (pushWantsRegistration && LIVE && LIVE.token) {
+      // 回報失敗就清掉本機紀錄，下次 activate 會再補送，不讓這台永久漏註冊
+      liveFetch('/auth/device-token', { platform: 'android', token }).catch(() => lsSet(PUSH_TOKEN_KEY, null));
+    }
+  });
+  pn.addListener('registrationError', e => { console.warn('推播註冊失敗', e); });
+  pn.addListener('pushNotificationActionPerformed', () => {
+    // 後端 payload 的 route 恆為 maid-todos：點通知進女僕待辦頁（比照 iOS onOpenTodos）
+    if (U.user && isMaidUser()) { goSection('mHome'); render(); }
+  });
+}
+async function pushActivate() {
+  const pn = pushPlugin();
+  if (!pn) return;
+  if (!LIVE || !LIVE.token || LIVE.mustChange) return;
+  if (!U.user || U.user.maidAccount !== true) return; // 比照 iOS：只對女僕個人帳號啟用
+  pushWantsRegistration = true;
+  pushEnsureListeners();
+  try {
+    const perm = await pn.checkPermissions();
+    if (perm.receive === 'denied') return; // 已被拒絕：不再騷擾（比照 iOS）
+    if (perm.receive !== 'granted') {
+      const req = await pn.requestPermissions();
+      if (req.receive !== 'granted') return;
+    }
+    await pn.register(); // 成功會觸發 registration 事件；同 token 由 listener 去重
+  } catch (e) { console.warn('推播啟用失敗', e); }
+}
+function pushDeactivate() {
+  pushWantsRegistration = false;
+  const token = lsGet(PUSH_TOKEN_KEY);
+  if (token && LIVE && LIVE.token) liveFetch('/auth/device-token/remove', { token }).catch(() => {});
+  lsSet(PUSH_TOKEN_KEY, null);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) pushActivate(); // 回到前景補註冊（比照 iOS 回前景補呼叫 activateForMaid）
+});
 
 // 畫面資料 → 寫入（欄位名稱照 Notion，跟 toNotion() 一樣）
 function liveSaleOp(s) {
