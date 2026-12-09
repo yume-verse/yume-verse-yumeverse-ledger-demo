@@ -6446,7 +6446,7 @@ function viewMsMessages() {
     if (done.length) html += card(stitle('已回信', done.length) + done.map(row).join(HR));
     html += `<div class="cap soft">信紙、告白信紙必回：手寫回信並蓋上對應的印章。</div>`;
   } else {
-    html += card(stitle('付費訊息', msgs.length) + (msgs.length ? msgs.map(x => `<button class="row" style="width:100%;min-height:60px;text-align:left;align-items:flex-start" id="msg-${esc(x.id)}"${act('openMaidMsg', x.id)}><span style="color:var(--pink)">${icon('message-square-text', 22)}</span><span class="grow stack" style="gap:3px"><span class="row g8"><b><span class="gname"${act('openGuestInfo', x.memberID)}>${esc(guestName(x.memberID))}</span></b>${x.read ? '' : '<i class="unread-dot"></i>'}</span><span class="sub">${esc(x.text)}</span>${x.reply ? `<span class="cap soft">你回：${esc(x.reply)}</span>` : ''}</span><span class="cap soft">${esc(timeText(x.at))}</span></button>`).join(HR) : empty('message-square-text', '還沒有訊息')));
+    html += card(stitle('付費訊息', msgs.length) + (msgs.length ? msgs.map(x => `<button class="row" style="width:100%;min-height:60px;text-align:left;align-items:flex-start" id="msg-${esc(x.id)}"${act('openMaidMsg', x.id)}><span style="color:var(--pink)">${icon('message-square-text', 22)}</span><span class="grow stack" style="gap:3px"><span class="row g8"><b><span class="gname"${act('openGuestInfo', x.memberID)}>${esc(guestName(x.memberID))}</span></b>${x.read ? '' : '<i class="unread-dot"></i>'}${liveG(x.memberID)?.muted ? '<span class="pill" style="background:var(--gray-pale);color:var(--ink-soft)">靜音中</span>' : ''}</span><span class="sub">${esc(x.text)}</span>${x.reply ? `<span class="cap soft">你回：${esc(x.reply)}</span>` : ''}</span><span class="cap soft">${esc(timeText(x.at))}</span></button>`).join(HR) : empty('message-square-text', '還沒有訊息')));
     html += `<div class="cap soft">付費訊息可以不回。</div>`;
   }
   return { title: '訊息與書信', html, cls: 'narrowcol' };
@@ -6525,8 +6525,11 @@ function sheetMsLetter(sh) {
 }
 function sheetMsMsg(sh) {
   const x = msMsg(sh.id); if (!x) return '';
+  const muted = LIVE ? liveG(x.memberID)?.muted === true : false;
   const body = card(`<b>${esc(guestName(x.memberID))}</b><div class="sub" style="font-size:17px">${esc(x.text)}</div><div class="cap soft">${esc(timeText(x.at))}・付費訊息</div>`)
-    + (x.reply ? card(`<b>你的回覆</b><div class="sub">${esc(x.reply)}</div>`) : `<div class="mcomposer"><span class="mcomposer-field">${inp('sheet.reply', { ph: '回覆（1–70 字）', cls: 'mcomposer-input' })}</span><button class="mcomposer-send"${act('maidMsgReply', x.id)}${maidBusy() || !(sh.reply || '').trim() ? ' disabled' : ''}>${icon('send', 16, 2.4)}<span>${maidBusy() ? '送出中…' : '送出'}</span></button></div><div class="mcomposer-count${(sh.reply || '').trim().length > 70 ? ' over' : ''}">${(sh.reply || '').trim().length}/70</div><div class="cap soft">回覆（可以不回，最多 70 字）</div>`);
+    + (x.reply ? card(`<b>你的回覆</b><div class="sub">${esc(x.reply)}</div>`) : `<div class="mcomposer"><span class="mcomposer-field">${inp('sheet.reply', { ph: '回覆（1–70 字）', cls: 'mcomposer-input' })}</span><button class="mcomposer-send"${act('maidMsgReply', x.id)}${maidBusy() || !(sh.reply || '').trim() ? ' disabled' : ''}>${icon('send', 16, 2.4)}<span>${maidBusy() ? '送出中…' : '送出'}</span></button></div><div class="mcomposer-count${(sh.reply || '').trim().length > 70 ? ' over' : ''}">${(sh.reply || '').trim().length}/70</div><div class="cap soft">回覆（可以不回，最多 70 字）</div>`)
+    // 對話靜音（2026-12-09）：只在 LIVE 有真推播可言；靜音名單存後端跟女僕帳號走
+    + (LIVE ? card(`<div class="row g8"><span class="grow stack" style="gap:2px"><b>對話靜音</b><span class="cap soft">${muted ? '已靜音：這位來賓的新訊息不會跳通知，待辦還是會進清單。' : '靜音後，這位來賓的新訊息不會跳通知，待辦還是會進清單。'}</span></span>${btn(muted ? '取消靜音' : '靜音', 'maidMsgMute', x.id, { cls: 'ghost' })}</div>`) : '');
   return sheetFrame({ title: '付費訊息', left: tb('返回', 'closeSheet'), body, cls: 'short' });
 }
 
@@ -8639,6 +8642,7 @@ const LIVE_MAID_ACTIONS = {
   maidLetterDone(id) { liveMaidCall('/link/maid/letter-reply', { letterId: id }, () => `已回信，蓋${stampText(msLetter(id)?.stamp ?? 0)}`, () => { U.sheet = null; }); },
   openMaidMsg(id) { U.sheet = { type: 'maidMsg', id, reply: '' }; if (!msMsg(id)?.read) liveMaidCall('/link/maid/messages-read', {}); },
   maidMsgReply(id) { liveMaidCall('/link/maid/message-reply', { messageId: id, text: U.sheet.reply }, '已送出回覆', () => { U.sheet = null; }); },
+  maidMsgMute(id) { const x = msMsg(id); if (!x) return; const cur = liveG(x.memberID)?.muted === true; liveMaidCall('/link/maid/conversation-mute', { memberCode: x.memberID, muted: !cur }, cur ? '已取消靜音' : '已靜音這個對話', () => { const g = (LMx()?.guests || []).find(g => g.memberCode === x.memberID); if (g) g.muted = !cur; }); },
   maidMsgTab(t) { U.maidMsgTab = t; if (t === 'messages' && myMessages(myMaid()?.id).some(x => !x.read)) liveMaidCall('/link/maid/messages-read', {}); },
   maidStoryPost() {
     const d = U.maidStoryDraft; if (!d || typeof d !== 'object' || !d.url) { show('info', d ? '照片還在上傳，請稍等一下。' : '請先選一張照片。'); return; }
