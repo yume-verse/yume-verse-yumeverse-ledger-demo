@@ -4067,15 +4067,19 @@ function seatAddOn(id, itemID, user, qty = 1, now = nowMs()) {
   const item = seatBoard().items.find(i => i.id === itemID && i.active); const maid = item && seatBoard().maids.find(m => m.id === item.maidID);
   if (!item || !maid || maid.active === false) fail('找不到這個品項。');
   if (!(qty > 0)) fail('數量要是 1 以上。');
-  const line = ss.addOns.find(a => a.itemID === itemID && a.unitPrice === item.price);
+  // 只併進店家自己開的列（id 是 ADD- 開頭）：客人 App 登記的基礎互動列 id 是「會員編號-orderId」、
+  // 數量在客人登記當下就定了（後端 basic_orders 是本體），併進去會改寫客人那一列、結帳照改過的數量收錢
+  // （2026-12-10 實況：客人畫盤 1 份被併成 4 份）。客人列不併，店家另外加購同品項就另開一列。
+  const line = ss.addOns.find(a => a.itemID === itemID && a.unitPrice === item.price && String(a.id).startsWith('ADD-'));
   if (line) line.quantity += qty; else ss.addOns.push({ id: seatNext('ADD'), itemID, kind: item.kind, maidID: maid.id, maidName: maid.name, name: item.name, unitPrice: item.price, quantity: qty, addedAt: now });
   return ss;
 }
-/** 加購減 1 件（數量圓點）；減到 0 就拿掉那一筆 */
+/** 加購減 1 件（數量圓點）；減到 0 就拿掉那一筆。只減店家自己開的列（ADD- 開頭）：客人登記的
+ * 基礎互動列數量是客人定的，店家不能從座位圖減它（減了會改寫客人那一列） */
 function seatRemoveAddOn(id, itemID, user) {
   seatCheck(id, user);
   const ss = seatSession(id); if (!ss) fail('這個座位目前是空位。');
-  const i = ss.addOns.map(a => a.itemID).lastIndexOf(itemID); if (i < 0) fail('找不到這個品項。');
+  const i = ss.addOns.map(a => a.itemID === itemID && String(a.id).startsWith('ADD-') ? itemID : null).lastIndexOf(itemID); if (i < 0) fail('找不到這個品項。');
   if (--ss.addOns[i].quantity <= 0) ss.addOns.splice(i, 1);
   return ss;
 }
