@@ -5493,8 +5493,8 @@ function viewSeats() {
 // （加購／續座／結帳／綁定／明細／客人資訊）、拖放換位、已結帳拖到門口離店，全對齊店家座位圖。
 // 不做打卡：打卡照舊只能在 iPad 座位表點名＋生日，這裡不放任何打卡入口。
 // 2026-12-10 改版（Yume 指示）：頂部狀態列改「待辦事項」——原本寫「待核銷 N 張」、數的是全店
-// 待核銷道具（redeem-list?scope=all，連別人的指名道具都算），不是她本人待處理的事；改顯示她
-// 自己的待辦筆數（跟待辦分頁徽章 maidBadge('mHome') 同口徑：總覽 todos 的店內＋互動兩區），
+// 待核銷道具（redeem-list?scope=all，連別人的指名道具都算）；改顯示待辦筆數（口徑同日 Yume 更正
+// 為「全店」總筆數：全體女僕的店內＋互動兩區合計，見 viewMaidSeats），
 // 點了跳待辦事項頁（該頁標題本來就是「待辦事項」）。待核銷展開清單自此頁移除（MAID_SEATS 一併刪），
 // 道具核銷照舊走「兌換道具」頁（redeem section，同一個後端 redeem-item 端點）。
 function maidSeatTile(id, now) {
@@ -5509,12 +5509,20 @@ function maidSeatTile(id, now) {
 }
 function viewMaidSeats() {
   const now = nowMs(), used = seatsOccupied(), leavingN = Object.keys(seatBoard().leaving || {}).length, all = SEAT_LAYOUT.flat().length;
-  // 待辦事項狀態列（2026-12-10）：數字＝她自己的待辦筆數，跟待辦分頁徽章同口徑
-  // （LIVE：總覽 todos 的店內＋互動；本機：localMaidTodos 同兩區）。總覽還沒抓到先顯示 …，
-  // liveMaidTick 會在 render 時補抓、抓到自動重畫。
+  // 待辦事項狀態列（2026-12-10；筆數口徑同日 Yume 更正）：數字＝「全店」待辦總筆數（全體女僕合計），
+  // 不是她本人的——用意是女僕看到有待辦可以通知同事去做（待辦分頁徽章 maidBadge 仍是她本人的，不動）。
+  // LIVE：後端 GET /link/maid/store-todo-count 彙總（店內區只算一次＋互動區逐位女僕加總，跟個人總覽
+  // 同一套組裝、只回數字不回明細）；還沒抓到先顯示 …，loadStoreTodoCount 抓到會自動重畫。
+  // 本機：店內區是全店共用同一份（localMaidTodos 的 seats 不分女僕）只算一次，互動區逐位女僕加總。
   const m = myMaid();
-  const todos = LIVE ? (LMx()?.todos || null) : (m ? localMaidTodos(m.id) : { seats: [], services: [] });
-  const todoCount = todos ? (todos.seats?.length || 0) + (todos.services?.length || 0) : null;
+  let todoCount = null;
+  if (LIVE) {
+    todoCount = STORE_TODO_COUNT.total;
+    if (todoCount === null && !STORE_TODO_COUNT.loading && nowMs() - STORE_TODO_COUNT.lastTry > 4000) loadStoreTodoCount();
+  } else if (m) {
+    todoCount = (localMaidTodos(m.id).seats?.length || 0)
+      + seatBoard().maids.filter(x => x.active !== false).reduce((n, x) => n + (localMaidTodos(x.id).services?.length || 0), 0);
+  } else todoCount = 0;
   const pending = `<button class="seat-pending-bar" id="maid-seat-todo-bar"${act('jump', 'mHome')}><span class="row g8">${icon('clipboard-list', 18)}<b>待辦事項 ${todoCount === null ? '…' : `${todoCount} 件`}</b></span>${icon('chevron-right', 18)}</button>`;
   const colHeads = `<div class="seat-row portrait">${SEAT_ROWS.map(c => `<span class="seat-colhead">${c}</span>`).join('')}</div>`;
   const rows = Array.from({ length: SEATS_PER_ROW }, (_, i) => `<div class="seat-row portrait">${SEAT_ROWS.map(c => maidSeatTile(`${c}${i + 1}`, now)).join('')}</div>`).join('');
@@ -7849,11 +7857,13 @@ function liveBoot() {
   setInterval(() => {
     if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
     if ((U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen()) loadShopTodos();
+    if (isMaidUser() && seatMapOpen()) loadStoreTodoCount();
     if (isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome') liveMaidLoad();
   }, 5000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
     if ((U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen()) loadShopTodos();
+    if (isMaidUser() && seatMapOpen()) loadStoreTodoCount();
     if (isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome') liveMaidLoad();
   });
 }
@@ -8792,6 +8802,18 @@ async function liveMaidCall(path, body, ok, after) {
 function liveMaidTick() {
   if (!LIVE || U.user?.role !== 'coser' || !maidOf(U.user) || LIVE.link === false || LIVE.maidLoading || LIVE.mustChange) return;
   if (!LIVE.maidAt || Date.now() - LIVE.maidAt > 30000) liveMaidLoad();
+}
+// ---------- 全店待辦總數（女僕座位圖橫幅，2026-12-10 Yume 更正） ----------
+// 橫幅數字是全店總筆數不是她本人的：後端 GET /link/maid/store-todo-count 用跟個人總覽同一套
+// 組裝彙總（店內區只算一次＋互動區逐位女僕加總），只回 { seats, services, total } 不回明細，
+// 可見範圍與舊版橫幅的全店待核銷數字同級。抓取失敗保留上次數字，不讓橫幅閃爍歸零。
+const STORE_TODO_COUNT = { total: null, loading: false, lastTry: 0 };
+async function loadStoreTodoCount() {
+  if (!LIVE?.token || STORE_TODO_COUNT.loading) return;
+  STORE_TODO_COUNT.loading = true; STORE_TODO_COUNT.lastTry = nowMs();
+  try { const r = await liveFetch('/link/maid/store-todo-count'); if (typeof r?.total === 'number') STORE_TODO_COUNT.total = r.total; }
+  catch (e) { /* 失敗保留上次數字 */ }
+  finally { STORE_TODO_COUNT.loading = false; if (seatMapOpen()) render(); }
 }
 // 付費訊息語音錄製（2026-12-10）：按下錄音鈕才 getUserMedia（權限時機）；MediaRecorder 錄音、
 // mimeType 優先 audio/mp4、退 audio/webm（後端兩者都收）；停錄後組 dataUrl 上傳 message-media 帶 durationMs。
