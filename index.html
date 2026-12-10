@@ -4468,6 +4468,12 @@ const info = (l, v, color) => `<div class="info"><span>${esc(l)}</span><b${color
 const chip = (title, on, a, p, count) => `<button class="chip${on ? ' on' : ''}"${act(a, p)} aria-pressed="${on}">${esc(title)}${count != null ? `<span class="n">${count}</span>` : ''}</button>`;
 const testNotice = () => LIVE ? '' : `<div class="notice">${icon('info', 14)}<span>本機模式：不會真的收款，也不會寫回營運總表。</span></div>`;
 const HR = '<hr class="divider">';
+/* 女僕公式照公布開關（2026-12-10 Yume 指示：全體女僕照片先不公布）：
+   false 時公式照顯示一律走無照片占位（代表色＋名字首字，即「待公布」呈現）。
+   只擋顯示：m.photo 資料本身、Notion 同步回寫、名冊編輯器都不動；
+   要恢復公布把這裡改回 true 即可（全域一處控制）。 */
+const MAID_PHOTOS_PUBLISHED = false;
+const maidPhotoSrc = m => MAID_PHOTOS_PUBLISHED ? (m?.photo || null) : null;
 const joinRows = (arr, fn) => arr.map(fn).join(HR);
 const btn = (label, a, p, { kind = 'primary', ic, ich, dis, cls = '', style = '' } = {}) => `<button class="btn ${kind} ${cls}"${act(a, p)}${dis ? ' disabled' : ''}${style ? ` style="${style}"` : ''}>${ich || (ic ? icon(ic, 20, 2.6) : '')}<span>${esc(label)}</span></button>`;
 const tb = (label, a, p, dis) => `<button class="tb"${act(a, p)}${dis ? ' disabled' : ''}>${esc(label)}</button>`;
@@ -5939,7 +5945,7 @@ function sheetSlotView(sh) {
 /** 女僕個人頁面（店家端唯讀版，2026-12-05 定案）：只有照片、暱稱、學號，不顯示任何分數，也沒有管理功能 */
 function sheetMaidProfile(sh) {
   const m = seatBoard().maids.find(x => x.id === sh.maidID); if (!m) return '';
-  const body = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${m.photo ? `<img src="${esc(m.photo)}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px"><div><div class="cap soft">暱稱</div><b style="font-size:20px" id="maid-profile-name">${esc(m.name.replace(/（.*）/, ''))}</b></div>${m.studentNo ? `<div><div class="cap soft">學號</div><b>${esc(m.studentNo)}</b></div>` : ''}</div></div>`);
+  const body = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${maidPhotoSrc(m) ? `<img src="${esc(maidPhotoSrc(m))}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px"><div><div class="cap soft">暱稱</div><b style="font-size:20px" id="maid-profile-name">${esc(m.name.replace(/（.*）/, ''))}</b></div>${m.studentNo ? `<div><div class="cap soft">學號</div><b>${esc(m.studentNo)}</b></div>` : ''}</div></div>`);
   return sheetFrame({ title: '女僕個人頁面', left: tb('返回', sh.back ? 'backSlotView' : 'closeSheet'), body, cls: 'short' });
 }
 
@@ -6559,7 +6565,7 @@ function viewMsStory() {
 /** M08＋M09 我的資料（學號、藝名、公式照、分潤明細；不做五階階梯、制服縮圖） */
 function viewMsMe() {
   const m = myMaid(), p = msProfile(m.id), inc = maidIncome(m.id);
-  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${info('階級', maidRankName(m))}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
+  let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${maidPhotoSrc(p) ? `<img src="${esc(maidPhotoSrc(p))}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${info('階級', maidRankName(m))}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
   html += card(`<div class="row"><span class="grow stack" style="gap:2px"><b class="sub soft">本月分潤</b><b style="font-size:30px;color:var(--pink-deep)" class="num" id="income-total">${esc(money(inc.total))}</b></span><span class="cap soft">${esc(monthLabel(inc.month))}</span></div>`
     + inc.groups.map(g => `<div class="row" id="income-${esc(g.kind)}"><span class="grow stack" style="gap:2px"><b>${esc(g.kind)}</b><span class="cap soft">${[g.kind === '入場費' ? '店家 50%・當班女僕平分 50%' : g.rate != null ? `女僕 ${Math.round(g.rate * 100)}%` : '', g.count ? `${g.count} 筆` : '', g.kind === '送餐儀式' ? '目前不收費' : ''].filter(Boolean).join('・')}</span></span><b class="num">${esc(money(g.share))}</b></div>`).join(HR)
     + (inc.categories.length ? HR + inc.categories.map(c => `<div class="row" id="income-cat-${esc(c.category)}"><span class="grow"><b>其中 ${esc(c.category)}</b></span><b class="num">${esc(money(c.share))}</b></div>`).join(HR) : '')
