@@ -6348,9 +6348,12 @@ function viewMsHome() {
   html += todoCard('todo-shop', '店內', 'armchair', todos.seats.map(x => `<div class="row" id="todo-seat-${esc(x.seatRecordID)}"><span style="color:var(--orange-deep)">${icon('armchair', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>座位 ${esc(x.seat)} 即將到期</b><span class="cap soft">${esc(x.name)}・剩 ${x.minsLeft} 分鐘，請準備結帳</span></span></div>`));
   html += todoCard('todo-services', '互動', 'sparkles', todos.services.map(x => {
     const lbl = `${esc(x.label)}${x.qty > 1 ? ` ×${x.qty}` : ''}`, sub = `${esc(x.name)}${x.seat ? `・座位 ${esc(x.seat)}` : ''}・${esc(timeText(Date.parse(x.at) || now))}`;
-    if (x.kind === 'interact' || x.kind === 'basic') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act(x.kind === 'basic' ? 'maidBasicDone' : 'maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
-    if (LIVE && x.kind === 'addon') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act('maidAddonDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
-    return `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span></div>`;
+    // 品項名稱可點（2026-12-10 Yume 指示）：比照訊息與書信頁暱稱的 gname 樣式，點了開來賓資訊小卡；
+    // 事件派發取最內層 data-a，點名稱不會觸發整列的「完成」；沒有會員編號（未綁定）就不包可點。
+    const lblHtml = x.memberCode ? `<span class="gname"${act('openGuestInfo', x.memberCode, x.id)}>${lbl}</span>` : lbl;
+    if (x.kind === 'interact' || x.kind === 'basic') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act(x.kind === 'basic' ? 'maidBasicDone' : 'maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
+    if (LIVE && x.kind === 'addon') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act('maidAddonDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
+    return `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span></div>`;
   }));
   html += todoCard('todo-letters-card', '書信', 'mail', [
     ...(lets.length ? [`<button class="row" style="width:100%;min-height:48px" id="todo-letters"${act('jump', 'mMsg')}><span style="color:var(--pink-deep)">${icon('mail', 18)}</span><b class="grow" style="text-align:left">待回信 ${lets.length} 封（書信一定要回）</b>${icon('chevron-right', 16, 3)}</button>`] : []),
@@ -6461,10 +6464,9 @@ function viewMsGuests() {
   // 2026-12-07 改版（與原生端同步）：清單列只留來賓名、釘選與分組標籤；累積消費／最近來店／拍立得・特殊互動統計移到來賓詳情
   const guestRow = g => { const grp = g.groupId ? guestGroupById(g.groupId) : null; return `<button class="row guest-row" style="width:100%;min-height:64px;text-align:left" id="guest-${esc(g.memberID)}"${act('pushMaidGuest', g.memberID)}><span class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:16px">${esc(g.name)}</b>${g.pinned ? `<span style="color:var(--pink-deep);display:flex">${icon('pin', 14, 2.4)}</span>` : ''}</span>${grp ? `<span class="row g8 wrap cap"><span class="pill" style="background:${grp.color}2b;color:var(--ink)"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${grp.color};margin-right:5px"></i>${esc(grp.name)}</span></span>` : ''}</span>${icon('chevron-right', 16, 3)}</button>`; };
   if (!list.length) html += card(empty('user-round', U.maidGuestSearch ? '找不到符合的來賓' : '還沒有跟你互動過的來賓'));
-  // 分隔線只畫在類別（三區）之間：同區來賓列與列之間不畫線，分區以分卡區隔（2026-12-10 Yume 指示，與原生端同步）
   for (const [zk, zt] of GUEST_ZONES) {
     const rows = list.filter(g => g.zone === zk);
-    if (rows.length) html += card(stitle(zt, rows.length) + rows.map(guestRow).join(''), `zone-${zk}`);
+    if (rows.length) html += card(stitle(zt, rows.length) + rows.map(guestRow).join(HR), `zone-${zk}`);
   }
   html += `<div class="cap soft">好感度是「這位來賓 × 你」獨立計算。來賓看不到分數。三區照互動自動分（特殊互動 ≥5 次＝優質、≥1 次＝中間、其餘＝基本拍立得），在來賓詳情可以手動移區，手動優先。分組和釘選也是你自己的整理方式，只有你看得到。</div>`;
   return { title: '我的來賓', html, cls: 'narrowcol' };
@@ -9360,11 +9362,15 @@ function guestInfoOf(memberID) {
 }
 function sheetGuestInfo(sh) {
   const g = guestInfoOf(sh.id);
+  const svcAt = sh.svc ? Date.parse(sh.svc.at) : NaN;
+  const svc = sh.svc ? info('這筆互動', `${esc(sh.svc.label)}${sh.svc.qty > 1 ? ` ×${sh.svc.qty}` : ''}`)
+    + (sh.svc.seat ? info('座位', esc(sh.svc.seat)) : '') + (isFinite(svcAt) ? info('時間', timeText(svcAt)) : '') : '';
   const body = g ? card(`<b style="font-size:20px">${esc(g.name)}</b>`
+    + svc
     + ((g.chekiCount || g.specialCount) ? `<div class="cap" style="color:var(--pink-deep)"><b>${[g.chekiCount ? `拍立得 ${g.chekiCount} 張` : '', g.specialCount ? `特殊互動 ${g.specialCount} 次` : ''].filter(Boolean).join('・')}</b></div>` : '')
     + info('會員編號', memberNoText(sh.id)) + info('好感等級', `第 ${g.level} 級`) + info('累積消費', money(g.spend))
     + (g.lastVisit ? info('最後來店', dayText(String(g.lastVisit).slice(0, 10))) : ''))
-    : card(info('會員編號', memberNoText(sh.id)) + `<div class="sub soft">這位來賓還沒有跟你的互動紀錄。</div>`);
+    : card(svc + info('會員編號', memberNoText(sh.id)) + `<div class="sub soft">這位來賓還沒有跟你的互動紀錄。</div>`);
   return sheetFrame({ title: '來賓資訊', left: tb('完成', 'closeSheet'), body, cls: 'short' });
 }
 
@@ -9505,7 +9511,11 @@ Object.assign(A, {
   addonQty(d) { const sh = U.sheet; if (sh?.type === 'addonConfirm') sh.qty = Math.min(99, Math.max(1, (sh.qty || 1) + (parseInt(d, 10) || 0))); },
   addonBack() { const sh = U.sheet; U.sheet = sh?.seatID ? { type: 'seat', id: sh.seatID, step: 'addOn', openMaids: sh.openMaids } : null; },
   seatAddConfirm() { const sh = U.sheet; if (sh?.type !== 'addonConfirm') return; if (perform(() => seatAddOn(sh.seatID, sh.itemID, U.user, sh.qty || 1))) U.sheet = { type: 'seat', id: sh.seatID, step: 'addOn', openMaids: sh.openMaids }; },
-  openGuestInfo(memberID) { U.sheet = { type: 'guestInfo', id: memberID }; },
+  openGuestInfo(memberID, svcId) {
+    // 從待辦點品項名稱開啟時（svcId 有值），把這筆互動一起帶進小卡；從訊息／書信點暱稱開啟時維持原樣
+    const svc = svcId ? (LIVE ? (LMx()?.todos?.services || []) : (myMaid() ? localMaidTodos(myMaid().id).services : [])).find(s => s.id === svcId) : null;
+    U.sheet = { type: 'guestInfo', id: memberID, ...(svc ? { svc: { label: svc.label, qty: svc.qty, seat: svc.seat || null, at: svc.at } } : {}) };
+  },
   openPasswordSheet() { U.pwForm = { current: '', next: '', confirm: '', error: null, busy: false }; U.sheet = { type: 'password' }; },
   async pwSubmit() {
     const F = pwFormState(); if (F.busy) return;
