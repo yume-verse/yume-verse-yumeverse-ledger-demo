@@ -6425,9 +6425,14 @@ function viewMsHome() {
     // 品項名稱可點（2026-12-10 Yume 指示）：比照訊息與書信頁暱稱的 gname 樣式，點了開來賓資訊小卡；
     // 事件派發取最內層 data-a，點名稱不會觸發整列的「完成」；沒有會員編號（未綁定）就不包可點。
     const lblHtml = x.memberCode ? `<span class="gname"${act('openGuestInfo', x.memberCode, x.id)}>${lbl}</span>` : lbl;
-    if (x.kind === 'interact' || x.kind === 'basic') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act(x.kind === 'basic' ? 'maidBasicDone' : 'maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
+    if (x.kind === 'interact' || x.kind === 'basic') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act(x.kind === 'basic' ? 'maidBasicDone' : 'maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>` + (x.kind === 'basic' && LIVE ? `<div class="row" style="justify-content:flex-end"><button class="cbtn ghost" id="todo-svc-cancel-${esc(x.id)}"${act('maidBasicCancel', x.id)}>取消這筆登記</button></div>` : '');
     if (LIVE && x.kind === 'addon') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act('maidAddonDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
     return `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span></div>`;
+  }));
+  // 離店未補做（2026-12-11 裁示第 2 項）：客人已買單離店、我還沒做完的服務（後端 overview.todos.unfinished）
+  if (LIVE && (todos.unfinished || []).length) html += todoCard('todo-unfinished', '未補做（客人已離店）', 'sparkles', (todos.unfinished || []).map(x => {
+    const lbl = `${esc(x.label)}${x.qty > 1 ? ` ×${x.qty}` : ''}`, sub = `${esc(x.name)}${x.seat ? `・座位 ${esc(x.seat)}` : ''}・${esc(timeText(Date.parse(x.checkedOutAt) || now))} 結帳`;
+    return `<button class="row" style="width:100%;min-height:48px" id="todo-unf-${esc(x.id)}"${act('maidUnfinishedDone', x.kind, x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
   }));
   html += todoCard('todo-letters-card', '書信', 'mail', [
     ...(lets.length ? [`<button class="row" style="width:100%;min-height:48px" id="todo-letters"${act('jump', 'mMsg')}><span style="color:var(--pink-deep)">${icon('mail', 18)}</span><b class="grow" style="text-align:left">待回信 ${lets.length} 封（書信一定要回）</b>${icon('chevron-right', 16, 3)}</button>`] : []),
@@ -6852,9 +6857,9 @@ function sheetSeat(sh) {
     body += `<div class="cap soft" id="addon-hint">點品項會先跳確認（品項／數量／金額），確認後才加在這桌；已成立的加購請到「明細」看。</div>`;
     if (seatSyncNote(ss)) body += card(seatSyncNote(ss));
   } else if (sh.step === 'plan520') {
-    // 520 套餐綁定女僕（2026-12-10 裁示第 2 項）：選一位，套餐三項服務的待辦與女僕份 200 歸她；可改綁
+    // 520 套餐綁定女僕（2026-12-10 裁示第 2 項）：選一位，套餐三項服務的待辦與女僕份 200 歸她；2026-12-11 裁示第 9 項：綁定後不能改綁
     const maids = seatBoard().maids.filter(m => m.active !== false);
-    body += card(stitle('520 套餐綁定女僕') + `<div class="cap soft">選一位女僕，套餐的拍立得、畫盤、施魔法由她服務，待辦和業績都歸她。可以改綁，後綁的算數。</div>` + (maids.length ? maids.map(m => `<button class="row" style="width:100%;min-height:50px" id="plan520-${esc(m.id)}"${act('seatPlan520Bind', m.id)}><i class="dot" style="background:#${m.colorHex || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(m.name)}</b>${ss.plan520MaidID === m.id ? '<span class="pill" style="background:var(--green-pale);color:var(--green-deep)">已綁定</span>' : ''}${icon('chevron-right', 16, 3)}</button>`).join('') : empty('user-round', '目前沒有女僕名冊')));
+    body += card(stitle('520 套餐綁定女僕') + (ss.plan520MaidID ? `<div class="cap soft">這桌已經綁定套餐女僕了，綁定後不能更改。</div>` + `<div class="row" style="width:100%;min-height:50px"><i class="dot" style="background:#${(maids.find(m => m.id === ss.plan520MaidID)?.colorHex) || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(ss.plan520MaidName || ss.plan520MaidID)}</b><span class="pill" style="background:var(--green-pale);color:var(--green-deep)">已綁定</span></div>` : `<div class="cap soft">選一位女僕，套餐的拍立得、畫盤、施魔法由她服務，待辦和業績都歸她。綁定後不能更改，請先跟客人確認好再綁。</div>` + (maids.length ? maids.map(m => `<button class="row" style="width:100%;min-height:50px" id="plan520-${esc(m.id)}"${act('seatPlan520Bind', m.id)}><i class="dot" style="background:#${m.colorHex || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(m.name)}</b>${icon('chevron-right', 16, 3)}</button>`).join('') : empty('user-round', '目前沒有女僕名冊'))));
   } else if (sh.step === 'statement') {
     body += seatStatementHTML(sh, ss);
   } else if (sh.step === 'guest') {
@@ -8978,6 +8983,8 @@ const LIVE_MAID_ACTIONS = {
   },
   maidInteractDone(id) { liveMaidCall('/link/maid/interact-done', { orderId: id }, '專屬互動已完成'); },
   maidBasicDone(id) { liveMaidCall('/link/maid/basic-done', { orderId: id }, '基礎互動已完成'); },
+  maidBasicCancel(id) { liveMaidCall('/link/shop/basic-cancel', { orderId: id }, '已取消登記', () => liveMaidLoad()); },
+  maidUnfinishedDone(kind, id) { if (kind === 'basic') liveMaidCall('/link/maid/basic-done', { orderId: id }, '已補做完成'); else if (kind === 'interact') liveMaidCall('/link/maid/interact-done', { orderId: id }, '已補做完成'); else liveMaidCall('/link/maid/addon-done', { detailId: id }, '已補做完成'); },
   maidAddonDone(id) { liveMaidCall('/link/maid/addon-done', { detailId: id }, '加購已完成'); },
   maidLetterDone(id) { liveMaidCall('/link/maid/letter-reply', { letterId: id }, () => `已回信，蓋${stampText(msLetter(id)?.stamp ?? 0)}`, () => { U.sheet = null; }); },
   openMaidMsg(id) { U.sheet = { type: 'maidMsg', id, reply: '' }; if (!msMsg(id)?.read) liveMaidCall('/link/maid/messages-read', {}); },
@@ -9320,16 +9327,18 @@ async function loadShopTodos() {
   catch (e) { SHOP_TODOS.error = liveMessage(e); }
   finally { SHOP_TODOS.loading = false; if (seatMapOpen()) render(); }
 }
-async function shopTodoPost(path, body) {
+async function shopTodoPost(path, body, okMsg = '已完成') {
   if (SHOP_TODOS.busy) return;
   SHOP_TODOS.busy = true; render();
-  try { SHOP_TODOS.data = await liveFetch(path, body); SHOP_TODOS.error = null; SHOP_TODOS.updatedAt = nowMs(); show('success', '已完成'); }
+  try { SHOP_TODOS.data = await liveFetch(path, body); SHOP_TODOS.error = null; SHOP_TODOS.updatedAt = nowMs(); show('success', okMsg); }
   catch (e) { show('failure', liveMessage(e)); }
   finally { SHOP_TODOS.busy = false; render(); }
 }
 function shopTodoRowHTML(g, s) {
   let actionBtn = '';
   if (s.kind === 'basic' || s.kind === 'interact' || s.kind === 'addon') actionBtn = `<button class="cbtn"${act('shopTodoDone', s.kind, s.id)}${SHOP_TODOS.busy ? ' disabled' : ''}>完成</button>`;
+  // 登記取消（2026-12-11 裁示第 3 項）：基礎互動登記任何店員都能取消（後端 /link/shop/basic-cancel，訂單與計費列一起取消）
+  if (s.kind === 'basic') actionBtn += `<button class="cbtn ghost"${act('shopTodoCancelBasic', s.id)}${SHOP_TODOS.busy ? ' disabled' : ''}>取消登記</button>`;
   else if (s.kind === 'item') actionBtn = g.maidID ? `<button class="cbtn"${act('shopTodoRedeem', s.id, g.maidID)}>核銷</button>` : `<button class="cbtn"${act('shopTodoRedeemPick', s.id)}>核銷</button>`;
   return `<div class="row todo-row"${s.seat ? act('tapSeat', s.seat) : ''}><span class="grow stack" style="gap:1px;text-align:left;min-width:0"><span class="row g8" style="flex-wrap:wrap">${s.seat ? `<span class="seat-badge">${esc(s.seat)}</span>` : ''}<b>${esc(s.label)}${s.qty > 1 ? ` ×${s.qty}` : ''}</b></span><span class="cap soft">${esc(s.name || '')}・${esc(timeText(Date.parse(s.at) || nowMs()))}</span></span>${actionBtn}</div>`;
 }
@@ -9340,7 +9349,17 @@ function shopTodosPanelHTML() {
   if (d && err) inner += `<div class="row g8" style="color:var(--danger)">${icon('triangle-alert', 16)}<span class="grow sub bold">待辦更新失敗，先顯示上次的資料</span><button class="cbtn ghost"${act('shopTodosRetry')}>重試</button></div>`;
   if (!d) inner += err ? `<div class="sub bold" style="color:var(--danger)">待辦讀取失敗：${esc(err)}</div>` + btn('再試一次', 'shopTodosRetry', null, { kind: 'secondary', ic: 'history' }) : `<div class="sub soft">待辦讀取中…</div>`;
   if (d) {
-    if (!d.groups.length) inner += empty('circle-check', '目前沒有待辦');
+    // 離店未補做（2026-12-11 裁示第 2 項）：客人已買單離店、已付未做完的服務（後端 shop/todos 的 unfinished）
+    if (d.unfinished?.length) {
+      inner += `<div class="row g8" style="margin-top:12px"><b class="grow">未補做（客人已離店）</b><span class="cap soft">${d.unfinished.length} 件</span></div><div class="cap soft">客人離店時還沒做完的服務；補做完成後按「完成」就會出列。</div>`;
+      inner += d.unfinished.map(u => `<div class="row todo-row"><span class="grow stack" style="gap:1px;text-align:left;min-width:0"><span class="row g8" style="flex-wrap:wrap">${u.seat ? `<span class="seat-badge">${esc(u.seat)}</span>` : ''}<b>${esc(u.label)}${u.qty > 1 ? ` ×${u.qty}` : ''}</b></span><span class="cap soft">${esc(u.maidName || '')}・${esc(u.name || '')}・${esc(timeText(Date.parse(u.checkedOutAt) || nowMs()))} 結帳</span></span><button class="cbtn"${act('shopTodoUnfinishedDone', u.kind, u.id)}${SHOP_TODOS.busy ? ' disabled' : ''}>完成</button></div>`).join('');
+    }
+    // 未綁定 520 座位（2026-12-11 Yume 裁示・做法 B）：520 套餐還沒綁定女僕，三項套餐服務不能完成（後端 shop/todos 的 unbound520）；點該桌去座位面板綁定，綁好自動出列
+    if (d.unbound520?.length) {
+      inner += `<div class="row g8" style="margin-top:12px"><b class="grow">未綁定 520 座位</b><span class="cap soft">${d.unbound520.length} 桌</span></div><div class="cap soft">520 套餐還沒綁定女僕，三項套餐服務不能完成；點座位去綁定一位女僕。</div>`;
+      inner += d.unbound520.map(u => `<div class="row todo-row"${u.seat ? act('tapSeat', u.seat) : ''}><span class="grow stack" style="gap:1px;text-align:left;min-width:0"><span class="row g8" style="flex-wrap:wrap">${u.seat ? `<span class="seat-badge">${esc(u.seat)}</span>` : ''}<b>520 套餐・未綁定</b></span><span class="cap soft">${esc(u.name || '')}・${esc(timeText(Date.parse(u.at) || nowMs()))} 入座</span></span></div>`).join('');
+    }
+    if (!d.groups.length && !d.unbound520?.length) inner += empty('circle-check', '目前沒有待辦');
     inner += d.groups.map(g => {
       const col = String(g.color || '999999').replace(/^#/, '');
       let h = `<div class="row g8" style="margin-top:10px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${esc(col)}"></i><b class="grow">${esc(g.name)}${g.maidID ? ` <span class="cap" style="color:${g.onDuty ? 'var(--pink-deep)' : 'var(--ink-soft)'}">${g.onDuty ? '已報到' : esc(g.shiftStatus || '')}</span>` : ''}</b><span class="cap soft">${g.services.length} 件</span></div>`;
@@ -9582,6 +9601,8 @@ async function claimReviewPost(id, body, okMsg) {
 Object.assign(A, {
   shopTodosRetry() { loadShopTodos(); },
   shopTodoDone(kind, id) { if (kind === 'addon') shopTodoPost('/link/shop/addon-done', { detailId: id }); else shopTodoPost(kind === 'basic' ? '/link/shop/basic-done' : '/link/shop/interact-done', { orderId: id }); },
+  shopTodoCancelBasic(id) { shopTodoPost('/link/shop/basic-cancel', { orderId: id }, '已取消登記'); },
+  shopTodoUnfinishedDone(kind, id) { if (kind === 'basic') shopTodoPost('/link/shop/basic-done', { orderId: id }); else if (kind === 'interact') shopTodoPost('/link/shop/interact-done', { orderId: id }); else shopTodoPost('/link/shop/addon-done', { detailId: id }); },
   shopTodoRedeem(itemId, maidId) { U.sheet = null; U.redeem ||= { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null }; doRedeemItem(itemId, maidId); setTimeout(() => loadShopTodos(), 1500); },
   shopTodoRedeemPick(itemId) { U.sheet = { type: 'todoRedeemPick', itemId }; },
   // iPad 快捷打卡（2026-12-10，審查 M-02）：開生日輸入視窗；送出後後端回一整份新的待辦面板（她的狀態跟著換）
