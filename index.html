@@ -5482,15 +5482,11 @@ function viewSeats() {
 // 點空位開桌（200／520、90 分鐘、會員選填，接後端走 POST /link/shop/seat-open）、點已開座位開店家同款操作視窗
 // （加購／續座／結帳／綁定／明細／客人資訊）、拖放換位、已結帳拖到門口離店，全對齊店家座位圖。
 // 不做打卡：打卡照舊只能在 iPad 座位表點名＋生日，這裡不放任何打卡入口。
-const MAID_SEATS = { list: null, loading: false, lastTry: 0, expanded: false, error: null, redeemingID: null, feedback: null };
-async function loadMaidSeatPending() {
-  if (!LIVE?.token || MAID_SEATS.loading) return;
-  MAID_SEATS.loading = true; MAID_SEATS.lastTry = nowMs();
-  try { const d = await liveFetch('/link/shop/redeem-list?scope=all'); MAID_SEATS.list = Array.isArray(d.items) ? d.items : []; MAID_SEATS.error = null; }
-  catch (e) { MAID_SEATS.error = liveMessage(e); }
-  MAID_SEATS.loading = false;
-  if (seatMapOpen()) render();
-}
+// 2026-12-10 改版（Yume 指示）：頂部狀態列改「待辦事項」——原本寫「待核銷 N 張」、數的是全店
+// 待核銷道具（redeem-list?scope=all，連別人的指名道具都算），不是她本人待處理的事；改顯示她
+// 自己的待辦筆數（跟待辦分頁徽章 maidBadge('mHome') 同口徑：總覽 todos 的店內＋互動兩區），
+// 點了跳待辦事項頁（該頁標題本來就是「待辦事項」）。待核銷展開清單自此頁移除（MAID_SEATS 一併刪），
+// 道具核銷照舊走「兌換道具」頁（redeem section，同一個後端 redeem-item 端點）。
 function maidSeatTile(id, now) {
   const ss = seatSession(id);
   if (!ss) {
@@ -5503,17 +5499,13 @@ function maidSeatTile(id, now) {
 }
 function viewMaidSeats() {
   const now = nowMs(), used = seatsOccupied(), leavingN = Object.keys(seatBoard().leaving || {}).length, all = SEAT_LAYOUT.flat().length;
-  if (LIVE?.token && !MAID_SEATS.list && !MAID_SEATS.loading && now - MAID_SEATS.lastTry > 4000) loadMaidSeatPending();
-  const count = MAID_SEATS.list ? MAID_SEATS.list.length : null;
-  let pending = `<button class="seat-pending-bar" id="maid-seat-pending-bar"${act('maidPendingToggle')} aria-expanded="${MAID_SEATS.expanded}"><span class="row g8">${icon('ticket', 18)}<b>待核銷 ${count === null ? '…' : `${count} 張`}</b></span>${icon(MAID_SEATS.expanded ? 'chevron-up' : 'chevron-down', 18)}</button>`;
-  if (MAID_SEATS.expanded) {
-    let inner;
-    if (MAID_SEATS.error) inner = `<div class="cap" style="color:var(--danger)">${esc(MAID_SEATS.error)}</div>`;
-    else if (!MAID_SEATS.list) inner = `<div class="cap soft">${LIVE?.token ? '讀取中…' : '要接後端才看得到待核銷清單'}</div>`;
-    else if (!MAID_SEATS.list.length) inner = `<div class="cap soft">目前沒有待核銷的道具</div>`;
-    else inner = MAID_SEATS.list.map(x => `<div class="row g8"><span class="grow stack" style="gap:2px"><b>${esc(x.name || '')}</b><span class="cap soft">${esc(x.memberName || '')}${x.memberCode ? `・會員 ${esc(memberNoText(x.memberCode))}` : ''}・${x.maidName ? `指定 ${esc(x.maidName)}` : '未指名'}</span></span>${btn(MAID_SEATS.redeemingID === x.itemID ? '核銷中…' : '核銷', 'maidSeatRedeemItem', x.itemID, { ic: 'check', cls: 'redeem-item-btn', dis: !!MAID_SEATS.redeemingID })}</div>`).join(HR);
-    pending += card(`<div class="stack g8" id="maid-seat-pending-panel">${stitle('待核銷清單（全店）')}${MAID_SEATS.feedback ? `<div class="cap bold" style="color:var(--pink-deep)">${esc(MAID_SEATS.feedback)}</div>` : ''}${inner}</div>`);
-  }
+  // 待辦事項狀態列（2026-12-10）：數字＝她自己的待辦筆數，跟待辦分頁徽章同口徑
+  // （LIVE：總覽 todos 的店內＋互動；本機：localMaidTodos 同兩區）。總覽還沒抓到先顯示 …，
+  // liveMaidTick 會在 render 時補抓、抓到自動重畫。
+  const m = myMaid();
+  const todos = LIVE ? (LMx()?.todos || null) : (m ? localMaidTodos(m.id) : { seats: [], services: [] });
+  const todoCount = todos ? (todos.seats?.length || 0) + (todos.services?.length || 0) : null;
+  const pending = `<button class="seat-pending-bar" id="maid-seat-todo-bar"${act('jump', 'mHome')}><span class="row g8">${icon('clipboard-list', 18)}<b>待辦事項 ${todoCount === null ? '…' : `${todoCount} 件`}</b></span>${icon('chevron-right', 18)}</button>`;
   const colHeads = `<div class="seat-row portrait">${SEAT_ROWS.map(c => `<span class="seat-colhead">${c}</span>`).join('')}</div>`;
   const rows = Array.from({ length: SEATS_PER_ROW }, (_, i) => `<div class="seat-row portrait">${SEAT_ROWS.map(c => maidSeatTile(`${c}${i + 1}`, now)).join('')}</div>`).join('');
   const blackboard = `<div class="seat-blackboard" id="seat-blackboard"><b>黑板</b><span class="cap">教室前方</span></div>`;
@@ -8176,26 +8168,13 @@ const A = {
     if (ss) U.sheet = null;
   },
   // 女僕個人座位圖（2026-12-09；晚間擴權對齊店家面板）：點已入座開店家同款操作視窗（加購／續座／結帳／客人資訊）、
-  // 已結帳問離店、點空位開桌、狀態列展開／收合待核銷清單
+  // 已結帳問離店、點空位開桌（狀態列 2026-12-10 改待辦事項、點了跳待辦頁，不再展開清單）
   tapMaidSeat(id) {
     if (seatSession(id)) { U.sheet = { type: 'seat', id, step: 'menu', pay: null }; return; }
     const lv = seatLeaving(id);
     if (lv) { ask(`${id} 已結帳（${money(lv.total)}）`, '離店後把這個座位從座位圖清掉，也可以直接拖到門口。', [{ label: '離店（從座位圖清除）', run: () => perform(() => seatLeave(id, U.user), '已離店') }], '取消'); return; }
     U.sheet = { type: 'maidSeatOpen', id, plan: '200', memberCode: '', error: null };
   },
-  // 待核銷清單直接核銷（2026-12-09 晚間擴權）：女僕個人帳號不用帶 maidId，後端照在班規則指定核銷女僕、入帳計分潤
-  async maidSeatRedeemItem(itemId) {
-    if (!LIVE?.token || MAID_SEATS.redeemingID) return;
-    MAID_SEATS.redeemingID = itemId; render();
-    try {
-      const x = await liveFetch('/link/shop/redeem-item', { itemId });
-      MAID_SEATS.feedback = x.result === 'redeemed' ? `已核銷 ${x.name || '道具'}` : x.result === 'alreadyRedeemed' ? '這件道具已經核銷過了' : '找不到這件待核銷道具';
-      if (x.result === 'redeemed') show('success', MAID_SEATS.feedback);
-      MAID_SEATS.list = null; await loadMaidSeatPending();
-    } catch (e) { MAID_SEATS.feedback = liveMessage(e); }
-    MAID_SEATS.redeemingID = null; render();
-  },
-  maidPendingToggle() { MAID_SEATS.expanded = !MAID_SEATS.expanded; if (MAID_SEATS.expanded && LIVE?.token && !MAID_SEATS.list) loadMaidSeatPending(); render(); },
   async maidSeatDoOpen() {
     const sh = U.sheet; if (!sh || sh.type !== 'maidSeatOpen' || sh.busy) return;
     const code = (sh.memberCode || '').trim();
