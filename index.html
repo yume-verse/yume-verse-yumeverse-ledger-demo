@@ -4412,7 +4412,7 @@ function sectionsFor() {
   switch (role()) {
     case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'coserStats', 'claims', 'more']; // 2026-12-07：更多加 Coser 業績排名
     case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'redeem', 'guestBookings', 'more'];
-    case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'redeem', 'guestBookings', 'reconcile', 'more']; // 2026-12-05 22:39：會員管理與收銀對帳再對調（換回來）
+    case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'redeem', 'guestBookings', 'qrTopup', 'reconcile', 'more']; // 2026-12-05 22:39：會員管理與收銀對帳再對調（換回來）；2026-12-10 加櫃檯 QR 儲值
     default: return isMaidUser() ? MAID_LAYOUT : ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), 'claims', 'more'];
   }
 }
@@ -4429,14 +4429,15 @@ function tabsFor() {
 // 2026-12-09（Yume 新授權）：女僕個人版面加「座位圖」頁（seats）——跟店家同一份座位資料，可開桌、看座位資訊，不含打卡與店家管理操作
 const MAID_LAYOUT = ['mHome', 'seats', 'mCommission', 'mServices', 'mSched', 'mGuests', 'mMsg', 'reconcile', 'mMe', 'redeem', 'more'];
 const moreSectionsFor = () => sectionsFor().filter(s => !tabsFor().includes(s) && s !== 'more' && (s !== 'claims' || claimsEntryVisible()));
-const SEC_ICON = { claims: 'banknote', coserStats: 'chart-column', maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'clipboard-list', mCommission: 'coins', mServices: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
-const SEC_GROUP = { claims: 'Coser', coserStats: 'Coser', maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mCommission: '女僕', mServices: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
+const SEC_ICON = { qrTopup: 'qr-code', claims: 'banknote', coserStats: 'chart-column', maidStats: 'chart-column', redeem: 'qr-code', guestBookings: 'calendar-clock', mHome: 'clipboard-list', mCommission: 'coins', mServices: 'sparkles', mSched: 'calendar', mGuests: 'circle-user-round', mMsg: 'mail', mMe: 'user-round', memberSpend: 'heart', shopMembers: 'heart', schedule: 'calendar', maids: 'circle-user-round', seats: 'armchair', cosers: 'id-card', home: 'house', costumes: 'shirt', records: 'clipboard-list', checkout: 'shopping-bag', mySales: 'chart-column', inventory: 'package', reconcile: 'badge-check', members: 'heart', bookings: 'calendar-clock', more: 'circle-ellipsis' };
+const SEC_GROUP = { qrTopup: '店鋪', claims: 'Coser', coserStats: 'Coser', maidStats: '女僕', redeem: '店鋪', guestBookings: '店鋪', mHome: '女僕', mCommission: '女僕', mServices: '女僕', mSched: '女僕', mGuests: '女僕', mMsg: '女僕', mMe: '女僕', memberSpend: 'Coser', shopMembers: '店鋪', schedule: '女僕', maids: '女僕', seats: '店鋪', cosers: 'Coser', home: '帳務', checkout: '帳務', reconcile: '帳務', mySales: '帳務', costumes: '服裝與場地', records: '服裝與場地', bookings: '預約', inventory: '商品與會員', members: '商品與會員', more: '帳號' };
 function secTitle(s) {
   const c = role() === 'coser';
   if (role() === 'maidManager' && s === 'home') return '營業額';
   if (s === 'maids') return '女僕名冊';
   if (s === 'schedule') return '女僕班表';
   if (s === 'shopMembers') return '會員管理';
+  if (s === 'qrTopup') return '儲值';
   if (s === 'memberSpend') return '會員消費';
   if (s === 'redeem') return '兌換道具';
   if (s === 'guestBookings') return '來賓預約';
@@ -4448,7 +4449,7 @@ function secTitle(s) {
 }
 function secShort(s) {
   const c = role() === 'coser';
-  return { claims: '請款', coserStats: '業績', maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '專屬服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
+  return { claims: '請款', coserStats: '業績', maidStats: '業績', mHome: '待辦', mCommission: '抽成', mServices: '專屬服務', mSched: '排班', mGuests: '來賓', mMsg: '訊息', mMe: '我的', memberSpend: '會員', shopMembers: '會員管理', qrTopup: '儲值', schedule: '班表', maids: '名冊', seats: '座位', cosers: '名冊', checkout: '記帳', reconcile: '對帳', inventory: c ? '商品' : '庫存', members: '會員', records: '紀錄', costumes: '服裝', bookings: '預約', mySales: '銷售' }[s] || secTitle(s);
 }
 
 // ================= 小元件 =================
@@ -4807,6 +4808,7 @@ function sectionView(s) {
     case 'schedule': return viewSchedule();
     case 'seats': return isMaidUser() ? viewMaidSeats() : viewSeats();
     case 'shopMembers': return viewShopMembers();
+    case 'qrTopup': return viewQrTopup();
     case 'redeem': return viewRedeem();
     case 'guestBookings': return viewGuestBookings();
     case 'memberSpend': return viewMemberSpend();
@@ -5407,6 +5409,60 @@ async function startRedeemScan() {
     };
     tick();
   } catch (e) { stopRedeemScan(); show('failure', '打不開相機，請直接輸入兌換碼。'); render(); }
+}
+
+// ----- 櫃檯 QR 儲值（2026-12-10 Yume 定案；只有店鋪管理帳號看得到這頁，後端也只放行店鋪管理帳號） -----
+// 客人 App 出 30 秒動態碼（金額發碼時綁定、單次有效）：掃描 → 後端預覽回客人與金額 → 店員確認已收款才入帳。
+// 跟會員儲值（掃會員 QR＋手輸金額）是兩條路，互不影響。
+let qrTopupStream = null;
+function stopQrTopupScan() { if (qrTopupStream) { qrTopupStream.getTracks().forEach(t => t.stop()); qrTopupStream = null; } if (U.qrTopup) U.qrTopup.scanning = false; }
+async function startQrTopupScan() {
+  const r = U.qrTopup; if (!r) return;
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請把客人 QR 裡的碼貼到輸入框。'); render(); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    qrTopupStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    r.scanning = true; render();
+    const tick = async () => {
+      if (!qrTopupStream) return;
+      if (U.qrTopup !== r || !r.scanning) { stopQrTopupScan(); return; }
+      const v = document.getElementById('qrtopup-video');
+      if (v && !v.srcObject) { v.srcObject = qrTopupStream; v.play().catch(() => {}); }
+      try {
+        const found = v && v.readyState >= 2 ? await det.detect(v) : [];
+        const raw = found.map(x => String(x.rawValue || '').trim()).find(t => t.startsWith('SCI-TOPUP|'));
+        if (raw) { stopQrTopupScan(); r.code = raw; render(); A.qrTopupPreview(); return; }
+      } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
+      setTimeout(tick, 300);
+    };
+    tick();
+  } catch (e) { stopQrTopupScan(); show('failure', '打不開相機，請把客人 QR 裡的碼貼到輸入框。'); render(); }
+}
+function viewQrTopup() {
+  if (!LIVE) return liveOnly('儲值', '儲值');
+  const r = U.qrTopup || (U.qrTopup = { code: '', preview: null, method: '現金', busy: false, error: null, result: null, scanning: false });
+  let html = '';
+  if (r.result) {
+    const d = r.result;
+    html += card(`<div class="success" id="qrtopup-done"><span class="mark" style="--b:var(--green)">${icon('check', 40, 3)}</span><div class="t-big" style="font-size:28px">儲值完成</div><div class="num" style="font-size:40px;font-weight:900;color:var(--pink-deep)">+${money(d.amount)}</div><div class="sub bold soft">${esc(d.name)}・會員 ${esc(memberNoText(d.memberCode))}・目前餘額 ${money(d.balance)}${d.duplicate ? '・這枚碼已經入帳過了，沒有重複入帳' : ''}</div></div>`, 'p24')
+      + btn('再儲值一筆', 'qrTopupReset', null, { kind: 'secondary', ic: 'coins', cls: 'qrtopup-again' });
+    return { title: '儲值', html, cls: 'narrowcol' };
+  }
+  if (r.preview) {
+    const p = r.preview;
+    html += card(`<div class="stack" style="gap:2px"><b style="font-size:20px">${esc(p.name)}</b><span class="cap soft num">會員 ${esc(memberNoText(p.memberCode))}</span><span class="sub bold">目前餘額 ${money(p.balance)}</span></div>`, 'p16');
+    html += card(`<div class="row"><b class="grow">儲值金額（照客人選的，改不了）</b><b class="num" style="font-size:28px;font-weight:900;color:var(--pink-deep)">${money(p.amount)}</b></div>`);
+    html += `<div class="stack g8"><b class="sub">收款方式</b><div class="paygrid">${['現金', '轉帳', 'LINE Pay', '街口支付'].map(k => `<button class="paybtn${r.method === k ? ' on' : ''}"${act('qrTopupMethod', k)} aria-pressed="${r.method === k}">${k}</button>`).join('')}</div></div>`;
+    if (r.error) html += `<div class="cap bold" style="color:var(--danger)">${esc(r.error)}</div>`;
+    html += btn(r.busy ? '入帳中…' : `已收款 ${money(p.amount)}，確認入帳`, 'qrTopupSubmit', null, { ic: 'check', dis: r.busy, cls: 'qrtopup-confirm' })
+      + btn('重新掃描', 'qrTopupReset', null, { kind: 'secondary', ic: 'camera' });
+    return { title: '儲值', html, cls: 'narrowcol' };
+  }
+  html += card(`<div class="stack g8"><b class="sub">客人 App 的儲值專用 QR</b><span class="cap soft">請客人先在 App 裡選金額、打開儲值 QR，再掃描。QR 30 秒換一碼、只能用一次；金額照客人選的，這邊改不了。</span>${inp('qrTopup.code', { ph: '掃不到時，把 QR 裡的碼貼在這裡（SCI-TOPUP|…）' })}
+    <div class="row g8 wrap">${btn(r.busy ? '讀取中…' : '讀取這枚碼', 'qrTopupPreview', null, { ic: 'search', dis: r.busy || !(r.code || '').trim(), cls: 'qrtopup-read' })}<button class="cbtn ghost"${act('qrTopupScan')}>${icon('camera', 16)}${r.scanning ? '停止掃描' : '用相機掃描'}</button></div>
+    ${r.scanning ? '<video id="qrtopup-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
+    ${r.error ? `<div class="cap bold" style="color:var(--danger)">${esc(r.error)}</div>` : ''}</div>`);
+  return { title: '儲值', html, cls: 'narrowcol' };
 }
 
 function viewShopMembers() {
@@ -8528,6 +8584,29 @@ const A = {
     render();
   },
   topupAgain() { A.openShopTopup(); render(); },
+  // 櫃檯 QR 儲值（2026-12-10）：掃客人 App 的動態碼 → 預覽 → 確認收款入帳（端點只放行店鋪管理帳號）
+  qrTopupScan() { const r = U.qrTopup; if (!r) return; if (r.scanning) { stopQrTopupScan(); render(); } else startQrTopupScan(); },
+  async qrTopupPreview() {
+    const r = U.qrTopup; if (!r || r.busy) return;
+    const code = (r.code || '').trim(); if (!code) return;
+    r.busy = true; r.error = null; render();
+    try {
+      r.preview = await liveFetch('/link/shop/topup-qr-preview', { code });
+    } catch (e) { r.error = liveMessage(e); }
+    r.busy = false; render();
+  },
+  qrTopupMethod(k) { U.qrTopup.method = k; render(); },
+  async qrTopupSubmit() {
+    const r = U.qrTopup; if (!r || r.busy || !r.preview) return;
+    r.busy = true; r.error = null; render();
+    try {
+      const d = await liveFetch('/link/shop/topup-qr-redeem', { code: (r.code || '').trim(), method: r.method });
+      r.result = d; r.preview = null;
+      show('success', `${d.name} 儲值 ${money(d.amount)} 完成，餘額 ${money(d.balance)}`);
+    } catch (e) { r.error = liveMessage(e); }
+    r.busy = false; render();
+  },
+  qrTopupReset() { stopQrTopupScan(); U.qrTopup = { code: '', preview: null, method: '現金', busy: false, error: null, result: null, scanning: false }; render(); },
   saveShopMember() {
     const sh = U.sheet, form = { name: sh.name, birthday: sh.birthday, phone: sh.phone, note: sh.note };
     if (sh.id) { if (perform(() => updateShopMember(sh.id, form, U.user), '已更新會員資料')) U.sheet = null; return; }
