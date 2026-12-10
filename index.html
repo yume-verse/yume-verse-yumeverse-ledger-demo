@@ -5978,7 +5978,7 @@ const isMaidUser = () => !!maidOf(U.user) && (!LIVE || LIVE.link === true);
 const msVisit = id => LIVE ? (LMx()?.pending || []).map(liveVisit).find(v => v.id === id) || null : MS().visits.find(x => x.id === id) || null;
 const liveVisit = v => ({ id: v.seatRecordID, memberID: v.memberCode, maidID: myMaid()?.id, day: v.day, plan: '300', total: v.total, seatFee: v.seatFee, closedAt: isoMs(v.closedAt) });
 const liveLetter = l => ({ id: l.letterID, memberID: l.memberCode, maidID: myMaid()?.id, kind: l.kind, at: isoMs(l.at), status: l.status, repliedAt: isoMs(l.repliedAt), stamp: l.stamp });
-const liveMsg = x => ({ id: x.messageID, memberID: x.memberCode, maidID: myMaid()?.id, text: x.text, at: isoMs(x.at), read: x.read, reply: x.reply, repliedAt: isoMs(x.repliedAt) });
+const liveMsg = x => ({ id: x.messageID, memberID: x.memberCode, maidID: myMaid()?.id, text: x.text, at: isoMs(x.at), read: x.read, reply: x.reply, repliedAt: isoMs(x.repliedAt), media: x.media || null, replyMedia: x.replyMedia || null });
 const msLetter = id => LIVE ? (LMx()?.letters || []).map(liveLetter).find(l => l.id === id) || null : MS().letters.find(x => x.id === id) || null;
 const msMsg = id => LIVE ? (LMx()?.messages || []).map(liveMsg).find(x => x.id === id) || null : MS().messages.find(x => x.id === id) || null;
 /** 學號、公式照、到職日：女僕名冊（2026-11-13 加欄位）；測試版沒填的用測試資料 */
@@ -6446,7 +6446,7 @@ function viewMsMessages() {
     if (done.length) html += card(stitle('已回信', done.length) + done.map(row).join(HR));
     html += `<div class="cap soft">信紙、告白信紙必回：手寫回信並蓋上對應的印章。</div>`;
   } else {
-    html += card(stitle('付費訊息', msgs.length) + (msgs.length ? msgs.map(x => `<button class="row" style="width:100%;min-height:60px;text-align:left;align-items:flex-start" id="msg-${esc(x.id)}"${act('openMaidMsg', x.id)}><span style="color:var(--pink)">${icon('message-square-text', 22)}</span><span class="grow stack" style="gap:3px"><span class="row g8"><b><span class="gname"${act('openGuestInfo', x.memberID)}>${esc(guestName(x.memberID))}</span></b>${x.read ? '' : '<i class="unread-dot"></i>'}${liveG(x.memberID)?.muted ? '<span class="pill" style="background:var(--gray-pale);color:var(--ink-soft)">靜音中</span>' : ''}</span><span class="sub">${esc(x.text)}</span>${x.reply ? `<span class="cap soft">你回：${esc(x.reply)}</span>` : ''}</span><span class="cap soft">${esc(timeText(x.at))}</span></button>`).join(HR) : empty('message-square-text', '還沒有訊息')));
+    html += card(stitle('付費訊息', msgs.length) + (msgs.length ? msgs.map(x => `<button class="row" style="width:100%;min-height:60px;text-align:left;align-items:flex-start" id="msg-${esc(x.id)}"${act('openMaidMsg', x.id)}><span style="color:var(--pink)">${icon('message-square-text', 22)}</span><span class="grow stack" style="gap:3px"><span class="row g8"><b><span class="gname"${act('openGuestInfo', x.memberID)}>${esc(guestName(x.memberID))}</span></b>${x.read ? '' : '<i class="unread-dot"></i>'}${liveG(x.memberID)?.muted ? '<span class="pill" style="background:var(--gray-pale);color:var(--ink-soft)">靜音中</span>' : ''}</span><span class="sub">${esc(x.text)}</span>${x.reply ? `<span class="cap soft">你回：${esc(x.reply)}</span>` : ''}${x.replyMedia ? `<span class="cap soft">（附${x.replyMedia.kind === 'audio' ? '語音' : '照片'}）</span>` : ''}</span>${x.media?.kind === 'image' ? `<img src="${esc(x.media.url)}" alt="訊息附圖" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none">` : ''}<span class="cap soft">${esc(timeText(x.at))}</span></button>`).join(HR) : empty('message-square-text', '還沒有訊息')));
     html += `<div class="cap soft">付費訊息可以不回。</div>`;
   }
   return { title: '訊息與書信', html, cls: 'narrowcol' };
@@ -6526,8 +6526,21 @@ function sheetMsLetter(sh) {
 function sheetMsMsg(sh) {
   const x = msMsg(sh.id); if (!x) return '';
   const muted = LIVE ? liveG(x.memberID)?.muted === true : false;
-  const body = card(`<b>${esc(guestName(x.memberID))}</b><div class="sub" style="font-size:17px">${esc(x.text)}</div><div class="cap soft">${esc(timeText(x.at))}・付費訊息</div>`)
-    + (x.reply ? card(`<b>你的回覆</b><div class="sub">${esc(x.reply)}</div>`) : `<div class="mcomposer"><span class="mcomposer-field">${inp('sheet.reply', { ph: '回覆（1–70 字）', cls: 'mcomposer-input' })}</span><button class="mcomposer-send"${act('maidMsgReply', x.id)}${maidBusy() || !(sh.reply || '').trim() ? ' disabled' : ''}>${icon('send', 16, 2.4)}<span>${maidBusy() ? '送出中…' : '送出'}</span></button></div><div class="mcomposer-count${(sh.reply || '').trim().length > 70 ? ' over' : ''}">${(sh.reply || '').trim().length}/70</div><div class="cap soft">回覆（可以不回，最多 70 字）</div>`)
+  // 多媒體（2026-12-10）：media／replyMedia 是 { kind, url, durationMs }，url 是免 auth 的 capability URL
+  const mediaHtml = md => !md ? '' : md.kind === 'audio'
+    ? `<audio controls src="${esc(md.url)}" style="width:100%;margin-top:6px"></audio>`
+    : `<a href="${esc(md.url)}" target="_blank" rel="noopener"><img src="${esc(md.url)}" alt="訊息照片" style="max-width:100%;border-radius:12px;margin-top:6px"></a>`;
+  const attach = sh.attach || null;
+  const replyLen = (sh.reply || '').trim().length;
+  const canSend = !maidBusy() && !sh.attachBusy && !sh.recording && (replyLen > 0 || !!attach) && replyLen <= 70;
+  const attachHtml = !LIVE ? '' :
+    (attach ? `<div class="row g8" style="margin-top:8px;align-items:flex-start">${attach.kind === 'image' ? `<img src="${esc(attach.preview)}" alt="要附的照片" style="width:72px;height:72px;object-fit:cover;border-radius:10px">` : `<audio controls src="${esc(attach.preview)}" style="flex:1;min-width:0"></audio>`}<button class="cbtn ghost"${act('maidMsgAttachClear')}>${attach.kind === 'image' ? '移除照片' : '刪除重錄'}</button></div>` : '')
+    + (sh.attachBusy ? '<div class="cap soft" style="margin-top:6px">附件上傳中…</div>' : '')
+    + (sh.recording ? `<div class="row g8" style="margin-top:8px"><span class="grow sub" style="color:var(--danger)">● 錄音中 ${sh.recSec || 0} 秒（上限 180 秒）</span><button class="cbtn"${act('maidMsgRecStop')}>停止</button></div>`
+      : `<div class="row g8 wrap" style="margin-top:8px"><label class="cbtn ghost filebtn">${icon('image', 16)}附照片<input type="file" accept="image/*" data-photos="maidMsgPhoto"></label><button class="cbtn ghost"${act('maidMsgRecStart')}>${icon('volume-2', 16)}錄語音</button></div>`)
+    + (sh.micDenied ? '<div class="cap" style="color:var(--danger);margin-top:6px">沒有麥克風權限，我沒辦法幫你錄音，先用文字回覆吧。</div>' : '');
+  const body = card(`<b>${esc(guestName(x.memberID))}</b><div class="sub" style="font-size:17px">${esc(x.text)}</div>${mediaHtml(x.media)}<div class="cap soft">${esc(timeText(x.at))}・付費訊息</div>`)
+    + ((x.reply || x.replyMedia) ? card(`<b>你的回覆</b>${x.reply ? `<div class="sub">${esc(x.reply)}</div>` : ''}${mediaHtml(x.replyMedia)}`) : `<div class="mcomposer"><span class="mcomposer-field">${inp('sheet.reply', { ph: attach ? '回覆（可不填，最多 70 字）' : '回覆（1–70 字）', cls: 'mcomposer-input' })}</span><button class="mcomposer-send"${act('maidMsgReply', x.id)}${canSend ? '' : ' disabled'}>${icon('send', 16, 2.4)}<span>${maidBusy() ? '送出中…' : '送出'}</span></button></div><div class="mcomposer-count${replyLen > 70 ? ' over' : ''}">${replyLen}/70</div><div class="cap soft">回覆（可以不回，最多 70 字；可以附一張照片或一段語音）</div>${attachHtml}`)
     // 對話靜音（2026-12-09）：只在 LIVE 有真推播可言；靜音名單存後端跟女僕帳號走
     + (LIVE ? card(`<div class="row g8"><span class="grow stack" style="gap:2px"><b>對話靜音</b><span class="cap soft">${muted ? '已靜音：這位來賓的新訊息不會跳通知，待辦還是會進清單。' : '靜音後，這位來賓的新訊息不會跳通知，待辦還是會進清單。'}</span></span>${btn(muted ? '取消靜音' : '靜音', 'maidMsgMute', x.id, { cls: 'ghost' })}</div>`) : '');
   return sheetFrame({ title: '付費訊息', left: tb('返回', 'closeSheet'), body, cls: 'short' });
@@ -8613,6 +8626,54 @@ function liveMaidTick() {
   if (!LIVE || U.user?.role !== 'coser' || !maidOf(U.user) || LIVE.link === false || LIVE.maidLoading || LIVE.mustChange) return;
   if (!LIVE.maidAt || Date.now() - LIVE.maidAt > 30000) liveMaidLoad();
 }
+// 付費訊息語音錄製（2026-12-10）：按下錄音鈕才 getUserMedia（權限時機）；MediaRecorder 錄音、
+// mimeType 優先 audio/mp4、退 audio/webm（後端兩者都收）；停錄後組 dataUrl 上傳 message-media 帶 durationMs。
+const MSG_REC = { recorder: null, chunks: [], stream: null, startedAt: 0, timer: null, mime: '', msgId: null };
+function msgRecStopTracks() { if (MSG_REC.stream) { MSG_REC.stream.getTracks().forEach(t => t.stop()); MSG_REC.stream = null; } }
+async function startMsgRecording() {
+  const sh = U.sheet; if (!sh || sh.type !== 'maidMsg' || MSG_REC.recorder) return;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { sh.micDenied = true; render(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { sh.micDenied = true; render(); return; }
+  if (U.sheet !== sh) { stream.getTracks().forEach(t => t.stop()); return; }
+  sh.micDenied = false;
+  MSG_REC.stream = stream; MSG_REC.chunks = []; MSG_REC.msgId = sh.id; MSG_REC.startedAt = Date.now();
+  MSG_REC.mime = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+  const rec = MSG_REC.mime ? new MediaRecorder(stream, { mimeType: MSG_REC.mime }) : new MediaRecorder(stream);
+  MSG_REC.recorder = rec;
+  rec.ondataavailable = e => { if (e.data && e.data.size) MSG_REC.chunks.push(e.data); };
+  rec.onstop = () => { finishMsgRecording(); };
+  rec.start();
+  sh.recording = true; sh.recSec = 0;
+  MSG_REC.timer = setInterval(() => {
+    if (U.sheet !== sh || !sh.recording) { clearInterval(MSG_REC.timer); return; }
+    sh.recSec = Math.floor((Date.now() - MSG_REC.startedAt) / 1000);
+    if (sh.recSec >= 180) stopMsgRecording();
+    render();
+  }, 500);
+  render();
+}
+function stopMsgRecording() { if (MSG_REC.recorder && MSG_REC.recorder.state !== 'inactive') MSG_REC.recorder.stop(); }
+async function finishMsgRecording() {
+  clearInterval(MSG_REC.timer);
+  msgRecStopTracks();
+  MSG_REC.recorder = null;
+  const sh = U.sheet, msgId = MSG_REC.msgId, chunks = MSG_REC.chunks, mime = MSG_REC.mime;
+  MSG_REC.chunks = []; MSG_REC.msgId = null;
+  if (!sh || sh.type !== 'maidMsg' || sh.id !== msgId) return;
+  sh.recording = false;
+  const durationMs = Math.min(Date.now() - MSG_REC.startedAt, 180000);
+  const blob = new Blob(chunks, { type: mime || 'audio/webm' });
+  if (!blob.size) { render(); return; }
+  const preview = URL.createObjectURL(blob);
+  const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(blob); });
+  if (!dataUrl) { URL.revokeObjectURL(preview); show('failure', '這段語音讀不到，請重錄一次。'); render(); return; }
+  sh.attachBusy = true; render();
+  try { const up = await liveFetch('/link/maid/message-media', { dataUrl, durationMs }); sh.attach = { kind: 'audio', mediaId: up.mediaId, preview, durationMs }; }
+  catch (err) { URL.revokeObjectURL(preview); show('failure', liveMessage(err)); }
+  sh.attachBusy = false; render();
+}
 const LIVE_MAID_ACTIONS = {
   maidRate(visitID, p) {
     const name = guestName(msVisit(visitID)?.memberID);
@@ -8641,7 +8702,10 @@ const LIVE_MAID_ACTIONS = {
   maidAddonDone(id) { liveMaidCall('/link/maid/addon-done', { detailId: id }, '加購已完成'); },
   maidLetterDone(id) { liveMaidCall('/link/maid/letter-reply', { letterId: id }, () => `已回信，蓋${stampText(msLetter(id)?.stamp ?? 0)}`, () => { U.sheet = null; }); },
   openMaidMsg(id) { U.sheet = { type: 'maidMsg', id, reply: '' }; if (!msMsg(id)?.read) liveMaidCall('/link/maid/messages-read', {}); },
-  maidMsgReply(id) { liveMaidCall('/link/maid/message-reply', { messageId: id, text: U.sheet.reply }, '已送出回覆', () => { U.sheet = null; }); },
+  maidMsgReply(id) { const sh = U.sheet; const body = { messageId: id, text: sh?.reply || '' }; if (sh?.attach?.mediaId) body.mediaId = sh.attach.mediaId; liveMaidCall('/link/maid/message-reply', body, '已送出回覆', () => { U.sheet = null; }); },
+  maidMsgAttachClear() { const sh = U.sheet; if (sh?.attach) { if (String(sh.attach.preview || '').startsWith('blob:')) URL.revokeObjectURL(sh.attach.preview); sh.attach = null; } },
+  maidMsgRecStart() { startMsgRecording(); },
+  maidMsgRecStop() { stopMsgRecording(); },
   maidMsgMute(id) { const x = msMsg(id); if (!x) return; const cur = liveG(x.memberID)?.muted === true; liveMaidCall('/link/maid/conversation-mute', { memberCode: x.memberID, muted: !cur }, cur ? '已取消靜音' : '已靜音這個對話', () => { const g = (LMx()?.guests || []).find(g => g.memberCode === x.memberID); if (g) g.muted = !cur; }); },
   maidMsgTab(t) { U.maidMsgTab = t; if (t === 'messages' && myMessages(myMaid()?.id).some(x => !x.read)) liveMaidCall('/link/maid/messages-read', {}); },
   maidStoryPost() {
@@ -8897,6 +8961,15 @@ document.addEventListener('change', async e => {
       const m = myMaid(), d = U.maidStoryDraft = { src: srcs[0], url: null, busy: true }; render();
       try { d.url = (await liveUpload(srcs[0], `story:${m.id}`)).url; } catch (err) { if (U.maidStoryDraft === d) U.maidStoryDraft = null; show('failure', liveMessage(err)); }
       d.busy = false;
+    }
+  } else if (target === 'maidMsgPhoto' && U.sheet?.type === 'maidMsg') {
+    const sh = U.sheet;
+    if (!LIVE) { show('info', '附照片要接後端才能用。'); }
+    else {
+      sh.attachBusy = true; render();
+      try { const up = await liveFetch('/link/maid/message-media', { dataUrl: srcs[0] }); sh.attach = { kind: 'image', mediaId: up.mediaId, preview: srcs[0] }; }
+      catch (err) { show('failure', liveMessage(err)); }
+      sh.attachBusy = false;
     }
   } else if (target === 'maidPhoto' && U.sheet?.type === 'maidForm') {
     const sh = U.sheet, f = sh.form;
