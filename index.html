@@ -6826,6 +6826,7 @@ function sheetMaidSeatOpen(sh) {
   const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}`)
     + planBtns
     + `<div class="stack g8"><b class="sub">會員編號（選填，帶了客人 App 會連動）</b>${inp('sheet.memberCode', { ph: '例如 02036781' })}</div>`
+    + memberScanBlock(sh)
     + (sh.error ? `<div class="cap" style="color:var(--danger)">${esc(sh.error)}</div>` : '')
     + btn(`入座，開始計時 90 分鐘（${plan.label} ${money(plan.fee)}）`, 'maidSeatDoOpen', null, { ic: 'check', cls: 'seat-open-confirm' });
   return sheetFrame({ title: `${sh.id} 開始入座`, left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
@@ -6900,15 +6901,27 @@ async function startSeatRedeemScan() {
 }
 
 // 會員 QR 掃描（開桌／綁定共用，2026-12-04）：客人 App 會員 QR 內容 YUME-MEMBER|<會員編號>，掃到把編號帶進會員欄。
+// 2026-12-10：女僕個人開桌（maidSeatOpen）也共用這支掃描，掃到帶進它的會員編號欄（memberCode），跟手填走同一個開桌綁定流程。
+// 客人 App 會員 QR 解析：定案格式 YUME-MEMBER|<8 碼會員編號>；直接掃到編號、或 URL／深連結包住整段時都抽出編號；
+// 其他 QR 回 null（掃描當下給白話提示，不默默沒反應）。規則與原生端 YumeverseCore.MemberQRCode 一致。
+function memberCodeFromQR(raw) {
+  const t = String(raw || '').trim().replace(/%7C/gi, '|');
+  const i = t.indexOf('YUME-MEMBER|');
+  if (i >= 0) { const d = (t.slice(i + 'YUME-MEMBER|'.length).match(/^\d+/) || [''])[0]; return d.length === 8 ? d : null; }
+  if (/^\d{8}$/.test(t)) return t;
+  if (t.includes('://')) { const hit = (t.match(/\d+/g) || []).find(r => r.length === 8); if (hit) return hit; }
+  return null;
+}
 let seatMemberStream = null;
 function stopSeatMemberScan() { if (seatMemberStream) { seatMemberStream.getTracks().forEach(t => t.stop()); seatMemberStream = null; } if (U.sheet && 'memberScan' in U.sheet) U.sheet.memberScan = false; }
 async function startSeatMemberScan() {
-  const sh = U.sheet; if (!sh || !['seatOpen', 'seatBind'].includes(sh.type)) return;
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入電話或會員編號。'); render(); return; }
+  const sh = U.sheet; if (!sh || !['seatOpen', 'seatBind', 'maidSeatOpen'].includes(sh.type)) return;
+  const manualHint = sh.type === 'maidSeatOpen' ? '請直接輸入會員編號。' : '請直接輸入電話或會員編號。';
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', `這個瀏覽器不能掃描，${manualHint}`); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code'] });
     seatMemberStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    sh.memberScan = true; render();
+    sh.memberScan = true; sh.memberScanWarned = false; render();
     const tick = async () => {
       if (!seatMemberStream) return;
       if (U.sheet !== sh || !sh.memberScan) { stopSeatMemberScan(); return; }
@@ -6916,13 +6929,20 @@ async function startSeatMemberScan() {
       if (v && !v.srcObject) { v.srcObject = seatMemberStream; v.play().catch(() => {}); }
       try {
         const found = v && v.readyState >= 2 ? await det.detect(v) : [];
-        const raw = found.map(x => String(x.rawValue || '').trim()).find(t => /^(YUME-MEMBER\|)?\d{8}$/.test(t));
-        if (raw) { stopSeatMemberScan(); sh.member = raw.startsWith('YUME-MEMBER|') ? raw.slice('YUME-MEMBER|'.length) : raw; sh.memberPick = null; render(); return; }
+        const code = found.map(x => memberCodeFromQR(x.rawValue)).find(Boolean);
+        if (code) {
+          stopSeatMemberScan();
+          if (sh.type === 'maidSeatOpen') { sh.memberCode = code; sh.error = null; }
+          else { sh.member = code; sh.memberPick = null; }
+          render(); return;
+        }
+        // 有掃到 QR 但不是會員 QR：提示一次，不要默默沒反應（同一次掃描只提示一次，免得反覆洗版）
+        if (found.length && !sh.memberScanWarned) { sh.memberScanWarned = true; show('failure', '這不是會員 QR 喔，請客人把會員卡翻面，出示會員 QR 再掃一次。'); render(); }
       } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopSeatMemberScan(); show('failure', '打不開相機，請直接輸入電話或會員編號。'); render(); }
+  } catch (e) { stopSeatMemberScan(); show('failure', `打不開相機，${manualHint}`); render(); }
 }
 const memberScanBlock = sh => `<div class="row g8 wrap"><button class="cbtn ghost seat-member-scan"${act('seatMemberScan')}>${icon('camera', 16)}${sh.memberScan ? '停止掃描' : '掃會員 QR'}</button></div>${sh.memberScan ? '<video id="seat-member-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`;
 
