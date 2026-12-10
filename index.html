@@ -6461,9 +6461,10 @@ function viewMsGuests() {
   // 2026-12-07 改版（與原生端同步）：清單列只留來賓名、釘選與分組標籤；累積消費／最近來店／拍立得・特殊互動統計移到來賓詳情
   const guestRow = g => { const grp = g.groupId ? guestGroupById(g.groupId) : null; return `<button class="row guest-row" style="width:100%;min-height:64px;text-align:left" id="guest-${esc(g.memberID)}"${act('pushMaidGuest', g.memberID)}><span class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:16px">${esc(g.name)}</b>${g.pinned ? `<span style="color:var(--pink-deep);display:flex">${icon('pin', 14, 2.4)}</span>` : ''}</span>${grp ? `<span class="row g8 wrap cap"><span class="pill" style="background:${grp.color}2b;color:var(--ink)"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${grp.color};margin-right:5px"></i>${esc(grp.name)}</span></span>` : ''}</span>${icon('chevron-right', 16, 3)}</button>`; };
   if (!list.length) html += card(empty('user-round', U.maidGuestSearch ? '找不到符合的來賓' : '還沒有跟你互動過的來賓'));
+  // 分隔線只畫在類別（三區）之間：同區來賓列與列之間不畫線，分區以分卡區隔（2026-12-10 Yume 指示，與原生端同步）
   for (const [zk, zt] of GUEST_ZONES) {
     const rows = list.filter(g => g.zone === zk);
-    if (rows.length) html += card(stitle(zt, rows.length) + rows.map(guestRow).join(HR), `zone-${zk}`);
+    if (rows.length) html += card(stitle(zt, rows.length) + rows.map(guestRow).join(''), `zone-${zk}`);
   }
   html += `<div class="cap soft">好感度是「這位來賓 × 你」獨立計算。來賓看不到分數。三區照互動自動分（特殊互動 ≥5 次＝優質、≥1 次＝中間、其餘＝基本拍立得），在來賓詳情可以手動移區，手動優先。分組和釘選也是你自己的整理方式，只有你看得到。</div>`;
   return { title: '我的來賓', html, cls: 'narrowcol' };
