@@ -3135,7 +3135,14 @@ function shopFromNotion(T) {
     for (const [k, label] of LEGACY_SHOP_KINDS) if (r[PRICE_COL[k]] != null) items.push({ id: `${id}-${k}`, maidID: id, kind: k, name: label, price: r[PRICE_COL[k]], active: true });
   }
   const cashBoxes = {};
-  for (const r of T('店鋪每日錢箱')) { const day = (r['日期'] || r['日期文字'] || '').slice(0, 10); if (day) cashBoxes[day] = { day, opening: r['起始現金'] ?? null, actual: r['收攤實點現金'] ?? null, openingRegistrar: trimOrNull(r['起始現金登記人']), actualRegistrar: trimOrNull(r['清點登記人']) }; }
+  for (const r of T('店鋪每日錢箱')) {
+    const day = (r['日期'] || r['日期文字'] || '').slice(0, 10); if (!day) continue;
+    // 2026-12-10（審查 N-01 的鏡像對應）：同一天讀到兩列時合併成一列，每一欄取先讀到的有值的那個——跟原生版修好之後的
+    // ShopCashBox.merged 同一個規則。原本是後面那一列整列蓋掉前面的（早上那列有起始現金、晚上那列只有清點時，起始現金會不見）。
+    const cur = cashBoxes[day] || {};
+    cashBoxes[day] = { day, opening: cur.opening ?? r['起始現金'] ?? null, actual: cur.actual ?? r['收攤實點現金'] ?? null,
+      openingRegistrar: cur.openingRegistrar ?? trimOrNull(r['起始現金登記人']), actualRegistrar: cur.actualRegistrar ?? trimOrNull(r['清點登記人']) };
+  }
   const lines = new Map();
   for (const r of T('座位加購明細')) {
     const rec = (r['座位紀錄'] || [])[0], kind = kindOf(r['品項']); if (!rec || !kind) continue;
@@ -4017,7 +4024,10 @@ function seatSyncNote(ss) {
 const seatFeeLines = ss => [...(ss.openFee ? [['開桌', ss.openFee]] : []), ...(ss.extensions || []).filter(e => e.price).map(e => [`續座 ${extLabel(e.minutes)}`, e.price])];
 const seatsOccupied = () => Object.keys(seatBoard().sessions).length;
 function seatCheck(id, user) {
-  if (user?.role !== 'shopManager') fail('只有店鋪管理帳號可以操作座位。');
+  // 2026-12-10 修復（審查 X-01）：2026-12-09 擴權後女僕個人帳號的座位頁要對齊店家面板（後端已放行、畫面也給了同一個面板），
+  // 但這裡還只認店鋪管理帳號——女僕個人帳號按加購、續座、結帳、離店全部被這一行擋掉，什麼都沒送出。
+  // 改成：店鋪管理，或專屬女僕帳號（maidOf：maidAccount 標記＋名冊在職；一般 Coser 帳號照舊不行，後端也不收）。
+  if (user?.role !== 'shopManager' && !maidOf(user)) fail('只有店鋪管理、女僕個人帳號可以操作座位。');
   if (!SEAT_LAYOUT.flat().includes(id)) fail('找不到這個座位。');
 }
 const seatNext = p => LIVE ? `${p}-${nowMs().toString(36).toUpperCase()}${rid()}` : `${p}-${++seatBoard().serial}`;
@@ -4096,11 +4106,13 @@ function shopSummary(day) {
   const total = list.reduce((n, r) => n + r.total, 0), receivable = list.filter(r => r.payment === 'credit').reduce((n, r) => n + r.total, 0);
   const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
   const seatFees = list.reduce((n, r) => n + (r.seatFee ?? 0), 0);
-  // 加購分類（2026-12-05 Yume 定案，與後端 link.ts incomeCategoryOf 同一份規則）：
-  // 個人互動＝80% 名單扣除道具核銷（信紙類）與線上服務（付費訊息）後只剩畫盤（舊名送餐儀式）；
+  // 加購分類（與後端 link.ts incomeCategoryOf 同一份規則）：
+  // 2026-12-10 修復（審查 X-04）：後端 2026-12-07 定案把畫盤（舊名送餐儀式）改歸基礎加購、女僕抽 50%，個人互動只剩專屬互動
+  // （走客人錢包，不在座位加購裡）。這裡原本還把畫盤、送餐儀式算在「個人互動」，跟後端和既定規則（基礎加購 50%）對不上。
+  // 現在座位加購全部算基礎加購；個人互動那一列留著，座位加購不再有歸這一類的品項。
   // 線上服務（付費訊息＋線上拍立得）與書信、道具核銷都不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。
-  // 座位加購「拍立得（數位）」是現場品項、不是線上拍立得（線上拍立得是獨立品項、尚未上架），算基礎加購。其餘也算基礎加購。
-  const PERSONAL_ADDON_NAMES = ['畫盤', '送餐儀式'];
+  // 座位加購「拍立得（數位）」是現場品項、不是線上拍立得（線上拍立得是獨立品項、尚未上架），算基礎加購。
+  const PERSONAL_ADDON_NAMES = [];
   const allAddOns = list.flatMap(r => r.addOns);
   const personalAddOns = allAddOns.filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
   // 已收款照方式拆（固定四列）：結帳方式是四種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進四列
@@ -4108,8 +4120,9 @@ function shopSummary(day) {
   return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
-// 營業分類（2026-12-05 Yume 定案，與後端 link.ts 同一份規則）：信紙・告白信紙→道具核銷；付費訊息・線上拍立得→線上服務；畫盤（舊名送餐儀式，歷史紀錄照舊名）→個人互動；其餘→現場
-const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '線上拍立得': '線上服務', '送餐儀式': '個人互動', '畫盤': '個人互動' })[kind] || '現場';
+// 營業分類（與後端 link.ts 的 INCOME_CATEGORY_OF 同一份規則）：信紙・告白信紙→道具核銷；付費訊息・線上拍立得→線上服務；專屬互動→個人互動；其餘→現場
+// 2026-12-10 修復（審查 X-04）：原本畫盤、送餐儀式還歸個人互動；後端 2026-12-07 定案後畫盤是基礎加購（現場），這裡照後端改齊。
+const incomeCategoryOf = kind => ({ '信紙': '道具核銷', '告白信紙': '道具核銷', '付費訊息': '線上服務', '線上拍立得': '線上服務', '專屬互動': '個人互動' })[kind] || '現場';
 // 店鋪當日的連動分類彙總：書信（照收到時間）→道具核銷、付費訊息（照傳送時間）→線上服務、客人道具核銷（照兌換時間）→道具核銷。
 // 本地模式照 MS() 即時算（本地沒有道具核銷紀錄，道具核銷只含書信）；LIVE 模式打後端 /link/shop/day-extras（全店、含道具核銷件數與有定價金額），抓回來前先回零值墊著。
 const dayExtrasCache = {};
@@ -4119,20 +4132,34 @@ function dayExtrasOf(day) {
     const msgs = MS().messages.filter(m => dayKey(new Date(m.at)) === day);
     return { letters: { count: letters.length, amount: letters.reduce((n, l) => n + (LETTER_PRICE[l.kind] || 0), 0) }, paidMessages: { count: msgs.length, amount: msgs.length * MSG_PRICE }, itemRedemptions: { count: 0, amount: 0, pricedCount: 0, unpricedCount: 0 } };
   }
-  if (dayExtrasCache[day]) return dayExtrasCache[day];
-  liveDayExtras(day);
-  return { letters: { count: 0, amount: 0 }, paidMessages: { count: 0, amount: 0 }, itemRedemptions: { count: 0, amount: 0, pricedCount: 0, unpricedCount: 0 } };
+  // 2026-12-10 修復（審查 M-05）：這份彙總原本抓到一次就一直用到重新載入頁面；對帳要用它算應有現金，
+  // 當天後來才收的現金儲值會一直沒算進去。改成超過 30 秒就在背景重抓（畫面先用手上的，抓到再換）。
+  const hit = dayExtrasCache[day];
+  if (!hit || nowMs() - hit.at > DAY_EXTRAS_FRESH) liveDayExtras(day);
+  return hit || { letters: { count: 0, amount: 0 }, paidMessages: { count: 0, amount: 0 }, itemRedemptions: { count: 0, amount: 0, pricedCount: 0, unpricedCount: 0 }, shopTopups: { count: 0, amount: 0, cashAmount: 0 } };
 }
+const DAY_EXTRAS_FRESH = 30000, dayExtrasBusy = {}, dayExtrasTried = {};
 async function liveDayExtras(day) {
-  try { const d = await liveFetch(`/link/shop/day-extras?day=${day}`); dayExtrasCache[day] = { letters: d.letters, paidMessages: d.paidMessages, itemRedemptions: d.itemRedemptions }; render(); }
-  catch (e) { /* 拿不到就維持零值，不擋既有畫面 */ }
+  if (dayExtrasBusy[day] || nowMs() - (dayExtrasTried[day] || 0) < 5000) return; // 同一天同時只抓一次；失敗的話 5 秒後才再試
+  dayExtrasBusy[day] = true; dayExtrasTried[day] = nowMs();
+  try {
+    const d = await liveFetch(`/link/shop/day-extras?day=${day}`);
+    dayExtrasCache[day] = { letters: d.letters, paidMessages: d.paidMessages, itemRedemptions: d.itemRedemptions, shopTopups: d.shopTopups || { count: 0, amount: 0, cashAmount: 0 }, at: nowMs() };
+    render();
+  } catch (e) { /* 拿不到就維持原本的值（沒有就是零值），不擋既有畫面 */ }
+  finally { delete dayExtrasBusy[day]; }
 }
+// 2026-12-10 修復（審查 M-05）：櫃檯收的現金儲值會進錢箱，後端當日彙總有回 shopTopups.cashAmount、原生版有加進應有現金，
+// 這裡原本沒有取、沒有加——有現金儲值的日子鏡像版會顯示「多錢」。儲值不在座位紀錄裡，本機測試版和後端還沒回來時是 0（跟原生一樣）。
+const shopCashTopups = day => (LIVE ? dayExtrasOf(day).shopTopups?.cashAmount || 0 : 0);
 const shopCashIncome = day => shopCheckoutsOn(day).filter(r => r.payment === 'cash').reduce((n, r) => n + r.total, 0)
-  + seatBoard().history.filter(r => r.settledPayment === 'cash' && r.settledAt && dayKey(new Date(r.settledAt)) === day).reduce((n, r) => n + r.total, 0);
+  + seatBoard().history.filter(r => r.settledPayment === 'cash' && r.settledAt && dayKey(new Date(r.settledAt)) === day).reduce((n, r) => n + r.total, 0)
+  + shopCashTopups(day);
 const shopExpected = day => shopCashBox(day).opening == null ? null : shopCashBox(day).opening + shopCashIncome(day);
 const shopDiff = day => { const a = shopCashBox(day).actual, e = shopExpected(day); return a == null || e == null ? null : a - e; };
 /** 對帳登記權限（2026-12-05：對帳由女僕管理搬到店家管理；兩種管理帳號都能登記） */
-const checkCashRegistrar = u => { if (!['shopManager', 'maidManager'].includes(u?.role)) fail('只有店家管理、女僕管理帳號可以登記對帳。'); };
+// 2026-12-10 修復（審查 X-01）：女僕個人帳號也能登記（後端 2026-12-05 起就讓專屬女僕帳號寫同一份店鋪錢箱，前端這裡一直擋著）
+const checkCashRegistrar = u => { if (!['shopManager', 'maidManager'].includes(u?.role) && !maidOf(u)) fail('只有店家管理、女僕管理、女僕個人帳號可以登記對帳。'); };
 /** 對帳登記人選項：當天已公布班表（非草稿）中有班的女僕；沒有公布班表時退回全部在職女僕並標 fallback */
 function cashRegistrarOptions(day) {
   const names = [...new Set(PERIODS.flatMap(p => slotMembers(day, p, false).map(x => x.maidName)))].sort(cmp);
@@ -4580,6 +4607,7 @@ function viewLogin() {
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
     <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元APP</div></div>
     <div class="proto stack g8"><div><b>網頁版說明：</b>這是 iOS App 的網頁版，畫面和操作跟 App 一樣。資料會存在這個瀏覽器：登出、換帳號、重新整理都還在；要從頭開始，按下面的「重設資料」。不會動到 Notion 或營運總表。</div>${FB.db ? `<button class="cbtn ghost" style="align-self:flex-start"${act('openFeedback')}>${icon('message-square-text', 16)}留下意見</button>` : ''}</div>
+    ${liveApiNoteHTML()}
     ${card(`<b style="font-size:17px">點選帳號，直接登入</b>${ACCOUNTS.map(demo).join('')}`)}
     ${quickLoginCard()}
     ${'' /* 2026-11-05：測試資料固定用完整測試情境，登入頁不再顯示選擇 */}
@@ -4665,6 +4693,8 @@ function viewLiveLogin() {
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
     <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元APP</div></div>
     ${pending ? `<div class="live-bar live-warn" id="login-pending">${icon('triangle-alert', 16, 2.4)}<span class="grow">這台還有 ${pending} 筆沒上傳到 Notion，用記帳的那個帳號登入就會自動補送。</span></div>` : ''}
+    <div class="cap soft" id="live-backend" style="text-align:center">後端：${esc(liveApiHostText(LIVE.api))}${LIVE.notionLabel ? `（${esc(LIVE.notionLabel)}）` : ''}</div>
+    ${liveApiNoteHTML()}
     ${liveQuickCard()}
     ${card(`<b style="font-size:17px">登入</b>
       <div class="field"><label for="f-login-account" class="cap soft">帳號</label>${inp('login.account', { ph: '帳號代號或 email', enter: 'doLogin' })}</div>
@@ -5440,7 +5470,7 @@ function viewSeats() {
   const t1html = t1Used && ['shopManager', 'maidManager', 'company'].includes(role()) ? card(`<div class="row"><span class="grow">${stitle('測試座')}</span><span class="cap bold soft">不占對外座位</span></div><div class="seat-row">${seatTile('T1', now)}</div>`) : '';
   if (LIVE && (role() === 'shopManager' || role() === 'maidManager')) {
     if (!SHOP_TODOS.data && !SHOP_TODOS.loading && nowMs() - SHOP_TODOS.lastTry > 4000) loadShopTodos();
-    return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + t1html + shopTodosPanelHTML() };
+    return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + t1html + shopQuickCheckInHTML() + shopTodosPanelHTML() };
   }
   return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + t1html };
 }
@@ -5519,7 +5549,8 @@ function seatDropSeat(from, to) {
   perform(() => seatMove(from, to, U.user), swapped ? `${from} 和 ${to} 已交換座位` : `已換到 ${to}`);
 }
 function seatDropDoor(src) {
-  if (seatLeaving(src)) { perform(() => seatLeave(src, U.user), '已離店'); return; }
+  // 2026-12-10 修復（修復時新發現）：拖放不是從動作表 A 進來的，原本離店時間不會送到後端（點座位再按「離店」才會）。用 liveTrack 包起來
+  if (seatLeaving(src)) { liveTrack(() => perform(() => seatLeave(src, U.user), '已離店')); return; }
   if (seatSession(src)) show('failure', `${src} 還沒結帳，請先結帳，結完帳再拖到門口離店。`); // 不讓拖放繞過結帳
 }
 function seatDragFinish(commit, x, y) {
@@ -5592,7 +5623,8 @@ function viewShopReconcile() {
 // 入口：女僕管理「更多」的「業績排名」（本頁）＋女僕名冊點人進個人頁看個人業績（viewMaidRoster 的個人頁）
 // 數字口徑跟女僕個人側同一套：本機模式用 maidIncome()（LIVE 模式改打後端 /link/shop/maid-stats，同一個 incomeFor）。
 // 組成照營業分類顯示：座位費（入場費）／基礎加購／個人互動／道具核銷／線上服務；
-// 「賣了什麼」另列座位加購全部品項（店內加購不在分潤組成內，只列件數與金額，跟後端口徑一致）。
+// 「賣了什麼」另列座位加購全部品項的件數與金額（跟後端口徑一致）；其中基礎加購（拍立得、畫盤、施魔法、表演）的分潤已經在上面的組成裡，
+// 這一段只是品項清單、不重複計（2026-12-10 修正，審查 X-04：原本寫「店內加購不在分潤組成內」，2026-12-07 基礎加購分潤定案後已經不對）。
 const STATS_GROUP_DEFS = [['seatFee', '座位費'], ['basic', '基礎加購'], ['personal', '個人互動'], ['redeem', '道具核銷'], ['online', '線上服務']];
 const statsGroupKeyOf = l => l.kind === '入場費' ? 'seatFee' : l.category === '道具核銷' ? 'redeem' : l.category === '線上服務' ? 'online' : l.category === '個人互動' ? 'personal' : 'basic';
 function localMaidMonthStats(maidID, mk) {
@@ -5678,7 +5710,7 @@ function viewShopMaidStats() {
 }
 function statsDayBreakdown(d) {
   const groups = (d.groups || []).map(g => `<div style="padding:6px 0"><div class="row"><b class="grow sub">${esc(g.label)}</b><b class="num">${money(g.gross)}</b><span class="cap soft">提成 ${money(g.share)}</span></div>${(g.kinds || []).map(k => `<div class="row"><span class="cap soft grow">・${esc(k.kind)}×${k.count}</span><span class="cap num">${money(k.gross)}</span></div>`).join('')}</div>`).join(HR);
-  const sold = (d.sold || []).length ? `${HR}<div style="padding:6px 0"><b class="sub">當天賣出</b>${d.sold.map(s => `<div class="row"><span class="cap soft grow">・${esc(s.kind)}×${s.qty}</span><span class="cap num">${money(s.gross)}</span></div>`).join('')}<div class="cap soft">店內加購（畫盤、施魔法、拍立得款式等）目前不在分潤組成裡，只列賣出件數與金額。</div></div>` : '';
+  const sold = (d.sold || []).length ? `${HR}<div style="padding:6px 0"><b class="sub">當天賣出</b>${d.sold.map(s => `<div class="row"><span class="cap soft grow">・${esc(s.kind)}×${s.qty}</span><span class="cap num">${money(s.gross)}</span></div>`).join('')}<div class="cap soft">這裡列的是座位加購賣出的件數與金額；拍立得、畫盤、施魔法、表演的分潤（50%）已經算在上面的基礎加購裡，不重複計。</div></div>` : '';
   return `<div style="padding:4px 12px 10px;background:var(--cream);border-radius:12px">${groups || '<div class="cap soft">這天沒有分潤組成。</div>'}${sold}</div>`;
 }
 
@@ -5900,12 +5932,14 @@ function sheetSlot(sh) {
 }
 
 /** 店家帳號點開一班（2026-12-05 定案）：唯讀已公布名單，點女僕看個人頁；沒有排班操作、沒有分數。
- * 例外（2026-12-05 22:38 定案）：今天的班，點女僕名字改開掃碼——掃她本人的女僕碼驗證打卡（報到／下班），碼不符會擋下。 */
+ * 2026-12-10 修復（審查 M-02）：原本今天的班點女僕名字會開「掃女僕碼打卡」——女僕碼 QR 已在 2026-12-08 廢除（改姓名＋生日），
+ * 那個視窗還可以直接手打女僕ID，接後端時送出的整列班表又會被後端退回（畫面顯示已報到、後端沒收）。比照原生 ShopSlotSheet：
+ * 這裡一律只看個人頁，打卡改到座位圖的「快捷打卡」（shopQuickCheckInHTML）。 */
 function sheetSlotView(sh) {
   const { day, period: p } = sh;
   const mem = schedule().shifts.filter(x => x.day === day && x.period === p && x.status !== '草稿' && x.status !== '已取消').sort((a, b) => cmp(a.maidName, b.maidName));
   const body = card(`<div class="row"><b class="grow">${esc(dayText(day))} ${p} ${periodTime(p)}</b><b class="num">${slotMembers(day, p, false).length}/${SCHED.max}</b></div>`
-    + (mem.length ? mem.map(x => { const m = seatBoard().maids.find(y => y.id === x.maidID); const scannable = day === today() && ['已排班', '已確認出勤', '已報到'].includes(x.status); return `<button class="row" id="shop-member-${esc(x.id)}" style="width:100%;min-height:52px"${scannable ? act('openMaidScanFor', x.id) : act('openMaidProfile', x.maidID)}><i class="dot" style="background:#${m?.colorHex || '9A918A'}"></i><b class="grow" style="text-align:left">${esc(x.maidName)}</b>${statusPill(x.status)}${scannable ? `<span class="cap bold" style="color:var(--pink-deep)">${x.status === '已報到' ? '掃碼下班' : '掃碼打卡'}</span>` : icon('chevron-right', 16, 3)}</button>`; }).join(HR) : empty('user-round', '這一班還沒有人'))
+    + (mem.length ? mem.map(x => { const m = seatBoard().maids.find(y => y.id === x.maidID); return `<button class="row" id="shop-member-${esc(x.id)}" style="width:100%;min-height:52px"${act('openMaidProfile', x.maidID)}><i class="dot" style="background:#${m?.colorHex || '9A918A'}"></i><b class="grow" style="text-align:left">${esc(x.maidName)}</b>${statusPill(x.status)}${icon('chevron-right', 16, 3)}</button>`; }).join(HR) : empty('user-round', '這一班還沒有人'))
    );
   return sheetFrame({ title: `${p}・${dayText(day).replace(/^\d+月/, '')}`, left: tb('返回', 'closeSheet'), body });
 }
@@ -5955,8 +5989,11 @@ const INTERACT_MENU = [ // 公定互動目錄（2026-12-05 定案：四階 35 �
 ];
 // 2026-11-13：好友限動要第 4 級（好感 40、累積消費 NT$8,000 都到）；書信要第 2 級
 const STORY_MIN_SCORE = 40, STORY_LEVEL_TEXT = '第 4 級（好感 40、累積消費 NT$8,000）以上';
-/** 分潤（PDF 方案、道具與分潤；籌備中）：入場費店家 50%、當班女僕平分 50%；拍立得 50%；信紙、告白信紙、畫盤、付費訊息 80%（畫盤 2026-12-07 由送餐儀式改名，舊名保留供歷史紀錄判讀） */
-const SHARE = { '入場費': 0.5, '拍立得': 0.5, '信紙': 0.8, '告白信紙': 0.8, '送餐儀式': 0.8, '畫盤': 0.8, '付費訊息': 0.8 };
+/** 分潤（與後端 link.ts 的 SHARE 同一張表）：入場費店家 50%、當班女僕平分 50%；基礎加購（拍立得、畫盤、施魔法、表演）50%；信紙、告白信紙、付費訊息、專屬互動 80%。
+ *  2026-12-10 修復（審查 X-04）：這張表原本把畫盤、送餐儀式（畫盤的舊名）寫成 0.8，跟既定規則「基礎加購女僕抽 50%」和後端實際算的 0.5 不符——
+ *  錢是後端算的沒有錯，錯的是這裡的顯示（女僕看到「80%」卻拿到 50%）。改成跟後端同一張表；沒有新增或調整任何比例。
+ *  接後端時畫面上的比例一律用後端回的「分潤 ÷ 金額」算（見 incomeGroupsOf），這張表只在本機測試版和沒有金額可算時用。 */
+const SHARE = { '入場費': 0.5, '拍立得': 0.5, '信紙': 0.8, '告白信紙': 0.8, '送餐儀式': 0.5, '畫盤': 0.5, '施魔法': 0.5, '表演': 0.5, '付費訊息': 0.8, '線上拍立得': 0.5, '專屬互動': 0.8 };
 const LETTER_PRICE = { '信紙': 500, '告白信紙': 3000 };
 const MSG_PRICE = 50;
 /** 階級（M01 階級條；M09 不做五階階梯）：時數＋年資 */
@@ -6197,22 +6234,67 @@ function maidTestMessage(user, now = nowMs()) {
   const x = { id: `MSG-T${now.toString(36)}`, memberID: g.memberID, maidID: m.id, text: texts[Math.floor(Math.random() * texts.length)], at: now, read: false }; MS().messages.push(x); return x;
 }
 const monthOf = ms => dayKey(new Date(ms)).slice(0, 7);
-/** 本月分潤明細（假資料版：照來店、書信、付費訊息、座位加購的拍立得算） */
+/** 座位加購的品項算哪一種基礎加購（跟後端 incomeFor 同一條認列規則；2026-12-10，審查 X-04）：
+ *  品項名含「拍立得」（「線上拍立得」除外）＝拍立得；畫盤（舊名送餐儀式）、施魔法、表演照品項名；其他品項不是基礎加購，回 null。
+ *  只有品項代號、沒有品項名的舊紀錄，先用代號查回品項名。 */
+const addOnLabelOf = a => a.name || ([...SHOP_KINDS, ...RETIRED_SHOP_KINDS, ...LEGACY_SHOP_KINDS, ...GUEST_ADDON_KINDS].find(x => x[0] === a.kind) || [null, ''])[1];
+const baseAddonKindOf = a => { const n = String(addOnLabelOf(a) || ''); return n.includes('拍立得') && n !== '線上拍立得' ? '拍立得' : n === '送餐儀式' ? '畫盤' : ['畫盤', '施魔法', '表演'].includes(n) ? n : null; };
+/** 本月分潤明細（本機測試版：照來店、書信、付費訊息、座位加購的基礎加購算；接後端時用後端算好的） */
 function maidIncome(maidID, mk = today().slice(0, 7)) {
   const lines = [];
-  if (LIVE) for (const l of LMx()?.income?.lines || []) lines.push({ kind: l.kind, category: l.category || incomeCategoryOf(l.kind), gross: l.gross, share: l.share, at: isoMs(l.at), note: l.note, live: true });
-  else {
+  let loading = false, error = null;
+  if (LIVE) {
+    // 2026-12-10 修復（審查 M-04）：原本不管 mk 是哪個月都用總覽帶回來的「本月」資料，切月份標題換了、數字沒換。
+    // 現在本月用總覽的 income，其他月份向後端要（liveMaidIncomeOf → GET /link/maid/income?month=）。
+    const src = liveMaidIncomeOf(mk); loading = src.loading; error = src.error;
+    for (const l of src.data?.lines || []) lines.push({ kind: l.kind || '其他', category: l.category || incomeCategoryOf(l.kind), gross: l.gross, share: l.share, qty: l.qty ?? 1, at: isoMs(l.at), note: l.note, live: true });
+  } else {
   // 入場費：當班女僕平分 50%（這裡用指名她的來店的開桌費估；連動版照座位紀錄＋班表算當班人數）
   for (const v of MS().visits.filter(x => x.maidID === maidID && x.closedAt && monthOf(x.closedAt) === mk)) lines.push({ kind: '入場費', gross: v.seatFee || 0, at: v.closedAt, note: guestName(v.memberID) });
-  for (const r of seatBoard().history.filter(r => monthOf(r.closedAt) === mk)) for (const a of r.addOns.filter(a => a.maidID === maidID && ['polaroid', 'polaroidSolo', 'polaroidDuo'].includes(a.kind))) lines.push({ kind: '拍立得', gross: a.unitPrice * a.quantity, at: r.closedAt, note: `${r.seatID} ×${a.quantity}` });
+  // 2026-12-10 修復（審查 X-04）：本機測試版原本只算「拍立得（一般）」三種品項代號，數位拍立得、畫盤、施魔法、表演沒有算進女僕分潤（等於 0%），
+  // 跟既定規則「基礎加購女僕抽 50%」和後端 incomeFor 不符。改成跟後端同一條認列規則（baseAddonKindOf）；比例照上面的 SHARE 表，沒有改。
+  for (const r of seatBoard().history.filter(r => monthOf(r.closedAt) === mk)) for (const a of r.addOns.filter(a => a.maidID === maidID)) {
+    const kind = baseAddonKindOf(a); if (!kind) continue;
+    lines.push({ kind, gross: a.unitPrice * a.quantity, qty: a.quantity, at: r.closedAt, note: `${r.seatID} ×${a.quantity}` });
+  }
   for (const l of MS().letters.filter(x => x.maidID === maidID && monthOf(x.at) === mk)) lines.push({ kind: l.kind, gross: LETTER_PRICE[l.kind], at: l.at, note: guestName(l.memberID) });
   for (const x of MS().messages.filter(x => x.maidID === maidID && monthOf(x.at) === mk)) lines.push({ kind: '付費訊息', gross: MSG_PRICE, at: x.at, note: guestName(x.memberID) });
   }
   for (const l of lines) { if (!l.live) l.share = Math.round(l.gross * SHARE[l.kind]); if (!l.category) l.category = incomeCategoryOf(l.kind); }
-  const groups = ['入場費', '拍立得', '信紙', '告白信紙', '畫盤', '送餐儀式', '付費訊息'].map(k => ({ kind: k, rate: SHARE[k], gross: lines.filter(l => l.kind === k).reduce((n, l) => n + l.gross, 0), share: lines.filter(l => l.kind === k).reduce((n, l) => n + l.share, 0), count: lines.filter(l => l.kind === k).length }));
+  lines.sort((a, b) => b.at - a.at);
+  const groups = incomeGroupsOf(lines);
   // 營業分類小計（2026-12-05）：道具核銷／線上服務／個人互動（我的分潤）
   const categories = ['道具核銷', '線上服務', '個人互動'].map(c => ({ category: c, share: lines.filter(l => l.category === c).reduce((n, l) => n + l.share, 0), gross: lines.filter(l => l.category === c).reduce((n, l) => n + l.gross, 0) })).filter(x => x.share > 0);
-  return { month: mk, total: lines.reduce((n, l) => n + l.share, 0), groups, categories, lines: lines.sort((a, b) => b.at - a.at) };
+  return { month: mk, total: lines.reduce((n, l) => n + l.share, 0), groups, categories, lines, loading, error };
+}
+/** 抽成分組（2026-12-10 修復，審查 M-04／X-04；分法照原生 commissionGroups）：入場費一組、基本拍立得一組（歸「線上服務」的拍立得不算）、
+ *  其餘照明細裡出現的種類各一組。原本寫死七類，後端另外回的施魔法、表演、專屬互動、道具核銷算進總額卻沒有列，各列加起來不等於總額。
+ *  比例用「分潤 ÷ 金額」算（那一組沒有金額時才查 SHARE 表），不在畫面上寫死。 */
+function incomeGroupsOf(lines) {
+  const isCheki = l => String(l.kind).includes('拍立得') && l.category !== '線上服務';
+  const sum = (list, k) => list.reduce((n, l) => n + (l[k] || 0), 0);
+  const group = (kind, title, list) => { const gross = sum(list, 'gross'), share = sum(list, 'share'); return { kind, title, lines: list, gross, share, count: list.length, qty: list.reduce((n, l) => n + (l.qty ?? 1), 0), rate: gross > 0 ? share / gross : (SHARE[kind] ?? null) }; };
+  const rest = lines.filter(l => l.kind !== '入場費' && !isCheki(l));
+  return [group('入場費', '場地費', lines.filter(l => l.kind === '入場費')), group('拍立得', '基本拍立得', lines.filter(isCheki)),
+    ...[...new Set(rest.map(l => l.kind))].map(k => group(k, k, rest.filter(l => l.kind === k)))];
+}
+/** 接後端時某個月的分潤資料：本月（總覽帶回來的那個月）直接用總覽的；其他月份向後端要，回來之前 loading、失敗有 error（2026-12-10，審查 M-04） */
+const MAID_INCOME = { user: null, byMonth: {}, loading: {}, error: {} };
+function liveMaidIncomeOf(mk) {
+  const cur = LMx()?.income || null;
+  if (!cur || cur.month === mk) return { data: cur, loading: false, error: null };
+  if (MAID_INCOME.user !== U.user?.id) Object.assign(MAID_INCOME, { user: U.user?.id ?? null, byMonth: {}, loading: {}, error: {} });
+  const data = MAID_INCOME.byMonth[mk] || null, error = data ? null : MAID_INCOME.error[mk] || null;
+  if (!data && !error && !MAID_INCOME.loading[mk]) liveMaidIncomeLoad(mk);
+  return { data, loading: !data && !error, error };
+}
+async function liveMaidIncomeLoad(mk) {
+  if (!LIVE?.token || MAID_INCOME.loading[mk]) return;
+  const uid = MAID_INCOME.user;
+  MAID_INCOME.loading[mk] = true;
+  try { const d = await liveFetch(`/link/maid/income?month=${encodeURIComponent(mk)}`); if (MAID_INCOME.user === uid) MAID_INCOME.byMonth[mk] = d; }
+  catch (e) { if (MAID_INCOME.user === uid) MAID_INCOME.error[mk] = liveMessage(e); }
+  finally { delete MAID_INCOME.loading[mk]; render(); }
 }
 function maidHours(maidID) {
   const p = msProfile(maidID);
@@ -6298,19 +6380,25 @@ function localMaidTodos(maidID) {
 
 /** 抽成頁（2026-12-05 改版）：本月抽成總額＋場地費／基本拍立得／每項特殊服務（數量＋抽成額）；點入看細項、可切月份 */
 function viewMsCommission() {
-  const m = myMaid(), mk = U.maidCommMonth || today().slice(0, 7);
+  const m = myMaid(), thisMonth = today().slice(0, 7), mk = U.maidCommMonth || thisMonth;
   const inc = maidIncome(m.id, mk);
-  const g = k => inc.groups.find(x => x.kind === k) || { kind: k, rate: SHARE[k], gross: 0, share: 0, count: 0 };
-  const special = inc.groups.filter(x => !['入場費', '拍立得'].includes(x.kind));
+  // 2026-12-10 修復（審查 M-04／X-04）：分組照明細動態列（前兩組固定是場地費、基本拍立得），比例用後端回的數字算
+  const g = k => inc.groups.find(x => x.kind === k);
+  const special = inc.groups.slice(2);
+  const pct = x => x.rate != null ? `・抽成 ${Math.round(x.rate * 100)}%` : '';
   const row = (id, title, sub, share) => `<button class="row" style="width:100%;min-height:56px;text-align:left" id="${id}"${act('pushMaidComm', title)}><span class="grow stack" style="gap:2px"><b>${esc(title)}</b><span class="cap soft">${esc(sub)}</span></span><b class="num" style="font-size:17px">${esc(money(share))}</b>${icon('chevron-right', 16, 3)}</button>`;
   const [y, mo] = mk.split('-').map(Number);
   let html = `<div class="row"><button class="icon-btn" id="comm-prev"${act('maidCommMonth', -1)} aria-label="上個月">${icon('chevron-left', 20, 3)}</button><b class="grow" style="text-align:center;font-size:17px">${y}年${mo}月</b><button class="icon-btn" id="comm-next"${act('maidCommMonth', 1)} aria-label="下個月">${icon('chevron-right', 20, 3)}</button></div>`;
-  html += card(`<div class="stack center" style="gap:2px"><span class="cap soft">本月抽成</span><b style="font-size:32px" id="comm-total">${esc(money(inc.total))}</b></div>`);
-  html += card(stitle('抽成明細')
-    + row('comm-venue', '場地費', `入場費抽成 50%`, g('入場費').share)
-    + HR + row('comm-cheki', '基本拍立得', `${g('拍立得').count} 張・抽成 50%`, g('拍立得').share)
-    + special.map(x => HR + row(`comm-${esc(x.kind)}`, x.kind, `${x.count} 次・抽成 ${Math.round((x.rate || 0.8) * 100)}%`, x.share)).join(''), 'p12');
-  html += `<div class="cap soft">金額照後端／店內紀錄的分潤口徑（入場費 50%、拍立得 50%、特殊服務 80%），點任一項看每一筆細項。</div>`;
+  if (inc.loading) html += card(`<div class="sub soft" id="comm-loading">${y}年${mo}月的資料讀取中…</div>`);
+  else if (inc.error) html += card(`<div class="sub bold" style="color:var(--danger)" id="comm-error">${y}年${mo}月的資料讀取失敗：${esc(inc.error)}</div>` + btn('再試一次', 'maidCommRetry', null, { kind: 'secondary', ic: 'history' }));
+  else {
+    html += card(`<div class="stack center" style="gap:2px"><span class="cap soft">${mk === thisMonth ? '本月抽成' : `${y}年${mo}月抽成`}</span><b style="font-size:32px" id="comm-total">${esc(money(inc.total))}</b></div>`);
+    html += card(stitle('抽成明細')
+      + row('comm-venue', '場地費', `入場費抽成 50%`, g('入場費').share)
+      + HR + row('comm-cheki', '基本拍立得', `${g('拍立得').qty} 張${pct(g('拍立得'))}`, g('拍立得').share)
+      + special.map(x => HR + row(`comm-${esc(x.kind)}`, x.title, `${x.qty} 件${pct(x)}`, x.share)).join(''), 'p12');
+  }
+  html += `<div class="cap soft">金額照後端／店內紀錄的分潤口徑（入場費 50%；拍立得、畫盤、施魔法、表演等基礎加購 50%；信紙、道具核銷、付費訊息、專屬互動 80%），點任一項看每一筆細項。</div>`;
   return { title: '抽成', html, cls: 'narrowcol' };
 }
 
@@ -6318,7 +6406,8 @@ function viewMsCommission() {
 function viewMsCommissionDetail(kind) {
   const m = myMaid(), mk = U.maidCommMonth || today().slice(0, 7);
   const inc = maidIncome(m.id, mk);
-  const lines = inc.lines.filter(l => kind === '場地費' ? l.kind === '入場費' : kind === '基本拍立得' ? l.kind === '拍立得' : l.kind === kind);
+  if (inc.loading || inc.error) return { title: `${kind}細項`, html: card(`<div class="sub ${inc.error ? 'bold' : 'soft'}"${inc.error ? ' style="color:var(--danger)"' : ''}>${inc.error ? `這個月的資料讀取失敗：${esc(inc.error)}` : '這個月的資料讀取中…'}</div>`), cls: 'narrowcol' };
+  const lines = inc.groups.find(x => x.title === kind)?.lines || []; // 跟抽成頁同一份分組（審查 M-04）
   const total = lines.reduce((n, l) => n + l.share, 0);
   let html = card(`<div class="row"><b class="grow">${esc(kind)}</b><span class="cap soft">${lines.length} 筆</span><b class="num" style="font-size:17px">${esc(money(total))}</b></div>`);
   html += card(lines.length ? lines.map(l => `<div class="row"><span class="grow stack" style="gap:1px"><b class="sub">${esc(l.note || '')}</b><span class="cap soft">${esc(timeText(l.at))}</span></span><span class="stack" style="gap:1px;text-align:right"><b class="num">${esc(money(l.gross))}</b><span class="cap soft">抽成 ${esc(money(l.share))}</span></span></div>`).join(HR) : empty('inbox', '這個月還沒有這一類的紀錄'));
@@ -6477,7 +6566,7 @@ function viewMsMe() {
   const m = myMaid(), p = msProfile(m.id), inc = maidIncome(m.id);
   let html = card(`<div class="row" style="gap:16px"><div class="maid-photo" style="background:#${m.colorHex}">${p.photo ? `<img src="${p.photo}" alt="公式照">` : `<span>${esc(m.name[0])}</span>`}</div><div class="grow stack" style="gap:8px">${info('學號', p.studentNo ?? '—')}${info('藝名', m.name.replace(/（.*）/, ''))}${info('階級', maidRankName(m))}</div></div><div class="cap soft">學號、藝名、公式照由女僕管理帳號在名冊維護。</div>`);
   html += card(`<div class="row"><span class="grow stack" style="gap:2px"><b class="sub soft">本月分潤</b><b style="font-size:30px;color:var(--pink-deep)" class="num" id="income-total">${esc(money(inc.total))}</b></span><span class="cap soft">${esc(monthLabel(inc.month))}</span></div>`
-    + inc.groups.map(g => `<div class="row" id="income-${esc(g.kind)}"><span class="grow stack" style="gap:2px"><b>${esc(g.kind)}</b><span class="cap soft">${g.kind === '入場費' ? '店家 50%・當班女僕平分 50%' : `女僕 ${Math.round(g.rate * 100)}%`}${g.count ? `・${g.count} 筆` : ''}${g.kind === '送餐儀式' ? '・目前不收費' : ''}</span></span><b class="num">${esc(money(g.share))}</b></div>`).join(HR)
+    + inc.groups.map(g => `<div class="row" id="income-${esc(g.kind)}"><span class="grow stack" style="gap:2px"><b>${esc(g.kind)}</b><span class="cap soft">${[g.kind === '入場費' ? '店家 50%・當班女僕平分 50%' : g.rate != null ? `女僕 ${Math.round(g.rate * 100)}%` : '', g.count ? `${g.count} 筆` : '', g.kind === '送餐儀式' ? '目前不收費' : ''].filter(Boolean).join('・')}</span></span><b class="num">${esc(money(g.share))}</b></div>`).join(HR)
     + (inc.categories.length ? HR + inc.categories.map(c => `<div class="row" id="income-cat-${esc(c.category)}"><span class="grow"><b>其中 ${esc(c.category)}</b></span><b class="num">${esc(money(c.share))}</b></div>`).join(HR) : '')
     + `<div class="cap soft">現金券、道歉券的分潤未載明（待確認）。</div>`);
   html += card(stitle('明細', inc.lines.length) + (inc.lines.length ? inc.lines.slice(0, 30).map(l => `<div class="row cap"><span class="grow soft">${esc(timeText(l.at))}・${esc(l.kind)}・${esc(l.note)}</span><span class="soft">${esc(money(l.gross))}</span><b class="num" style="min-width:76px;text-align:right">${esc(money(l.share))}</b></div>`).join('') : empty('coins', '這個月還沒有分潤')));
@@ -6648,7 +6737,7 @@ function viewSheet() {
     case 'seatRedeem': return sheetSeatRedeem(sh);
     case 'maidSeatOpen': return sheetMaidSeatOpen(sh);
     case 'maidSeatDetail': return sheetMaidSeatDetail(sh);
-    case 'maidScan': return sheetMaidScan(sh);
+    case 'bdayCheck': return sheetBirthdayCheck(sh);
     case 'shopCash': return sheetShopCash(sh);
     case 'maidForm': return sheetMaidForm(sh);
     case 'avail': return sheetAvail(sh);
@@ -6779,42 +6868,8 @@ function sheetSeatRedeem(sh) {
   }
   return sheetFrame({ title: '核銷打卡', left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
 }
-// 女僕打卡（2026-12-05 改版；入口 22:38 起改放班表頁）：在班表點女僕名字開這個視窗，掃她個人頁的女僕碼（YUME-MAID|<女僕ID>）驗證打卡。
-// sh.expectMaidID 有值＝點名模式：掃到的碼必須是她本人的碼，不符擋下；對象是點到的那一班（sh.shiftID），走既有班表寫入路徑。
-function sheetMaidScan(sh) {
-  const targeted = !!sh.expectMaidID;
-  let body = `<div class="stack g8"><b class="sub">女僕碼</b>${inp('sheet.code', { ph: '例如 YUME-MAID|yuki 或 yuki', enter: 'maidScanSubmit' })}
-    <div class="row g8 wrap"><button class="cbtn ghost maid-scan-cam"${act('maidScanCam')}>${icon('camera', 16)}${sh.scanning ? '停止掃描' : '用相機掃描'}</button></div>
-    ${sh.scanning ? '<video id="maid-scan-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}
-    <div class="cap soft">${targeted ? `掃 ${esc(sh.expectName)} 本人的女僕碼或輸入她的女僕ID：還沒報到就報到、已報到就下班。不是本人的碼會被擋下。` : '掃女僕的女僕碼或輸入女僕ID：還沒報到就幫她報到、已報到就幫她下班。'}</div></div>`
-    + btn('打卡', 'maidScanSubmit', null, { ic: 'check', dis: !(sh.code || '').trim(), cls: 'maid-scan-submit' });
-  if (sh.last) body += card(`<div class="row g8" id="maid-scan-result"><span style="color:var(--green-deep)">${icon('circle-check', 28)}</span><b>${esc(sh.last)}</b></div>`);
-  return sheetFrame({ title: targeted ? `${sh.expectName} 打卡` : '女僕打卡', left: sh.back ? tb('返回', 'backSlotView') : tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
-}
-let maidScanStream = null;
-function stopMaidScan() { if (maidScanStream) { maidScanStream.getTracks().forEach(t => t.stop()); maidScanStream = null; } if (U.sheet?.type === 'maidScan') U.sheet.scanning = false; }
-async function startMaidScan() {
-  const sh = U.sheet; if (sh?.type !== 'maidScan') return;
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入女僕ID。'); render(); return; }
-  try {
-    const det = new BarcodeDetector({ formats: ['qr_code'] });
-    maidScanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    sh.scanning = true; render();
-    const tick = async () => {
-      if (!maidScanStream) return;
-      if (U.sheet !== sh || !sh.scanning) { stopMaidScan(); return; }
-      const v = document.getElementById('maid-scan-video');
-      if (v && !v.srcObject) { v.srcObject = maidScanStream; v.play().catch(() => {}); }
-      try {
-        const found = v && v.readyState >= 2 ? await det.detect(v) : [];
-        const raw = found.map(x => x.rawValue).find(t => /YUME-MAID\||^[A-Za-z0-9_-]+$/.test((t || '').trim()));
-        if (raw) { stopMaidScan(); sh.code = String(raw).trim(); render(); A.maidScanSubmit(); return; }
-      } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
-      setTimeout(tick, 300);
-    };
-    tick();
-  } catch (e) { stopMaidScan(); show('failure', '打不開相機，請直接輸入女僕ID。'); render(); }
-}
+// 2026-12-10（審查 M-02）：原本這裡是「掃女僕碼打卡」視窗（sheetMaidScan／startMaidScan），已整段移除——
+// 女僕碼 QR 2026-12-08 廢除，打卡改走座位圖的姓名＋生日快捷打卡（shopQuickCheckInHTML、sheetBirthdayCheck）。
 
 // 核銷掃描：照「兌換道具」頁的掃描模式（BarcodeDetector＋getUserMedia，不另引函式庫）。
 // 掃到的內容就是 QR 原文（YUME-REDEEM|<核銷碼>）或裸碼，跟手動輸入同格式，帶進既有的 seatRedeemSubmit 流程。
@@ -7429,9 +7484,10 @@ let wantScrollTop = false;
 function scrollTop() { wantScrollTop = true; }
 function signIn(acc) {
   lsSet(LAST_ACCOUNT_KEY, acc.id); // 快速登入：記住上次帳號
+  if (LIVE_API_NOTE) { LIVE_API_NOTE = null; lsSet(LIVE_API_NOTE_KEY, null); } // 後端說明看過了（審查 M-03）
   if (!LIVE) rememberQuick(acc.id); // 快速登入清單（多筆）：本機模式登入成功就把這筆加到最前面
   U.user = { ...acc }; U.section = acc.role === 'shopManager' ? 'seats' : ((maidOf(acc) || (LIVE && acc.maidAccount === true)) ? 'mHome' : 'home'); U.stack = []; U.rateSnooze = []; U.maidStoryDraft = null; S.liveMaid = null; if (LIVE) LIVE.maidAt = null; U.sideCollapsed = false; U.costumeFilter = 'all'; U.pickedDay = null;
-  SHOP_TODOS.data = null; SHOP_TODOS.error = null; maidTodoBaseline = null; CLAIMS.mine = null; CLAIMS.mineError = null; CLAIMS.review = null; CLAIMS.reviewError = null; U.pwForm = null;
+  SHOP_TODOS.data = null; SHOP_TODOS.error = null; SHOP_CHECKIN.done = null; maidTodoBaseline = null; CLAIMS.mine = null; CLAIMS.mineError = null; CLAIMS.review = null; CLAIMS.reviewError = null; U.pwForm = null;
   U.cart = []; U.cartMember = ''; U.cartMemberPick = null; U.cartDebtor = ''; U.login = { account: '', password: '', error: null }; U.reportCur = null; U.openFolders = {}; U.justOpened = null; U.cashCoserID = null;
   // 2026-11-05：登入、登出都不重設測試資料（換帳號測試時資料都在）；要從頭開始用「重設測試資料」
   scrollTop();
@@ -7485,13 +7541,56 @@ const LIVE_QUICK_KEY = 'yv-live-quick';
 const liveQuickList = () => { const v = lsJSON(LIVE_QUICK_KEY); return Array.isArray(v) ? v.filter(x => x && x.account && x.password) : []; };
 function saveLiveQuick(account, password) { lsSet(LIVE_QUICK_KEY, JSON.stringify([{ account, password }, ...liveQuickList().filter(x => x.account !== account)].slice(0, 12))); }
 function forgetLiveQuick(account) { lsSet(LIVE_QUICK_KEY, JSON.stringify(liveQuickList().filter(x => x.account !== account))); }
+// 2026-12-10 修復（審查 M-03）：後端網址只接受名單內的主機。
+// 原本 ?api= 接受任何 https 網址，而且會永久記在這台瀏覽器——之後在登入頁輸入的帳號密碼（含快速登入存著的密碼）
+// 都會送到那個主機，登入頁也看不出現在接的是哪裡；一條長得像正常網址的連結就能把店員的帳密導到別人的主機。
+// 現在：
+//   1. 只接受 LIVE_API_HOSTS 裡的主機（正式、測試後端，取自原生 App 的 BackendConfig.swift）和本機開發用的 localhost／127.0.0.1；
+//   2. 之前已經記住、但不在名單內的後端會被取消（連同那個後端的登入狀態），退回本機測試版，並在登入頁說明；
+//   3. 連結要把已經記住的後端換成另一個（名單內的）後端時，先跳出確認；
+//   4. 登入頁固定顯示現在接的是哪一個後端。
+// 要接新的後端網域：把主機名加進 LIVE_API_HOSTS。
+const LIVE_API_HOSTS = ['yumeverse-api.yume-verse-studio.workers.dev', 'yumeverse-api-test.yume-verse-studio.workers.dev'];
+const LIVE_API_NOTE_KEY = 'yv-api-note';
+/** 名單內的後端網址回「https://主機」（不帶路徑），其他一律回 null */
+function liveApiAllowed(raw) {
+  let u;
+  try { u = new URL(String(raw ?? '').trim()); } catch (e) { return null; }
+  if (u.username || u.password) return null;
+  if (u.protocol === 'https:' && !u.port && LIVE_API_HOSTS.includes(u.hostname)) return u.origin;
+  if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')) return u.origin;
+  return null;
+}
+/** 給人看的主機名（網址讀不懂就截前 60 個字） */
+const liveApiHostText = raw => { try { return new URL(String(raw ?? '').trim()).host || String(raw).slice(0, 60); } catch (e) { return String(raw ?? '').slice(0, 60); } };
 const LIVE = (() => {
   const q = new URLSearchParams(location.search).get('api');
-  if (q === 'off') lsSet(LIVE_KEY.api, null);
-  else if (q && (/^https:\/\/[^\s/]+/.test(q) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(q))) lsSet(LIVE_KEY.api, q.replace(/\/+$/, ''));
-  const api = lsGet(LIVE_KEY.api);
+  const stored = lsGet(LIVE_KEY.api);
+  let api = stored ? liveApiAllowed(stored) : null, note = null;
+  if (stored && !api) {
+    // 之前記住的後端不在名單內：取消，連同那個後端的登入狀態（那組登入只對那個後端有意義）
+    lsSet(LIVE_KEY.api, null); lsSet(LIVE_KEY.session, null);
+    note = `之前記住的後端（${liveApiHostText(stored)}）不在允許名單內，已經取消連線；現在是本機測試版，資料不會進資料庫。`;
+  } else if (api && api !== stored) lsSet(LIVE_KEY.api, api);
+  if (q === 'off') { lsSet(LIVE_KEY.api, null); api = null; }
+  else if (q) {
+    const want = liveApiAllowed(q);
+    if (!want) note = `網址指定的後端（${liveApiHostText(q)}）不在允許名單內，沒有採用。${api ? `現在接的還是 ${liveApiHostText(api)}。` : '現在是本機測試版，資料不會進資料庫。'}`;
+    else if (!api) { lsSet(LIVE_KEY.api, want); api = want; }
+    else if (want !== api) {
+      // 已經記住一個後端、連結要換成另一個：先問。換了就清掉舊後端的登入狀態與暫存資料，避免舊的登入憑證送到新的後端
+      let ok = false;
+      try { ok = window.confirm(`這個連結要把後端從\n${liveApiHostText(api)}\n換成\n${liveApiHostText(want)}\n\n確定要換嗎？換了之後要重新登入。`) === true; } catch (e) { ok = false; }
+      if (ok) { lsSet(LIVE_KEY.api, want); lsSet(LIVE_KEY.session, null); lsSet(LIVE_KEY.data, null); api = want; }
+      else note = `這個連結要求換後端，沒有換；現在接的還是 ${liveApiHostText(api)}。`;
+    }
+  }
+  if (note) lsSet(LIVE_API_NOTE_KEY, note);
   return api ? { api, gen: 0, token: null, outbox: [], rejected: [], sending: false, lastError: null, notionLabel: '', refreshedAt: null, serverSync: null, refreshing: false, stale: false, mustChange: false } : null;
 })();
+/** 登入頁要顯示的後端說明（網址被擋、後端沒換…）：存在這台瀏覽器，外框頁擋下的也能在裡面的 App 畫面看到；登入成功就清掉 */
+let LIVE_API_NOTE = lsGet(LIVE_API_NOTE_KEY);
+const liveApiNoteHTML = () => LIVE_API_NOTE ? `<div class="live-bar live-warn" id="api-note">${icon('triangle-alert', 16, 2.4)}<span class="grow">${esc(LIVE_API_NOTE)}</span></div>` : '';
 // 還沒接的會改資料的先擋下來，請直接在 Notion 改
 // 已接：結帳、收款、錢箱、今日幣別（第一批）；商品、作品・角色、補貨盤點、會員、會員卡（第二批）；店鋪座位、女僕名冊、店鋪錢箱、座位賒帳登記已收（第三批）
 // 2026-11-13：服裝借用、場地預約、登記 Coser、合約照片都接上了；只剩測試用的工具不接
@@ -7598,6 +7697,15 @@ async function liveRefresh(force) {
     return false;
   } finally { LIVE.refreshing = false; render(); }
 }
+/** 等這台的待上傳送完（最多等 ms 毫秒）再拿後端最新資料；回傳有沒有成功換成後端最新的（2026-12-10，審查 N-02 結帳前用） */
+async function liveFreshen(ms = 4000) {
+  const until = Date.now() + ms;
+  while (LIVE?.token && (LIVE.sending || LIVE.refreshing || liveMine().length) && Date.now() < until) {
+    if (!LIVE.sending && liveMine().length) liveFlush();
+    await new Promise(r => setTimeout(r, 150));
+  }
+  return liveRefresh(true);
+}
 function liveExpired() {
   LIVE.token = null; lsSet(LIVE_KEY.session, null);
   if (U.user) { U.user = null; U.sheet = null; U.stack = []; show('failure', '登入已過期，請重新登入。還沒上傳的資料還在，登入後會自動上傳。'); }
@@ -7626,8 +7734,10 @@ async function liveFlush() {
       } catch (e) {
         if (e.status === 401) { liveExpired(); break; }
         if (e.status === 400 || e.status === 403 || e.status === 409) {
-          // 後端說這筆不對：拿出待上傳，記下來給人看（資料還在這台的畫面上）
-          LIVE.rejected.push({ ...op, message: e.message });
+          // 後端說這筆不對：拿出待上傳。400／403 記下來給人看（資料還在這台的畫面上）。
+          // 409＝這台的畫面比後端舊（撞位、這一桌已在別處結帳…）：下面會馬上重讀，畫面換成後端的，
+          // 不列進「沒寫進 Notion」清單（2026-12-10，審查 X-02／X-05：那份清單沒有地方清，列進去紅色提示會永遠掛著）。
+          if (e.status !== 409) LIVE.rejected.push({ ...op, message: e.message });
           LIVE.outbox.splice(LIVE.outbox.indexOf(op), 1); liveSaveOutbox();
           show('failure', e.status === 409 ? e.message : `有一筆沒寫進 Notion：${e.message}`);
           if (e.status === 409) LIVE.needRefresh = true;
@@ -7707,7 +7817,8 @@ function liveBoot() {
   // 每 5 分鐘自動拿最新的價格、商品（有開著的視窗就不換，等下次）
   setInterval(() => { if (U.user && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 5 * 60000);
   // 2026-11-12：客人 App 選完方案會自動安排座位 → 店鋪管理開著座位圖時每 20 秒更新一次，客人入座很快就出現
-  setInterval(() => { if (U.user?.role === 'shopManager' && seatMapOpen() && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 20000);
+  // 2026-12-10 修復（審查 X-06）：女僕個人帳號開著的是同一張座位圖（還能加購、結帳），原本不會自動更新，一併比照
+  setInterval(() => { if ((U.user?.role === 'shopManager' || isMaidUser()) && seatMapOpen() && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 20000);
   window.addEventListener('online', liveFlush);
   // 待辦 5 秒輪詢（2026-12-08 比照原生端 build 35）：只在前景、且對應頁面開著時打
   setInterval(() => {
@@ -7915,10 +8026,13 @@ async function liveUpload(dataUrl, owner) {
 const SHOP_LIVE = {
   shopManager: [['座位紀錄', 'seatRecords', '座位紀錄編號'], ['座位加購明細', 'seatAddOns', '明細ID'], ['店鋪會員', 'shopMembers', '會員編號'], ['店鋪每日錢箱', 'shopCashBoxes', '日期文字']],
   maidManager: [['女僕名冊', 'maids', '女僕ID'], ['店鋪每日錢箱', 'shopCashBoxes', '日期文字'], ['座位紀錄', 'seatRecords', '座位紀錄編號']],
-  // 女僕個人帳號（2026-12-09 晚間擴權，座位頁對齊店家面板）：perform 的 shop 比對要走得到 coser 角色，
-  // 只比對座位紀錄＋加購明細兩張表；後端 /ops 對這兩張表是 coser＋maidOnly，一般 Coser 帳號送出會被退回。
-  coser: [['座位紀錄', 'seatRecords', '座位紀錄編號'], ['座位加購明細', 'seatAddOns', '明細ID']]
+  // 女僕個人帳號（2026-12-09 晚間擴權，座位頁對齊店家面板）：比對座位紀錄＋加購明細；後端 /ops 對這幾張表是 coser＋maidOnly。
+  // 2026-12-10 修復（審查 X-01）：加上店鋪每日錢箱——女僕個人帳號的收銀對帳登記原本不在比對清單裡，就算前端不擋也送不出去。
+  // 這一組只給專屬女僕帳號用（見 shopLiveRole）；一般 Coser 帳號不比對店鋪的表（審查 M-01）。
+  coser: [['座位紀錄', 'seatRecords', '座位紀錄編號'], ['座位加購明細', 'seatAddOns', '明細ID'], ['店鋪每日錢箱', 'shopCashBoxes', '日期文字']]
 };
+/** 這個帳號要比對店鋪哪一組表：店鋪管理、女僕管理照角色；coser 角色只有專屬女僕帳號（maidAccount）才比，一般 Coser 帳號回 null */
+const shopLiveRole = u => !u ? null : (u.role === 'shopManager' || u.role === 'maidManager') ? u.role : (u.role === 'coser' && u.maidAccount === true ? 'coser' : null);
 const SHOP_SETTLE_COLS = ['已收時間', '收回方式'];
 function shopLiveRows(role) {
   const all = { ...shopToNotion(), '店鋪會員': shopMembersToNotion() }, out = {};
@@ -7932,22 +8046,39 @@ function shopCapture() {
 }
 function shopSyncDiff(b) {
   const u = U.user;
-  if (!LIVE?.token || !u || u.id !== b.user || LIVE.gen !== b.gen || !b.shop) return;
+  if (!LIVE?.token || !u || u.id !== b.user || LIVE.gen !== b.gen || !b.shop || !shopLiveRole(u)) return;
   const now = shopLiveRows(u.role), ops = [];
+  const differs = (x, y) => JSON.stringify(x ?? null) !== JSON.stringify(y ?? null);
   for (const [name, db] of SHOP_LIVE[u.role]) {
     const before = b.shop[name], after = now[name];
     for (const [key, row] of after) {
       const was = before.get(key);
       if (was === JSON.stringify(row)) continue;
+      const old = was ? JSON.parse(was) : null;
       let fields = { ...row }, relations;
       if (db === 'seatAddOns') { relations = { '座位紀錄': row['座位紀錄'], '女僕': row['女僕'] }; delete fields['座位紀錄']; delete fields['女僕']; }
+      if (db === 'shopCashBoxes') {
+        // 2026-12-10 修復（審查 X-02，比照原生 BackendOps.shop 的店鋪錢箱）：只送有變的欄位。這台有舊列就照差異送；
+        // 沒有舊列只送有值的欄位——原本整列送出，這台還沒讀到的欄位（例如別的帳號早上登記的起始現金）會被寫成空值蓋掉。
+        fields = Object.fromEntries(Object.entries(fields).filter(([c, v]) => old ? differs(old[c], v) : v != null));
+        if (!Object.keys(fields).length) continue;
+      }
       if (db === 'seatRecords') {
         if (u.role === 'maidManager') {
           // 女僕管理只登記已收：只送有變的已收時間、收回方式（登記已收帳號後端填）
-          const old = was ? JSON.parse(was) : {};
-          fields = Object.fromEntries(SHOP_SETTLE_COLS.filter(c => old[c] !== row[c]).map(c => [c, row[c]]));
+          fields = Object.fromEntries(SHOP_SETTLE_COLS.filter(c => old?.[c] !== row[c]).map(c => [c, row[c]]));
           if (!was || !Object.keys(fields).length) continue;
-        } else for (const c of [...SHOP_SETTLE_COLS, '登記已收帳號']) delete fields[c];
+        } else {
+          for (const c of [...SHOP_SETTLE_COLS, '登記已收帳號']) delete fields[c];
+          // 2026-12-10 修復（審查 X-02）：原本這一桌只要有任何變動（加購、續座）就送「整列」，狀態寫使用中，
+          // 結帳時間、收款方式、載具、會員編號照這台知道的值送（不知道就送空值）。這一桌如果已經在別處結帳或綁了會員
+          // （客人自助買單、另一台 iPad、女僕的手機）而這台的畫面還沒更新，這一送就把它改回使用中、清掉收款資料。
+          // 現在：同一個狀態下只送「這次真的有變、而且有值」的欄位；新開桌和結帳那一下才送整列（一樣不送空值）。
+          // 這幾個畫面沒有任何動作是把座位紀錄的欄位清空，所以空值一律不送。
+          const sameState = !!old && old['狀態'] === row['狀態'];
+          fields = Object.fromEntries(Object.entries(fields).filter(([c, v]) => v != null && (!sameState || differs(old[c], v))));
+          if (!Object.keys(fields).length) continue;
+        }
       }
       ops.push({ kind: 'row', opId: liveOpID(db), db, key, fields, ...(relations ? { relations } : {}) });
     }
@@ -8080,30 +8211,6 @@ const A = {
   },
   // 客人打卡核銷（2026-11-20）：座位圖開核銷視窗；送後端核銷，成功後刷新座位圖
   openSeatRedeem() { U.sheet = { type: 'seatRedeem', code: '', busy: false, last: null, scanning: false }; },
-  openMaidScan() { U.sheet = { type: 'maidScan', code: '', last: null, scanning: false }; },
-  // 班表頁點名打卡（2026-12-05 22:38 定案）：帶著點到的班次開掃碼，expectMaidID 鎖定本人
-  openMaidScanFor(shiftID) {
-    const x = schedule().shifts.find(s => s.id === shiftID); if (!x) return;
-    U.sheet = { type: 'maidScan', code: '', last: null, scanning: false, shiftID: x.id, expectMaidID: x.maidID, expectName: x.maidName, back: { day: x.day, period: x.period } };
-  },
-  maidScanCam() { const sh = U.sheet; if (sh?.scanning) { stopMaidScan(); render(); } else startMaidScan(); },
-  maidScanSubmit() {
-    const sh = U.sheet; if (sh?.type !== 'maidScan') return;
-    stopMaidScan();
-    const raw = (sh.code || '').trim(), maidID = raw.startsWith('YUME-MAID|') ? raw.slice('YUME-MAID|'.length) : raw;
-    const maid = seatBoard().maids.find(x => x.id === maidID && x.active !== false);
-    if (!maid) { show('failure', '這不是女僕碼'); render(); return; }
-    // 點名模式：掃到的不是本人就擋下，不給打卡
-    if (sh.expectMaidID && maidID !== sh.expectMaidID) { show('failure', `這是 ${maid.name} 的女僕碼，請掃 ${sh.expectName} 本人的女僕碼`); render(); return; }
-    const shift = sh.shiftID ? schedule().shifts.find(x => x.id === sh.shiftID) : schedule().shifts.find(x => x.maidID === maidID && x.day === today() && SHIFT_ACTIVE.includes(x.status));
-    if (!shift) { show('failure', `${maid.name} 今天沒有班`); render(); return; }
-    let msg = null;
-    if (['已排班', '已確認出勤'].includes(shift.status)) msg = `${maid.name} 已報到`;
-    else if (shift.status === '已報到') msg = `${maid.name} 已下班`;
-    else { show('failure', `${maid.name} 今天的班狀態是「${shift.status}」`); render(); return; }
-    const ok = perform(() => { if (shift.status === '已報到') shiftCheckOut(shift.id, U.user); else shiftCheckIn(shift.id, U.user); }, msg);
-    if (ok) { sh.last = msg; sh.code = ''; render(); }
-  },
   seatRedeemScan() { const sh = U.sheet; if (sh?.type !== 'seatRedeem') return; if (sh.scanning) { stopSeatRedeemScan(); return; } startSeatRedeemScan(); },
   seatRedeemSubmit() {
     const sh = U.sheet; if (!LIVE?.token || sh?.type !== 'seatRedeem' || sh.busy) return;
@@ -8140,8 +8247,28 @@ const A = {
   seatMaidFolder(maidID, only) { const o = (U.sheet.openMaids ||= {}); o[maidID] = !(o[maidID] ?? only === '1'); },
   // 結帳防呆：先問一次，確定才開收款畫面（2026-11-03）
   seatAskCheckout() {
-    const id = U.sheet.id, ss = seatSession(id), fee = seatFee(ss), add = seatAddOnTotal(ss);
-    ask('你確定要結帳嗎><', `${id}・座位費 ${money(fee)}${add ? `＋加購 ${money(add)}` : ''}＝合計 ${money(fee + add)}`, [{ label: '確定結帳', run: () => { U.sheet = { type: 'seatPay', id, payment: 'cash', cashGiven: '', debtor: '', carrier: '', member: seatSession(id)?.memberID || '', memberPick: null, finished: null }; } }], '取消');
+    const sh = U.sheet, id = sh.id;
+    const confirmPay = () => {
+      const ss = seatSession(id);
+      if (!ss) return; // 這一桌已經不在使用中（別處結帳了）：視窗會顯示空位，liveRefresh 也提示過了
+      const fee = seatFee(ss), add = seatAddOnTotal(ss);
+      ask('你確定要結帳嗎><', `${id}・座位費 ${money(fee)}${add ? `＋加購 ${money(add)}` : ''}＝合計 ${money(fee + add)}`, [{ label: '確定結帳', run: () => { U.sheet = { type: 'seatPay', id, payment: 'cash', cashGiven: '', debtor: '', carrier: '', member: seatSession(id)?.memberID || '', memberPick: null, finished: null }; } }], '取消');
+    };
+    // 2026-12-10 修復（審查 N-02）：應收金額原本直接用這台手上的資料算。別台（另一台 iPad、女僕的手機、客人 App）
+    // 在這台上次更新之後加購或續座的話，這裡會少收。接後端時先把這台的寫入送完、拿後端最新的這一桌，再顯示金額；
+    // 拿不到（斷線）就照這台的資料繼續，並提醒再核對一次——離線時仍然可以結帳。
+    if (LIVE?.token) {
+      if (sh.checking) return;
+      sh.checking = true; show('info', '確認最新金額中…');
+      liveFreshen().catch(() => false).then(ok => {
+        sh.checking = false;
+        if (U.sheet !== sh) return; // 等的時候視窗被關掉或換掉了
+        if (!ok) show('info', '暫時拿不到後端最新的資料，下面的金額是這台目前的紀錄，請再跟客人核對一次。');
+        confirmPay(); render();
+      });
+      return;
+    }
+    confirmPay();
   },
   // 女僕管理帳號（2026-11-05）
   openShopCash(kind) { const box = shopCashBox(selDay()); const v = box[kind]; U.sheet = { type: 'shopCash', kind, amount: v == null ? '' : String(v), registrar: (kind === 'opening' ? box.openingRegistrar : box.actualRegistrar) || '' }; },
@@ -8591,6 +8718,7 @@ Object.assign(A, {
   pushMaidToggles(id) { push({ type: 'maidToggles', id }); },
   pushMaidInteract() { push({ type: 'maidInteract' }); },
   pushMaidComm(kind) { push({ type: 'maidComm', id: kind }); },
+  maidCommRetry() { delete MAID_INCOME.error[U.maidCommMonth || today().slice(0, 7)]; }, // 清掉失敗紀錄，重畫時會再向後端要一次（審查 M-04）
   maidCommMonth(d) {
     const cur = U.maidCommMonth || today().slice(0, 7), [y, mo] = cur.split('-').map(Number);
     const nd = new Date(y, mo - 1 + (+d), 1), nmk = `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}`;
@@ -8803,19 +8931,38 @@ function maidBadge(s) {
 }
 
 // 接資料庫：Coser、店鋪管理、女僕管理的每個操作（含確認視窗裡的按鈕）前後比對，改了什麼就送到後端；只算最外層那一次
+// 2026-12-10 修復（審查 M-01）：原本用「角色在不在 SHOP_LIVE 裡」決定走店鋪那一套比對。2026-12-09 為了女僕個人帳號把
+// coser 加進 SHOP_LIVE 之後，所有 coser 角色（含一般 Coser）都只比對座位紀錄／加購明細，liveSyncDiff 永遠不跑——
+// Coser 的商品、作品・角色、補貨盤點、會員、會員卡變更，畫面上改了、實際沒送出，下次重新整理就被後端的舊資料蓋掉。
+// 現在：coser 角色一律跑 liveSyncDiff；店鋪那一套只給店鋪管理、女僕管理和專屬女僕帳號（shopLiveRole）另外跑。
+// 同日另修兩個寫入漏送（修復時新發現，原審查報告沒有列）：
+//   (1) 這段原本只包「執行到這一行時已經在 A 裡」的動作，檔尾才用 Object.assign(A, …) 加進來的動作（加購確認 seatAddConfirm 等）
+//       沒被包到——店家按「確認加購」畫面上有加、後端收不到加購明細（結帳時合計有算進去，但沒有明細就沒有女僕分潤、也沒有待辦）。
+//       改成 liveWrapActions() 可以重複呼叫，檔尾補包一次。
+//   (2) 把已結帳的座位拖到門口離店（seatDropDoor）不是從 A 進來的，離店時間不會送出；改用 liveTrack() 包起來。
 let liveDepth = 0;
-if (LIVE) for (const k of Object.keys(A)) {
-  const f = A[k];
-  A[k] = function (...args) {
-    const r = U.user?.role, shop = !!SHOP_LIVE[r];
-    if (liveDepth || !(r === 'coser' || r === 'company' || shop) || !LIVE.token) return f.apply(this, args);
-    const before = shop ? shopCapture() : r === 'coser' ? liveCapture() : null;
-    const sched = { user: U.user.id, gen: LIVE.gen, sched: schedCapture() };
-    const extra = r === 'coser' || r === 'company' ? extraCapture() : null;
-    liveDepth++;
-    try { return f.apply(this, args); } finally { liveDepth--; if (shop) shopSyncDiff(before); else if (before) liveSyncDiff(before); if (extra) extraSyncDiff(extra); if (r !== 'company') schedSyncDiff(sched); }
-  };
+/** 接資料庫時執行一個會改資料的動作：前後各比對一次，改了什麼就送什麼；只算最外層那一次 */
+function liveTrack(fn, self, args = []) {
+  const u = U.user, r = u?.role, shop = !!shopLiveRole(u);
+  if (!LIVE || liveDepth || !(r === 'coser' || r === 'company' || shop) || !LIVE.token) return fn.apply(self, args);
+  const shopBefore = shop ? shopCapture() : null;
+  const before = r === 'coser' ? liveCapture() : null;
+  const sched = { user: u.id, gen: LIVE.gen, sched: schedCapture() };
+  const extra = r === 'coser' || r === 'company' ? extraCapture() : null;
+  liveDepth++;
+  try { return fn.apply(self, args); } finally { liveDepth--; if (shopBefore) shopSyncDiff(shopBefore); if (before) liveSyncDiff(before); if (extra) extraSyncDiff(extra); if (r !== 'company') schedSyncDiff(sched); }
 }
+const liveWrapped = new Set();
+function liveWrapActions() {
+  if (!LIVE) return;
+  for (const k of Object.keys(A)) {
+    if (liveWrapped.has(k)) continue;
+    liveWrapped.add(k);
+    const f = A[k];
+    A[k] = function (...args) { return liveTrack(f, this, args); };
+  }
+}
+liveWrapActions();
 
 // ================= 畫面更新 =================
 const APP = document.getElementById('app');
@@ -9080,6 +9227,32 @@ function shopTodosPanelHTML() {
   }
   return card(inner, 'shop-todos');
 }
+// ---------- iPad 快捷打卡（2026-12-10 修復，審查 M-02；比照原生 ShopQuickCheckInCard／BirthdayCheckInSheet） ----------
+// 原本鏡像版沒有「點名字＋輸入生日」打卡，只留著已廢除的掃女僕碼。名單跟待辦面板同一份（SHOP_TODOS.data.groups：
+// 今日已報到未下班 ∪ 目前班別有排班的人）；還沒報到的按「打卡」、已報到的按「下班」，都由她本人輸入生日，
+// 後端查名冊生日比對後才寫班表（POST /link/shop/birthday-checkin、birthday-checkout；店鋪管理、女僕管理帳號可用）。
+// 生日只在送出當下給後端比對，這裡不留存、名單也不帶生日。要接後端才有（本機測試版沒有名冊生日可以比對）。
+const SHOP_CHECKIN = { done: null };
+function shopQuickCheckInHTML() {
+  const d = SHOP_TODOS.data, groups = d ? d.groups.filter(g => g.maidID) : [];
+  let inner = `<b style="font-size:17px">快捷打卡</b>`;
+  if (SHOP_CHECKIN.done) inner += `<div class="row g8 sub bold" id="quick-checkin-done" style="color:var(--green-deep)">${icon('circle-check', 16)}<span>${esc(SHOP_CHECKIN.done)}</span></div>`;
+  if (!d) inner += `<div class="sub ${SHOP_TODOS.error ? 'bold' : 'soft'}"${SHOP_TODOS.error ? ' style="color:var(--danger)"' : ''}>${SHOP_TODOS.error ? '名單讀取失敗，請看待辦事項那邊重試' : '名單讀取中…'}</div>`;
+  else if (!groups.length) inner += `<div class="sub soft">現在沒有當班女僕</div>`;
+  else inner += groups.map(g => `<div class="row g8" id="quick-checkin-${esc(g.maidID)}" style="min-height:40px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${esc(String(g.color || '999999').replace(/^#/, ''))}"></i><b class="grow">${esc(g.name)}${g.period ? ` <span class="cap soft">${esc(g.period)}</span>` : ''}</b>${g.onDuty
+    ? `${pill('已報到', 'var(--green-deep)', 'var(--green-pale)')}<button class="cbtn ghost"${act('openBdayCheck', g.maidID, 'out')}>下班</button>`
+    : `<button class="cbtn"${act('openBdayCheck', g.maidID, 'in')}>打卡</button>`}</div>`).join('');
+  return card(inner, 'shop-quick-checkin');
+}
+/** 快捷打卡的生日輸入：月日 4 碼（例如 0301，也收完整西元生日 8 碼）；成功就關閉，失敗把後端訊息顯示在欄位下方、不關窗讓她重打 */
+function sheetBirthdayCheck(sh) {
+  const out = sh.mode === 'out', digits = String(sh.birthday || '').replace(/\D/g, '');
+  const body = card(`<b style="font-size:17px">${esc(sh.name)}，輸入你的生日就可以${out ? '下班' : '報到'}</b>
+    <div class="field"><label for="f-sheet-birthday" class="cap soft">生日（月日 4 碼，例如 0301）</label>${inp('sheet.birthday', { ph: '0301', num: true, enter: 'bdayCheckSubmit' })}</div>`
+    + (sh.error ? `<div class="row g8 bold sub" style="color:var(--danger)" id="bday-check-error">${icon('triangle-alert', 16)}<span>${esc(sh.error)}</span></div>` : '')
+    + btn(sh.busy ? '處理中…' : out ? '打卡下班' : '打卡上班', 'bdayCheckSubmit', null, { ic: 'check', dis: digits.length < 4 || sh.busy, cls: 'bday-check-submit' }));
+  return sheetFrame({ title: '快捷打卡', left: tb('取消', 'closeSheet'), body, cls: 'short' });
+}
 function sheetTodoRedeemPick(sh) {
   const groups = (SHOP_TODOS.data?.groups || []).filter(g => g.maidID);
   const body = groups.length ? groups.map(g => `<button class="row" style="width:100%;min-height:52px"${act('shopTodoRedeem', sh.itemId, g.maidID)}><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${esc(String(g.color || '999999').replace(/^#/, ''))}"></i><b class="grow" style="text-align:left">${esc(g.name)}</b>${icon('chevron-right', 18, 3)}</button>`).join(HR) : empty('user-x', '現在沒有在班的女僕可以核銷');
@@ -9283,6 +9456,28 @@ Object.assign(A, {
   shopTodoDone(kind, id) { if (kind === 'addon') shopTodoPost('/link/shop/addon-done', { detailId: id }); else shopTodoPost(kind === 'basic' ? '/link/shop/basic-done' : '/link/shop/interact-done', { orderId: id }); },
   shopTodoRedeem(itemId, maidId) { U.sheet = null; U.redeem ||= { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null }; doRedeemItem(itemId, maidId); setTimeout(() => loadShopTodos(), 1500); },
   shopTodoRedeemPick(itemId) { U.sheet = { type: 'todoRedeemPick', itemId }; },
+  // iPad 快捷打卡（2026-12-10，審查 M-02）：開生日輸入視窗；送出後後端回一整份新的待辦面板（她的狀態跟著換）
+  openBdayCheck(maidID, mode) {
+    const g = (SHOP_TODOS.data?.groups || []).find(x => x.maidID === maidID); if (!g) return;
+    SHOP_CHECKIN.done = null;
+    U.sheet = { type: 'bdayCheck', mode: mode === 'out' ? 'out' : 'in', maidID, name: g.name, birthday: '', error: null, busy: false };
+  },
+  async bdayCheckSubmit() {
+    const sh = U.sheet; if (!sh || sh.type !== 'bdayCheck' || sh.busy) return;
+    const digits = String(sh.birthday || '').replace(/\D/g, ''); if (digits.length < 4) return;
+    if (!LIVE?.token) { sh.error = '要接後端才能打卡。'; return; }
+    if (SHOP_TODOS.busy) { sh.error = '正在處理上一筆，請稍等一下'; return; }
+    sh.busy = true; sh.error = null; SHOP_TODOS.busy = true; render();
+    try {
+      SHOP_TODOS.data = await liveFetch(sh.mode === 'out' ? '/link/shop/birthday-checkout' : '/link/shop/birthday-checkin', { maidId: sh.maidID, birthday: digits });
+      SHOP_TODOS.error = null; SHOP_TODOS.updatedAt = nowMs();
+      SHOP_CHECKIN.done = sh.mode === 'out' ? `${sh.name} 已下班，辛苦了` : `${sh.name} 已報到`;
+      if (U.sheet === sh) U.sheet = null;
+      show('success', SHOP_CHECKIN.done);
+      liveRefresh(false); // 班表頁的狀態跟著換成後端最新的
+    } catch (e) { sh.error = liveMessage(e); } // 生日尚未登記／生日不正確等：後端訊息原文
+    finally { sh.busy = false; SHOP_TODOS.busy = false; render(); }
+  },
   seatStmtRetry() { const sh = U.sheet; if (sh) { sh.stmt = null; sh.stmtError = null; sh.stmtLoading = false; } },
   seatGuestRetry() { const sh = U.sheet; if (sh) { sh.guest = null; sh.guestError = null; sh.guestLoading = false; render(); } },
   seatAddPick(itemID) { const sh = U.sheet; if (!sh || sh.type !== 'seat') return; U.sheet = { type: 'addonConfirm', seatID: sh.id, itemID, qty: 1, openMaids: sh.openMaids }; },
@@ -9338,6 +9533,7 @@ Object.assign(A, {
     claimReviewPost(sh.id, { action: 'reject', reason }, '已退回');
   },
 });
+liveWrapActions(); // 2026-12-10 修復：上面這一批動作是在第一次包裝之後才加進 A 的（含加購確認 seatAddConfirm），補包一次，寫入才會送到後端
 
 if (HOST_MODE) bootHost();
 else {
