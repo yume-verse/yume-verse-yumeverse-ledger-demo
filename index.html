@@ -6923,14 +6923,17 @@ async function startSeatRedeemScan() {
 
 // 會員 QR 掃描（開桌／綁定共用，2026-12-04）：客人 App 會員 QR 內容 YUME-MEMBER|<會員編號>，掃到把編號帶進會員欄。
 // 2026-12-10：女僕個人開桌（maidSeatOpen）也共用這支掃描，掃到帶進它的會員編號欄（memberCode），跟手填走同一個開桌綁定流程。
-// 客人 App 會員 QR 解析：定案格式 YUME-MEMBER|<8 碼會員編號>；直接掃到編號、或 URL／深連結包住整段時都抽出編號；
-// 其他 QR 回 null（掃描當下給白話提示，不默默沒反應）。規則與原生端 YumeverseCore.MemberQRCode 一致。
+// 客人 App 會員 QR 解析：定案格式 YUME-MEMBER|<會員編號>；會員編號兩種形狀——正式編號 8 碼數字、
+// LINE 流水帳號 L＋7 位數字（2026-12-10 改版）；直接掃到編號、或 URL／深連結包住整段時都抽出編號；
+// 其他 QR 回 null（掃描當下給白話提示，不默默沒反應）。舊格式 LINE-L… 原生端本來就不認，這裡照同口徑不認。
+// 規則與原生端 YumeverseCore.MemberQRCode（commit e791629f）逐條一致。
+function isMemberCodeShape(s) { return /^\d{8}$/.test(s) || /^L\d{7}$/.test(s); }
 function memberCodeFromQR(raw) {
   const t = String(raw || '').trim().replace(/%7C/gi, '|');
   const i = t.indexOf('YUME-MEMBER|');
-  if (i >= 0) { const d = (t.slice(i + 'YUME-MEMBER|'.length).match(/^\d+/) || [''])[0]; return d.length === 8 ? d : null; }
-  if (/^\d{8}$/.test(t)) return t;
-  if (t.includes('://')) { const hit = (t.match(/\d+/g) || []).find(r => r.length === 8); if (hit) return hit; }
+  if (i >= 0) { const tok = (t.slice(i + 'YUME-MEMBER|'.length).match(/^[A-Za-z0-9]+/) || [''])[0]; return isMemberCodeShape(tok) ? tok : null; }
+  if (isMemberCodeShape(t)) return t;
+  if (t.includes('://')) { const hit = (t.match(/[A-Za-z0-9]+/g) || []).find(r => isMemberCodeShape(r)); if (hit) return hit; }
   return null;
 }
 let seatMemberStream = null;
@@ -7062,7 +7065,7 @@ async function startTopupScan() {
       if (v && !v.srcObject) { v.srcObject = topupStream; v.play().catch(() => {}); }
       try {
         const found = v && v.readyState >= 2 ? await det.detect(v) : [];
-        const raw = found.map(x => String(x.rawValue || '').trim()).find(t => /^(YUME-MEMBER\|)?\d{8}$/.test(t));
+        const raw = found.map(x => String(x.rawValue || '').trim()).find(t => /^(YUME-MEMBER\|)?(\d{8}|L\d{7})$/.test(t));
         if (raw) { stopTopupScan(); sh.query = raw; render(); A.topupLookup(); return; }
       } catch (e) { /* 這張畫面讀不到，下一張再試 */ }
       setTimeout(tick, 300);
