@@ -505,6 +505,7 @@ body.host{background:#E9DFD0}
 .story-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .story-item{display:flex;flex-direction:column;gap:4px}
 .story-item img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px}
+.story-ph{width:100%;aspect-ratio:3/4;border-radius:10px;background:var(--cream);display:grid;place-items:center;color:var(--ink-soft);font-weight:800}
 .maid-photo{width:96px;height:120px;border-radius:14px;display:grid;place-items:center;overflow:hidden;color:#fff;font-size:40px;font-weight:900;flex:none}
 .maid-photo img{width:100%;height:100%;object-fit:cover}
 .unread-dot{width:8px;height:8px;border-radius:50%;background:var(--pink);display:inline-block}
@@ -4474,10 +4475,17 @@ const testNotice = () => LIVE ? '' : `<div class="notice">${icon('info', 14)}<sp
 const HR = '<hr class="divider">';
 /* 女僕公式照公布開關（2026-12-10 Yume 指示：全體女僕照片先不公布）：
    false 時公式照顯示一律走無照片占位（代表色＋名字首字，即「待公布」呈現）。
-   只擋顯示：m.photo 資料本身、Notion 同步回寫、名冊編輯器都不動；
-   要恢復公布把這裡改回 true 即可（全域一處控制）。 */
+   只擋顯示：m.photo 資料本身、Notion 同步回寫都不動；
+   要恢復公布把這裡改回 true 即可（全域一處控制）。
+   邊界補充（同日 Yume 定案）：名冊編輯器的公式照預覽也改待公布（上傳／移除功能保留）。 */
 const MAID_PHOTOS_PUBLISHED = false;
 const maidPhotoSrc = m => MAID_PHOTOS_PUBLISHED ? (m?.photo || null) : null;
+/* 限動照片／Coser 合約照片公布開關（2026-12-10 Yume 定案：邊界三處一併待公布）：
+   false 時已發布限動格與 Coser 名冊合約照片區一律顯示占位、不渲染照片本體；
+   資料、上傳／刪除功能都不動，後端也同步擋下（STORY_PHOTOS_PUBLISHED／COSER_PHOTOS_PUBLISHED）。
+   恢復公布：後端與這裡的開關一起改回 true。 */
+const STORY_PHOTOS_PUBLISHED = false;
+const COSER_PHOTOS_PUBLISHED = false;
 const joinRows = (arr, fn) => arr.map(fn).join(HR);
 const btn = (label, a, p, { kind = 'primary', ic, ich, dis, cls = '', style = '' } = {}) => `<button class="btn ${kind} ${cls}"${act(a, p)}${dis ? ' disabled' : ''}${style ? ` style="${style}"` : ''}>${ich || (ic ? icon(ic, 20, 2.6) : '')}<span>${esc(label)}</span></button>`;
 const tb = (label, a, p, dis) => `<button class="tb"${act(a, p)}${dis ? ' disabled' : ''}>${esc(label)}</button>`;
@@ -6570,7 +6578,7 @@ function viewMsStory() {
     <div class="row g8 wrap"><label class="cbtn filebtn">${icon('camera', 16)}拍照<input type="file" accept="image/*" capture="user" data-photos="maidStory"></label><label class="cbtn ghost filebtn">${icon('image', 16)}從相簿選<input type="file" accept="image/*" data-photos="maidStory"></label></div>
     <div class="row g8" id="story-audience"><span style="color:var(--green-deep)">${icon('user-round', 18)}</span><b class="grow">好友限定（${STORY_LEVEL_TEXT}）</b><span class="cap soft">目前 ${storyAudience(m.id)} 位看得到</span></div>
     <div class="cap soft">來賓只能看，不能留言或按讚。</div>` + btn('發布限動', 'maidStoryPost', null, { ic: 'check', dis: !draft, cls: 'story-post' }));
-  html += card(stitle('已發布', mine.length) + (mine.length ? `<div class="story-grid">${mine.map(s => `<div class="story-item" id="story-${esc(s.id)}"><img src="${esc(s.src)}" alt="限動"><span class="cap soft">${esc(timeText(s.at))}</span><button class="cbtn ghost"${act('maidStoryDelete', s.id)}>刪除</button></div>`).join('')}</div>` : empty('image', '還沒有發布限動')));
+  html += card(stitle('已發布', mine.length) + (mine.length ? `<div class="story-grid">${mine.map(s => `<div class="story-item" id="story-${esc(s.id)}">${STORY_PHOTOS_PUBLISHED && s.src ? `<img src="${esc(s.src)}" alt="限動">` : `<div class="story-ph"><span>待公布</span></div>`}<span class="cap soft">${esc(timeText(s.at))}</span><button class="cbtn ghost"${act('maidStoryDelete', s.id)}>刪除</button></div>`).join('')}</div>` : empty('image', '還沒有發布限動')));
   return { title: '限動發布', html, cls: 'narrowcol' };
 }
 
@@ -7137,7 +7145,7 @@ function sheetMaidForm(sh) {
   let body = `<div class="field"><label for="f-sheet-form-name">名字</label>${inp('sheet.form.name', { ph: '例如 小雪' })}</div>`;
   body += `<div class="stack g8"><b class="sub">顏色（加購資料夾的底色）</b><div class="swatches">${PALETTE.map(h => `<button class="swatch-btn${f.colorHex === h ? ' on' : ''}" style="background:#${h};color:${readableInk(h)}"${act('maidColor', h)} aria-label="顏色 ${h}" aria-pressed="${f.colorHex === h}">${f.colorHex === h ? icon('check', 18, 3) : ''}</button>`).join('')}</div></div>`;
   body += `<div class="row g8"><div class="field grow"><label for="f-sheet-form-studentNo">學號</label>${inp('sheet.form.studentNo', { ph: '例如 07' })}</div><div class="field grow"><label for="f-sheet-form-joinedAt">到職日</label>${inp('sheet.form.joinedAt', { type: 'date' })}</div></div>`;
-  body += `<div class="stack g8"><b class="sub">公式照</b><div class="row g8">${f.photo ? `<img src="${esc(f.photo)}" alt="公式照" id="maid-photo-preview" style="width:72px;height:96px;object-fit:cover;border-radius:12px">` : `<div class="cap soft">還沒有公式照</div>`}<span class="grow"></span>${f.photoBusy ? '<span class="cap soft">上傳中…</span>' : `<label class="cbtn ghost filebtn">${icon('image', 16)}${f.photo ? '換一張' : '上傳'}<input type="file" accept="image/*" data-photos="maidPhoto"></label>`}${f.photo ? `<button class="cbtn ghost"${act('maidPhotoClear')}>移除</button>` : ''}</div><div class="cap soft">學院 App、女僕端「我的資料」會顯示。</div></div>`;
+  body += `<div class="stack g8"><b class="sub">公式照</b><div class="row g8">${f.photo && MAID_PHOTOS_PUBLISHED ? `<img src="${esc(f.photo)}" alt="公式照" id="maid-photo-preview" style="width:72px;height:96px;object-fit:cover;border-radius:12px">` : f.photo ? `<div style="width:72px;height:96px;border-radius:12px;background:var(--cream);display:grid;place-items:center"><span class="cap soft">待公布</span></div>` : `<div class="cap soft">還沒有公式照</div>`}<span class="grow"></span>${f.photoBusy ? '<span class="cap soft">上傳中…</span>' : `<label class="cbtn ghost filebtn">${icon('image', 16)}${f.photo ? '換一張' : '上傳'}<input type="file" accept="image/*" data-photos="maidPhoto"></label>`}${f.photo ? `<button class="cbtn ghost"${act('maidPhotoClear')}>移除</button>` : ''}</div><div class="cap soft">學院 App、女僕端「我的資料」會顯示。</div></div>`;
   body += `<div class="field"><label for="f-sheet-form-coserID">女僕帳號（排班用）</label>${inp('sheet.form.coserID', { ph: '例如 maid.001（她登入用的女僕帳號）' })}</div>`;
   // 2026-12-06 Yume 指示：名冊不顯示價目敘述，原「價格（台幣）」固定價列表整段移除（儲存仍照固定價帶入）
   if (sh.id) body += `<button class="switch" role="switch" id="maid-active" aria-checked="${f.active}"${act('maidActive')}><span class="stack" style="gap:2px;text-align:left"><b>在店裡（出現在座位加購）</b></span><span class="knob"></span></button>`;
@@ -7382,7 +7390,7 @@ function sheetProfile(sh) {
   body += card(info('狀態', r.status) + info('本名', r.realName) + info('方案', (r.plan ? planLabel(r.plan) : '未填') + (r.planNote ? `（${r.planNote}）` : '')) + info('簽約日期', r.contractDate ? dayText(r.contractDate) : '未填') + info('合約到期日', r.contractEndDate ? dayText(r.contractEndDate) : '未填') + info('IG', r.igAccount || '—') + info('簽約時 IG 粉絲', r.igFollowers != null ? String(r.igFollowers) : '—') + r.socials.map(so => info(socialName(so), so.handle + (so.followers != null ? `・粉絲 ${so.followers}` : ''))).join(''));
   // 2026-12-05：不在 App 裡重試建立帳號——帳號密碼由後台直接分配
   const notionOnly = LIVE && !r.photosLoaded && r.notionPhotos ? `<div class="cap soft">Notion 上有 ${r.notionPhotos} 張合約照片${r.photos.length ? '（有些是直接在 Notion 上傳的，這裡看不到）' : '，是直接在 Notion 上傳的，請到 Notion 查看'}。</div>` : '';
-  body += card(stitle('合約照片', Math.max(r.photos.length, LIVE ? r.notionPhotos || 0 : 0)) + notionOnly + (r.photos.length ? photoPages([...r.photos].sort((a, b) => a.page - b.page), 'profDelPhoto') : notionOnly ? '' : `<div class="cap soft">還沒有合約照片。</div>`) + (sh.photoBusy ? '<div class="cap soft">照片上傳中…</div>' : notionOnly ? '' : photoButtons('profile')));
+  body += card(stitle('合約照片', Math.max(r.photos.length, LIVE ? r.notionPhotos || 0 : 0)) + notionOnly + (r.photos.length && COSER_PHOTOS_PUBLISHED ? photoPages([...r.photos].sort((a, b) => a.page - b.page), 'profDelPhoto') : r.photos.length ? `<div class="cap soft">合約照片先不公布（待公布）。</div>` : notionOnly ? '' : `<div class="cap soft">還沒有合約照片。</div>`) + (sh.photoBusy ? '<div class="cap soft">照片上傳中…</div>' : notionOnly ? '' : photoButtons('profile')));
   return sheetFrame({ title: 'Coser 資料', left: tb('關閉', 'closeSheet'), body, cls: 'tall' });
 }
 function sheetRestock(sh) {
