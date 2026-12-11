@@ -8696,7 +8696,7 @@ const A = {
     render();
   },
   topupPick(code) { const sh = U.sheet; const m = (sh.candidates || []).find(x => x.memberCode === code); if (!m) return; sh.found = m; sh.candidates = []; sh.step = 'confirm'; sh.error = null; sh.txId = `st-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; render(); },
-  topupQuick(v) { const sh = U.sheet; sh.quick = v; sh.amount = ''; render(); },
+  topupQuick(v) { const sh = U.sheet; sh.quick = Number(v); sh.amount = ''; render(); },
   topupMethod(k) { U.sheet.method = k; render(); },
   topupChangeMember() { const sh = U.sheet; stopTopupScan(); Object.assign(sh, { step: 'find', found: null, candidates: [], amount: '', quick: null, error: null, txId: null }); render(); },
   async topupSubmit() {
