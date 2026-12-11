@@ -6043,16 +6043,28 @@ Object.assign(ICONS, { mail: '<rect width="20" height="16" x="2" y="4" rx="2" />
 // - M02：「缺班會影響信用分」改成「缺班會影響排班」（女僕端不顯示信用分）。
 // - M04：客人結帳後跳出給分，只有 +1／+2／+3／暫不給分；舉報私下聯繫兩層確認（先警告，再確認好感歸零）。
 // - M08＋M09 合併成「我的資料」：學號、藝名、公式照、分潤明細；不做五階階梯、制服縮圖。
-// - 好感改成 300 方案累積（PDF 原本寫 500 檔，500 方案已取消）；送餐儀式先不收費。
+// - 好感改成 300 方案累積（PDF 原本寫 500 檔，500 方案已取消）；送餐儀式先不收費。（這一行是 2026-11-12 當時的規則；累積消費 2026-12-10 起改全店制，見下面 bondSpend。）
 // 好感：雙閘門（累積消費門檻＋女僕給分都到才解鎖），「這位來賓 × 這位女僕」獨立計算；來賓永遠看不到數字。
 // 這一版是假資料（只存在這個瀏覽器）；接資料庫的連動版另做。
-const BOND_LEVELS = [
-  { score: 10, spend: 1000, unlock: '成為好友' },
+// 2026-12-11 最終核對（核對清單 8.5）：這裡原本內嵌舊的 5 級表（第 1 級還寫「成為好友」、只到第 5 級），接資料庫時也拿它算
+// 「下一階段」——第 6 級以上的來賓會被顯示成「已經到最高階段」。現在改成：接資料庫時用後端總覽給的等級表
+// （/link/maid/overview 的 levels，就是後端 link.ts 的 BOND_LEVELS，單一來源）；沒接資料庫（示範模式）才用下面這一份，
+// 內容照後端現行 10 級逐字抄（2026-12-10 改版：第 1 級開通購買權限、第 6 級互動第四層、第 7 級參加聚餐）。
+// 門檻數字以後端為準；後端改了，這一份要跟著改。
+const BOND_LEVELS_LOCAL = [
+  { score: 10, spend: 1000, unlock: '開通購買權限' },
   { score: 20, spend: 2000, unlock: '交換書信' },
   { score: 30, spend: 4000, unlock: '互動第一層、拍照角落' },
   { score: 40, spend: 8000, unlock: '互動第二層、好友限動' },
   { score: 50, spend: 16000, unlock: '互動第三層' },
+  { score: 60, spend: 50000, unlock: '互動第四層' },
+  { score: 70, spend: 100000, unlock: '參加聚餐' },
+  { score: 80, spend: 200000, unlock: '店外同行（科博館／花火大會）' },
+  { score: 90, spend: 400000, unlock: '過夜合宿（海邊／溫泉旅館）' },
+  { score: 100, spend: 1000000, unlock: '一個願望' },
 ];
+/** 現在用的好感等級表：接資料庫＝後端給的；示範模式＝上面那一份 */
+const bondLevels = () => { const lv = LIVE ? LMx()?.levels : null; return Array.isArray(lv) && lv.length ? lv : BOND_LEVELS_LOCAL; };
 const RATE_OPTIONS = [1, 2, 3];
 /** M05 互動菜單：四階 ↔ 好感第 3–6 級（後端 INTERACT_TIERS 為準）；第 1 階 2 項，第 2–4 階公定清單待定案 */
 const INTERACT_MENU = [ // 公定互動目錄（2026-12-05 定案：四階 35 項＋逐項定價；與後端 INTERACT_CATALOG、客人端目錄一致）
@@ -6117,23 +6129,27 @@ function bondScore(maidID, memberID) {
   let n = 0; for (const r of list) n = r.kind === '舉報歸零' ? 0 : Math.min(100, n + (r.points || 0));
   return n;
 }
-/** 累積消費：這位來賓 300 方案指名這位女僕的來店結帳合計 */
-// 累積消費（2026-11-13）：300 指名她的座位費＋她自己的加購；同桌別的女僕的加購算在那位女僕身上（客人 App 裡的消費不算）
+/** 累積消費（全店制）：這位來賓在店裡結過帳的消費全部算，不分女僕、不分方案 */
+// 2026-12-11 最終核對（核對清單 8.5）：示範模式（沒接資料庫）原本還在用已經廢止的舊公式——只算「300 方案、指名這位女僕」的
+// 座位費和她自己的加購。2026-12-10 裁示第 3 項起累積消費是全店制，接資料庫時後端早就照全店制算（liveG 的 spend）；
+// 這裡把示範模式也改成同一個口徑：這位來賓每一筆已結帳座位紀錄的合計，加上沒有座位紀錄的來店（測試工具模擬的結帳）。
+// maidID 不再影響結果（好感「分數」才是每位女僕各算各的），參數留著是為了不用改呼叫的地方。
 const bondSpend = (maidID, memberID) => {
   if (LIVE) return liveG(memberID)?.spend ?? 0;
-  const fees = MS().visits.filter(v => v.maidID === maidID && v.memberID === memberID && v.plan === '300' && v.closedAt).reduce((n, v) => n + (v.seatFee ?? 0) + (v.own ?? Math.max(0, v.total - (v.seatFee ?? 0))), 0);
-  const counted = new Set(MS().visits.filter(v => v.maidID === maidID).map(v => v.seatRecordID));
-  const others = (seatBoard().history || []).filter(r => r.memberID === memberID && !counted.has(r.id))
-    .reduce((n, r) => n + (r.addOns || []).filter(a => a.maidID === maidID).reduce((m, a) => m + a.unitPrice * a.quantity, 0), 0);
-  return fees + others;
+  const seats = (seatBoard().history || []).filter(r => r.memberID === memberID);
+  const counted = new Set(seats.map(r => r.id));
+  const fromSeats = seats.reduce((n, r) => n + (r.total ?? ((r.seatFee ?? 0) + (r.addOns || []).reduce((m, a) => m + a.unitPrice * a.quantity, 0))), 0);
+  const fromVisits = MS().visits.filter(v => v.memberID === memberID && v.closedAt && !(v.seatRecordID && counted.has(v.seatRecordID))).reduce((n, v) => n + (v.total ?? 0), 0);
+  return fromSeats + fromVisits;
 };
 const lastVisit = (maidID, memberID) => LIVE ? (liveG(memberID)?.lastVisit ? { day: liveG(memberID).lastVisit, closedAt: isoMs(liveG(memberID).lastVisit) } : null) : MS().visits.filter(v => v.maidID === maidID && v.memberID === memberID && v.closedAt).sort((a, b) => b.closedAt - a.closedAt)[0] || null;
 /** 雙閘門：兩個都到的最高一階；next＝下一階 */
 function bondState(maidID, memberID) {
   const score = bondScore(maidID, memberID), spend = bondSpend(maidID, memberID);
   let reached = null;
-  for (const l of BOND_LEVELS) { if (score >= l.score && (l.spend == null || spend >= l.spend)) reached = l; else break; }
-  const next = BOND_LEVELS.find(l => l !== reached && (!reached || l.score > reached.score)) || null;
+  const levels = bondLevels(); // 2026-12-11 最終核對（8.5）：接資料庫用後端的等級表
+  for (const l of levels) { if (score >= l.score && (l.spend == null || spend >= l.spend)) reached = l; else break; }
+  const next = levels.find(l => l !== reached && (!reached || l.score > reached.score)) || null;
   return { score, spend, reached, next, scoreOk: next ? score >= next.score : true, spendOk: next ? next.spend == null || spend >= next.spend : true };
 }
 /** 來賓分組預設色票（跟後端 guestorg.ts 的 GUEST_GROUP_COLORS 一樣，8 色） */
@@ -6432,7 +6448,7 @@ function viewMsHome() {
     return `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span></div>`;
   }));
   // 離店未補做（2026-12-11 裁示第 2 項）：客人已買單離店、我還沒做完的服務（後端 overview.todos.unfinished）
-  if (LIVE && (todos.unfinished || []).length) html += todoCard('todo-unfinished', '未補做（客人已離店）', 'sparkles', (todos.unfinished || []).map(x => {
+  if (LIVE && (todos.unfinished || []).length) html += todoCard('todo-unfinished', '未補做', 'sparkles', (todos.unfinished || []).map(x => {
     const lbl = `${esc(x.label)}${x.qty > 1 ? ` ×${x.qty}` : ''}`, sub = `${esc(x.name)}${x.seat ? `・座位 ${esc(x.seat)}` : ''}・${esc(timeText(Date.parse(x.checkedOutAt) || now))} 結帳`;
     return `<button class="row" style="width:100%;min-height:48px" id="todo-unf-${esc(x.id)}"${act('maidUnfinishedDone', x.kind, x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lbl}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
   }));
@@ -6578,7 +6594,7 @@ function viewMsGuestDetail(memberID) {
     html += card(`<b>這次來店還沒給分</b><div class="cap soft">${esc(dayText(v.day))}・結帳 ${esc(money(v.total))}</div><div class="row g8 wrap">${RATE_OPTIONS.map(p => `<button class="cbtn rate-btn" id="rate-${p}"${act('maidRate', v.id, p)}${busyAttr()}>+${p} 給分</button>`).join('')}<button class="cbtn ghost" id="rate-0"${act('maidRate', v.id, 0)}${busyAttr()}>暫不給分</button></div>${maidBusy() ? '<div class="cap soft busy-note">送出中…</div>' : ''}<div class="cap soft">給不給、給多少由你決定。</div>`, 'rate-card');
   }
   html += card(stitle('下一階段解鎖內容') + (st.next ? `<div class="row g8"><span class="pill" style="background:var(--pink-pale);color:var(--pink-deep)">好感 ${st.next.score}</span><b>${esc(st.next.unlock)}</b></div>` : empty('circle-check', '全部解鎖了'))
-    + (st.reached ? `<div class="cap soft">目前已解鎖：${esc(BOND_LEVELS.filter(l => l.score <= st.reached.score).map(l => l.unlock).join('、'))}</div>` : '<div class="cap soft">還沒解鎖任何內容。</div>'));
+    + (st.reached ? `<div class="cap soft">目前已解鎖：${esc(bondLevels().filter(l => l.score <= st.reached.score).map(l => l.unlock).join('、'))}</div>` : '<div class="cap soft">還沒解鎖任何內容。</div>'));
   html += card(`<button class="row" style="width:100%;min-height:52px" id="open-toggles"${act('pushMaidToggles', memberID)}><span style="color:var(--pink)">${icon('heart', 20)}</span><b class="grow" style="text-align:left">對 ${esc(guestName(memberID))} 的互動菜單</b>${icon('chevron-right', 18, 3)}</button>`, 'p8');
   html += card(stitle('給分紀錄') + (hist.length ? hist.map(r => `<div class="row cap"><span class="grow soft">${esc(timeText(r.at))}・${esc(r.kind)}</span><b style="color:${r.kind === '舉報歸零' ? 'var(--danger, #C62828)' : 'var(--ink)'}">${r.kind === '給分' ? `+${r.points}` : r.kind === '舉報歸零' ? '歸零' : '—'}</b></div>`).join('') : empty('heart', '還沒有給分紀錄')));
   // 消費紀錄（2026-12-07 改版，與原生端同步）：後端 overview 的 spendDays 逐日分組；示範模式沒有這份資料就顯示空狀態
@@ -6900,13 +6916,21 @@ function sheetSeat(sh) {
     body += `<div class="cap soft" id="addon-hint">點品項會先跳確認（品項／數量／金額），確認後才加在這桌；已成立的加購請到「明細」看。</div>`;
     if (seatSyncNote(ss)) body += card(seatSyncNote(ss));
   } else if (sh.step === 'plan520') {
-    // 520 套餐綁定女僕（2026-12-10 裁示第 2 項）：選一位，套餐三項服務的待辦與女僕份 200 歸她；2026-12-11 裁示第 9 項：綁定後不能改綁
+    // 520 套餐綁定女僕（2026-12-10 裁示第 2 項）：選一位，套餐三項服務的待辦與女僕份 200 歸她；2026-12-11 裁示第 9 項：綁定後不能改綁（同日 §9 第 5 題改成：店家帳號可以改綁，見下面）
     const maids = seatBoard().maids.filter(m => m.active !== false);
     // 2026-12-11 修復（終審 F-N2）：接後端時，這台不知道這一桌綁了沒有（綁定記在後端）。原本一律列出全部女僕，
     // 已經綁定的座位要點下去才被後端擋。現在進這一頁會先向後端問（A.seatStep → loadSeatPlan520），已綁定就只顯示綁給誰。
     const boundID = ss.plan520MaidID || (sh.plan520?.bound ? (sh.plan520.maidId || '?') : '');
     const boundName = ss.plan520MaidName || (sh.plan520?.bound ? (sh.plan520.maidName || sh.plan520.maidId || '一位女僕') : '');
-    body += card(stitle('520 套餐綁定女僕') + (boundID ? `<div class="cap soft">這桌已經綁定套餐女僕了，綁定後不能更改。</div>` + `<div class="row" id="plan520-bound" style="width:100%;min-height:50px"><i class="dot" style="background:#${(maids.find(m => m.id === boundID)?.colorHex) || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(boundName || boundID)}</b><span class="pill" style="background:var(--green-pale);color:var(--green-deep)">已綁定</span></div>` : `<div class="cap soft">選一位女僕，套餐的拍立得、畫盤、施魔法由她服務，待辦和業績都歸她。綁定後不能更改，請先跟客人確認好再綁。</div>` + (maids.length ? maids.map(m => `<button class="row" style="width:100%;min-height:50px" id="plan520-${esc(m.id)}"${act('seatPlan520Bind', m.id)}><i class="dot" style="background:#${m.colorHex || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(m.name)}</b>${icon('chevron-right', 16, 3)}</button>`).join('') : empty('user-round', '目前沒有女僕名冊'))));
+    // 2026-12-11 最終核對（核對清單 3.5）：店家帳號可以改綁（還沒做完的服務跟新女僕走、做完的業績留給原本那位）；
+    // 女僕個人帳號和其他帳號照舊不能改，後端也會擋。已綁定時，店家帳號在綁定對象下面多列出其他女僕可以選。
+    const canRebind520 = U.user?.role === 'shopManager';
+    const maidBtn520 = m => `<button class="row" style="width:100%;min-height:50px" id="plan520-${esc(m.id)}"${act('seatPlan520Bind', m.id)}><i class="dot" style="background:#${m.colorHex || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(m.name)}</b>${icon('chevron-right', 16, 3)}</button>`;
+    const others520 = maids.filter(m => m.id !== boundID);
+    body += card(stitle('520 套餐綁定女僕') + (boundID
+      ? `<div class="cap soft">${canRebind520 ? '這桌已經綁定套餐女僕了。' : '這桌已經綁定套餐女僕了；要改綁請用店家帳號（iPad）操作。'}</div>` + `<div class="row" id="plan520-bound" style="width:100%;min-height:50px"><i class="dot" style="background:#${(maids.find(m => m.id === boundID)?.colorHex) || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(boundName || boundID)}</b><span class="pill" style="background:var(--green-pale);color:var(--green-deep)">已綁定</span></div>`
+        + (canRebind520 ? `<div class="cap soft" id="plan520-rebind-hint">要改綁給別的女僕，點下面的名字。還沒做完的套餐服務會改由她服務；已經做完的，業績留給原本那位。</div>` + (others520.length ? others520.map(maidBtn520).join('') : empty('user-round', '沒有其他女僕可以改綁')) : '')
+      : `<div class="cap soft">選一位女僕，套餐的拍立得、畫盤、施魔法由她服務，待辦和業績都歸她。綁定之後只有店家帳號（iPad）可以改綁，請先跟客人確認好再綁。</div>` + (maids.length ? maids.map(maidBtn520).join('') : empty('user-round', '目前沒有女僕名冊'))));
   } else if (sh.step === 'statement') {
     body += seatStatementHTML(sh, ss);
   } else if (sh.step === 'guest') {
@@ -8389,19 +8413,25 @@ const A = {
       .finally(() => { sh.busy = false; render(); });
   },
   seatStep(step) { if (U.sheet?.type === 'seat') { U.sheet.step = step; U.sheet.pay = null; if (step === 'plan520') loadSeatPlan520(U.sheet); } },
-  // 2026-12-11 修復（終審 F-N2）：綁定後不能更改，所以點女僕名字先跳確認，確定才綁（原本點一下就生效）
+  // 2026-12-11 修復（終審 F-N2）：點女僕名字先跳確認，確定才綁（原本點一下就生效）
   seatPlan520Bind(maidID) {
     const sh = U.sheet; if (!sh || sh.type !== 'seat') return;
     const ss = seatSession(sh.id); if (!ss) return;
     const m = seatBoard().maids.find(x => x.id === maidID), name = m ? m.name : maidID;
-    ask(`要綁定給${name}嗎？`, `${sh.id} 的 520 套餐（拍立得、畫盤、施魔法）會由${name}服務，待辦和業績都歸她。綁定後不能更改。`, [{ label: '確定綁定', run: () => {
+    // 2026-12-11 最終核對（核對清單 3.5）：這一桌已經綁定的話，這次是「改綁」（只有店家帳號的畫面會列出可以改的人，後端也只放行店家帳號）
+    const rebind = !!(ss.plan520MaidID || sh.plan520?.bound);
+    const done = rebind ? '已改綁套餐女僕' : '已綁定套餐女僕';
+    ask(rebind ? `要改綁給${name}嗎？` : `要綁定給${name}嗎？`,
+      rebind ? `${sh.id} 的 520 套餐還沒做完的服務會改由${name}服務，待辦和業績跟著她；已經做完的，業績留給原本那位。`
+        : `${sh.id} 的 520 套餐（拍立得、畫盤、施魔法）會由${name}服務，待辦和業績都歸她。綁定之後只有店家帳號（iPad）可以改綁。`,
+      [{ label: rebind ? '確定改綁' : '確定綁定', run: () => {
       if (LIVE) {
         liveFetch('/link/shop/plan520-bind', { seatRecordId: ss.id, maidId: maidID })
-          .then(() => { sh.plan520 = { bound: true, maidId: maidID, maidName: name }; show('success', '已綁定套餐女僕'); sh.step = 'menu'; render(); })
+          .then(() => { sh.plan520 = { bound: true, maidId: maidID, maidName: name }; show('success', done); sh.step = 'menu'; render(); })
           .catch(e => { show('error', liveMessage(e)); loadSeatPlan520(sh); }); // 被擋（例如別台先綁了）：重問一次狀態
       } else {
         ss.plan520MaidID = maidID; ss.plan520MaidName = name;
-        show('success', '已綁定套餐女僕'); sh.step = 'menu'; render();
+        show('success', done); sh.step = 'menu'; render();
       }
     } }], '取消');
   },
@@ -9479,7 +9509,7 @@ function shopTodosPanelHTML() {
   if (d) {
     // 離店未補做（2026-12-11 裁示第 2 項）：客人已買單離店、已付未做完的服務（後端 shop/todos 的 unfinished）
     if (d.unfinished?.length) {
-      inner += `<div class="row g8" style="margin-top:12px"><b class="grow">未補做（客人已離店）</b><span class="cap soft">${d.unfinished.length} 件</span></div><div class="cap soft">客人離店時還沒做完的服務；補做完成後按「完成」就會出列。</div>`;
+      inner += `<div class="row g8" style="margin-top:12px"><b class="grow">未補做</b><span class="cap soft">${d.unfinished.length} 件</span></div><div class="cap soft">客人離店時還沒做完的服務；補做完成後按「完成」就會出列。</div>`;
       inner += d.unfinished.map(u => `<div class="row todo-row"><span class="grow stack" style="gap:1px;text-align:left;min-width:0"><span class="row g8" style="flex-wrap:wrap">${u.seat ? `<span class="seat-badge">${esc(u.seat)}</span>` : ''}<b>${esc(u.label)}${u.qty > 1 ? ` ×${u.qty}` : ''}</b></span><span class="cap soft">${esc(u.maidName || '')}・${esc(u.name || '')}・${esc(timeText(Date.parse(u.checkedOutAt) || nowMs()))} 結帳</span></span><button class="cbtn"${act('shopTodoUnfinishedDone', u.kind, u.id)}${SHOP_TODOS.busy ? ' disabled' : ''}>完成</button></div>`).join('');
     }
     // 未綁定 520 座位（2026-12-11 Yume 裁示・做法 B）：520 套餐還沒綁定女僕，三項套餐服務不能完成（後端 shop/todos 的 unbound520）；點該桌去座位面板綁定，綁好自動出列
@@ -9606,7 +9636,7 @@ function guestInfoOf(memberID) {
   if (!MS().guests.some(x => x.memberID === memberID)) return null;
   const st = bondState(m.id, memberID), tc = guestTierCounts(m.id, memberID);
   const last = MS().visits.filter(v => v.maidID === m.id && v.memberID === memberID).map(v => v.day).sort().pop() || null;
-  return { name: guestName(memberID), level: st.reached ? BOND_LEVELS.indexOf(st.reached) : 0, spend: st.spend, lastVisit: last, chekiCount: tc.cheki, specialCount: tc.special };
+  return { name: guestName(memberID), level: st.reached ? bondLevels().indexOf(st.reached) + 1 : 0, spend: st.spend, lastVisit: last, chekiCount: tc.cheki, specialCount: tc.special };
 }
 function sheetGuestInfo(sh) {
   const g = guestInfoOf(sh.id);
