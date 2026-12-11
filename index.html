@@ -4293,7 +4293,7 @@ const shiftByID = id => schedule().shifts.find(x => x.id === id) || null;
 const slotMembers = (day, p, drafts = true) => schedule().shifts.filter(x => x.day === day && x.period === p && SHIFT_ACTIVE.includes(x.status) && (drafts || x.status !== '草稿')).sort((a, b) => cmp(a.maidName, b.maidName));
 const openSeats = (day, p) => Math.max(0, SCHED.max - slotMembers(day, p).length);
 const isBusinessDay = day => schedule().shifts.some(x => x.day === day && SHIFT_ACTIVE.includes(x.status) && x.status !== '草稿');
-const myShifts = maidID => schedule().shifts.filter(x => x.maidID === maidID && x.status !== '草稿').sort((a, b) => cmp(a.day + a.period, b.day + b.period) || (PERIODS.indexOf(a.period) - PERIODS.indexOf(b.period)));
+const myShifts = maidID => schedule().shifts.filter(x => x.maidID === maidID && x.status !== '草稿').sort((a, b) => cmp(a.day, b.day) || (PERIODS.indexOf(a.period) - PERIODS.indexOf(b.period)));
 const availOn = (day, p) => schedule().availability.filter(a => a.day === day && a.period === p);
 const creditEvents = cid => schedule().credits.filter(e => e.coserID === cid).sort((a, b) => b.at - a.at);
 const creditScore = cid => cid ? Math.min(100, Math.max(0, SCHED.credit + schedule().credits.filter(e => e.coserID === cid).reduce((n, e) => n + e.points, 0))) : SCHED.credit;
