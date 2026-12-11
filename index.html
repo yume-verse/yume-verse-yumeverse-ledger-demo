@@ -7933,6 +7933,8 @@ function liveBoot() {
     if (isMaidUser() && seatMapOpen()) loadStoreTodoCount();
     if (isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome') liveMaidLoad();
   }, 20000);
+  // 待辦探針（2026-12-11 探針版即時化）：每 3 秒問版本號，有變才重抓（見 probeTodoVersion）
+  setInterval(() => { probeTodoVersion(); }, 3000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
     if ((U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen()) loadShopTodos();
@@ -9320,6 +9322,33 @@ setInterval(() => { if (U.user?.role === 'shopManager' && U.section === 'seats' 
 const currentSectionName = () => { const top = U.stack[U.stack.length - 1]; return top ? (top.type === 'section' ? top.section : null) : U.section; };
 
 // ---------- 座位圖待辦面板（店家彙整，獨立刷新鏈） ----------
+// 待辦版本探針（2026-12-11 探針版即時化）：每 3 秒只問後端版本號（GET /link/todo-version，
+// 成本約 1–2 列讀取），版本有變立刻照 20 秒輪詢同一組條件重抓待辦——客人下單後幾秒內就出現。
+// 第一次探到只建基線不重抓（進頁面時本來就會先抓一次完整待辦）；探針失敗靜默跳過，
+// 20 秒全量輪詢保留當保險絲。啟停條件同 20 秒組：前景、已登入、對應頁面開著。
+const TODO_PROBE = { shop: null, maid: null };
+async function probeTodoVersion() {
+  if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
+  const shopSide = (U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen();
+  const maidSide = isMaidUser() && seatMapOpen();
+  const maidHome = isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome';
+  if (!shopSide && !maidSide && !maidHome) return;
+  try {
+    const maidID = (maidSide || maidHome) ? (S.liveMaid?.maid?.maidID || '') : '';
+    const r = await liveFetch('/link/todo-version' + (maidID ? `?maid=${encodeURIComponent(maidID)}` : ''));
+    if (!r || typeof r.shop !== 'number') return;
+    const prevShop = TODO_PROBE.shop, prevMaid = TODO_PROBE.maid;
+    TODO_PROBE.shop = r.shop;
+    if (typeof r.maid === 'number') TODO_PROBE.maid = r.maid;
+    if (prevShop === null) return; // 第一次只建基線
+    const changed = r.shop !== prevShop || (typeof r.maid === 'number' && prevMaid !== null && r.maid !== prevMaid);
+    if (!changed) return;
+    if (shopSide) loadShopTodos();
+    if (maidSide) loadStoreTodoCount();
+    if (maidHome) liveMaidLoad();
+  } catch (e) { /* 探針失敗靜默跳過：20 秒輪詢仍在 */ }
+}
+
 const SHOP_TODOS = { data: null, error: null, loading: false, busy: false, lastTry: 0, updatedAt: 0 };
 async function loadShopTodos() {
   if (!LIVE?.token || SHOP_TODOS.loading) return;
