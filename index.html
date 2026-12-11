@@ -352,6 +352,7 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .paygrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .paybtn{display:flex;align-items:center;gap:10px;padding:14px;min-height:60px;border-radius:16px;font-weight:900;font-size:14px;color:var(--fg);background:color-mix(in srgb,var(--fg) 10%,transparent)}
 .paybtn.on{background:var(--fg);color:#fff}
+.paybtn.on .cap{color:var(--pink-light)}
 .paybadge{display:inline-flex;align-items:center;justify-content:center;height:24px;padding:0 7px;border:1.8px solid currentColor;border-radius:7px;font-size:11px;font-weight:900;letter-spacing:.03em;line-height:1;flex:none}
 .pm .paybadge{height:20px;padding:0 5px;border-width:1.5px;border-radius:6px;font-size:9.5px}
 .bigbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -5456,7 +5457,7 @@ function viewQrTopup() {
     const p = r.preview;
     html += card(`<div class="stack" style="gap:2px"><b style="font-size:20px">${esc(p.name)}</b><span class="cap soft num">會員 ${esc(memberNoText(p.memberCode))}</span><span class="sub bold">目前餘額 ${money(p.balance)}</span></div>`, 'p16');
     html += card(`<div class="row"><b class="grow">儲值金額（照客人選的，改不了）</b><b class="num" style="font-size:28px;font-weight:900;color:var(--pink-deep)">${money(p.amount)}</b></div>`);
-    html += `<div class="stack g8"><b class="sub">收款方式</b><div class="paygrid">${['現金', '轉帳', 'LINE Pay', '街口支付'].map(k => `<button class="paybtn${r.method === k ? ' on' : ''}"${act('qrTopupMethod', k)} aria-pressed="${r.method === k}">${k}</button>`).join('')}</div></div>`;
+    html += `<div class="stack g8"><b class="sub">收款方式</b><div class="paygrid">${['現金', '轉帳', 'LINE Pay', '街口支付'].map(k => `<button class="paybtn${r.method === k ? ' on' : ''}" style="--fg:var(--pink-deep)"${act('qrTopupMethod', k)} aria-pressed="${r.method === k}">${k}</button>`).join('')}</div></div>`;
     if (r.error) html += `<div class="cap bold" style="color:var(--danger)">${esc(r.error)}</div>`;
     html += btn(r.busy ? '入帳中…' : `已收款 ${money(p.amount)}，確認入帳`, 'qrTopupSubmit', null, { ic: 'check', dis: r.busy, cls: 'qrtopup-confirm' })
       + btn('重新掃描', 'qrTopupReset', null, { kind: 'secondary', ic: 'camera' });
@@ -6980,7 +6981,7 @@ function sheetSeatOpen(sh) {
   if (seatSession(sh.id)) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short', body: empty('armchair', `${sh.id} 已經有人入座`) });
   const bad = !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
   const plan = SEAT_PLANS.find(p => p.id === String(sh.plan || '200')) || SEAT_PLANS[0];
-  const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
+  const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}" style="--fg:var(--pink-deep)"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
   const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}${info('續座', `90 分鐘 ${money(SEAT_FEE_EXT[90])}`)}`)
     + planBtns
     + seatMemberField(sh, 'seatOpenMemberPick')
@@ -6996,7 +6997,7 @@ function sheetSeatOpen(sh) {
 function sheetMaidSeatOpen(sh) {
   if (seatSession(sh.id)) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short', body: empty('armchair', `${sh.id} 已經有人入座`) });
   const plan = SEAT_PLANS.find(p => p.id === String(sh.plan || '200')) || SEAT_PLANS[0];
-  const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
+  const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}" style="--fg:var(--pink-deep)"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
   const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}`)
     + planBtns
     + `<div class="stack g8"><b class="sub">會員編號（選填，帶了客人 App 會連動）</b>${inp('sheet.memberCode', { ph: '例如 02036781' })}</div>`
@@ -7238,8 +7239,8 @@ function sheetShopTopup(sh) {
   if (sh.step === 'confirm' && sh.found) {
     const m = sh.found, amount = topupAmountOf(sh);
     let body = card(`<div class="stack" style="gap:2px"><b style="font-size:20px">${esc(m.name)}</b><span class="cap soft num">會員 ${esc(memberNoText(m.memberCode))}</span><span class="sub bold">目前餘額 ${money(m.balance)}</span></div>`, 'p16');
-    body += `<div class="stack g8"><b class="sub">儲值金額</b><div class="row g8 wrap">${[500, 1000, 3000, 5000].map(v => `<button class="paybtn${sh.quick === v && !sh.amount ? ' on' : ''}"${act('topupQuick', v)} aria-pressed="${sh.quick === v && !sh.amount}">${money(v)}</button>`).join('')}</div>${inp('sheet.amount', { ph: '自訂金額（NT$）', num: true, cls: 'big num' })}</div>`;
-    body += `<div class="stack g8"><b class="sub">收款方式</b><div class="paygrid">${['現金', '轉帳', 'LINE Pay', '街口支付'].map(k => `<button class="paybtn${sh.method === k ? ' on' : ''}"${act('topupMethod', k)} aria-pressed="${sh.method === k}">${k}</button>`).join('')}</div></div>`;
+    body += `<div class="stack g8"><b class="sub">儲值金額</b><div class="row g8 wrap">${[500, 1000, 3000, 5000].map(v => `<button class="paybtn${sh.quick === v && !sh.amount ? ' on' : ''}" style="--fg:var(--pink-deep)"${act('topupQuick', v)} aria-pressed="${sh.quick === v && !sh.amount}">${money(v)}</button>`).join('')}</div>${inp('sheet.amount', { ph: '自訂金額（NT$）', num: true, cls: 'big num' })}</div>`;
+    body += `<div class="stack g8"><b class="sub">收款方式</b><div class="paygrid">${['現金', '轉帳', 'LINE Pay', '街口支付'].map(k => `<button class="paybtn${sh.method === k ? ' on' : ''}" style="--fg:var(--pink-deep)"${act('topupMethod', k)} aria-pressed="${sh.method === k}">${k}</button>`).join('')}</div></div>`;
     if (sh.error) body += `<div class="cap bold" style="color:var(--danger)">${esc(sh.error)}</div>`;
     body += btn(sh.busy ? '入帳中…' : amount ? (sh.method === '現金' ? `已收現金 ${money(amount)}，確認儲值` : `已收 ${sh.method} ${money(amount)}，確認儲值`) : '確認儲值', 'topupSubmit', null, { ic: 'check', dis: sh.busy || !amount, cls: 'shop-topup-confirm' })
       + btn('換一位會員', 'topupChangeMember', null, { kind: 'secondary', ic: 'user-round' });
