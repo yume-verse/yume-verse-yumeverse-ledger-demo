@@ -7923,7 +7923,10 @@ async function liveFlush() {
       if (!op) break;
       const { by, at, ...body } = op;
       try {
-        await liveFetch('/ops', body);
+        const res = await liveFetch('/ops', body);
+        // 店員結帳少收（2026-12-11 接續批・R2-B4 警告版）：後端不擋結帳，少收時回應帶 warning——
+        // 跳出來給店員看（後端已留紀錄可查）。只有結帳那一筆會帶，其他寫入沒有這個欄位。
+        if (res?.warning?.message) show('failure', res.warning.message);
       } catch (e) {
         if (e.status === 401) { liveExpired(); break; }
         if (e.status === 400 || e.status === 403 || e.status === 409) {
