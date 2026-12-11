@@ -7923,15 +7923,16 @@ function liveBoot() {
   setInterval(() => { if (U.user && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 5 * 60000);
   // 2026-11-12：客人 App 選完方案會自動安排座位 → 店鋪管理開著座位圖時每 20 秒更新一次，客人入座很快就出現
   // 2026-12-10 修復（審查 X-06）：女僕個人帳號開著的是同一張座位圖（還能加購、結帳），原本不會自動更新，一併比照
-  setInterval(() => { if ((U.user?.role === 'shopManager' || isMaidUser()) && seatMapOpen() && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 20000);
+  setInterval(() => { if (!document.hidden && (U.user?.role === 'shopManager' || isMaidUser()) && seatMapOpen() && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 20000);
   window.addEventListener('online', liveFlush);
-  // 待辦 5 秒輪詢（2026-12-08 比照原生端 build 35）：只在前景、且對應頁面開著時打
+  // 待辦輪詢（2026-12-08 比照原生端 build 35 每 5 秒；2026-12-11 D1 用量修復：改每 20 秒）：
+  // 只在前景、且對應頁面開著時打（document.hidden 檢查原本就有）
   setInterval(() => {
     if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
     if ((U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen()) loadShopTodos();
     if (isMaidUser() && seatMapOpen()) loadStoreTodoCount();
     if (isMaidUser() && LIVE.link !== false && currentSectionName() === 'mHome') liveMaidLoad();
-  }, 5000);
+  }, 20000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !U.user || !LIVE.token || LIVE.mustChange) return;
     if ((U.user.role === 'shopManager' || U.user.role === 'maidManager') && seatMapOpen()) loadShopTodos();
