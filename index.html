@@ -6427,6 +6427,8 @@ function viewMsHome() {
     const lblHtml = x.memberCode ? `<span class="gname"${act('openGuestInfo', x.memberCode, x.id)}>${lbl}</span>` : lbl;
     if (x.kind === 'interact' || x.kind === 'basic') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act(x.kind === 'basic' ? 'maidBasicDone' : 'maidInteractDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>` + (x.kind === 'basic' && LIVE ? `<div class="row" style="justify-content:flex-end"><button class="cbtn ghost" id="todo-svc-cancel-${esc(x.id)}"${act('maidBasicCancel', x.id)}>取消這筆登記</button></div>` : '');
     if (LIVE && x.kind === 'addon') return `<button class="row" style="width:100%;min-height:48px" id="todo-svc-${esc(x.id)}"${act('maidAddonDone', x.id)}><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><span class="cbtn">完成</span></button>`;
+    // 線上拍立得（2026-12-11 修復・終審 F-X3）：女僕主動把照片傳給客人，不用客人先傳訊息；一張一則，交付成立就核銷這一張
+    if (LIVE && x.kind === 'item' && x.label === ONLINE_CHEKI_LABEL) return `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span><button class="cbtn" id="todo-cheki-${esc(x.id)}"${act('openChekiDeliver', x.id)}${busyAttr()}>交付照片</button></div>`;
     return `<div class="row" id="todo-svc-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('sparkles', 18)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${lblHtml}</b><span class="cap soft">${sub}</span></span></div>`;
   }));
   // 離店未補做（2026-12-11 裁示第 2 項）：客人已買單離店、我還沒做完的服務（後端 overview.todos.unfinished）
@@ -6545,7 +6547,8 @@ function viewMsGuests() {
   if (!list.length) html += card(empty('user-round', U.maidGuestSearch ? '找不到符合的來賓' : '還沒有跟你互動過的來賓'));
   for (const [zk, zt] of GUEST_ZONES) {
     const rows = list.filter(g => g.zone === zk);
-    if (rows.length) html += card(stitle(zt, rows.length) + rows.map(guestRow).join(HR), `zone-${zk}`);
+    // 2026-12-11 修復（第二輪 R2-M1）：同一區的來賓列之間不放分隔線（原生端已經拿掉了，這裡比照）
+    if (rows.length) html += card(stitle(zt, rows.length) + rows.map(guestRow).join(''), `zone-${zk}`);
   }
   html += `<div class="cap soft">好感度是「這位來賓 × 你」獨立計算。來賓看不到分數。三區照互動自動分（特殊互動 ≥5 次＝優質、≥1 次＝中間、其餘＝基本拍立得），在來賓詳情可以手動移區，手動優先。分組和釘選也是你自己的整理方式，只有你看得到。</div>`;
   return { title: '我的來賓', html, cls: 'narrowcol' };
@@ -6625,8 +6628,42 @@ function viewMsMessages() {
   } else {
     html += card(stitle('付費訊息', msgs.length) + (msgs.length ? msgs.map(x => `<button class="row" style="width:100%;min-height:60px;text-align:left;align-items:flex-start" id="msg-${esc(x.id)}"${act('openMaidMsg', x.id)}><span style="color:var(--pink)">${icon('message-square-text', 22)}</span><span class="grow stack" style="gap:3px"><span class="row g8"><b><span class="gname"${act('openGuestInfo', x.memberID)}>${esc(guestName(x.memberID))}</span></b>${x.read ? '' : '<i class="unread-dot"></i>'}${liveG(x.memberID)?.muted ? '<span class="pill" style="background:var(--gray-pale);color:var(--ink-soft)">靜音中</span>' : ''}</span><span class="sub">${esc(x.text)}</span>${x.reply ? `<span class="cap soft">你回：${esc(x.reply)}</span>` : ''}${x.replyMedia ? `<span class="cap soft">（附${x.replyMedia.kind === 'audio' ? '語音' : '照片'}）</span>` : ''}</span>${x.media?.kind === 'image' ? `<img src="${esc(x.media.url)}" alt="訊息附圖" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none">` : ''}<span class="cap soft">${esc(timeText(x.at))}</span></button>`).join(HR) : empty('message-square-text', '還沒有訊息')));
     html += `<div class="cap soft">付費訊息可以不回。</div>`;
+    html += chekiDeliveryCardHTML();
   }
   return { title: '訊息與書信', html, cls: 'narrowcol' };
+}
+
+// ---------- 線上拍立得交付（2026-12-11 修復・終審 F-X3） ----------
+// 原本交付是「回覆客人的某一則訊息、附上照片」：客人沒傳過訊息就沒有東西可以回；同一則訊息交第二張，第一張會被換掉；
+// 而且鏡像回覆時沒有帶「這是拍立得交付」的欄位，所以用鏡像的女僕只能傳照片、核銷不了。
+// 現在交付是獨立的動作（後端 POST /link/maid/cheki-deliver）：女僕主動傳、一張拍立得一則訊息、交付成立就核銷這一張。
+// 入口兩個：待辦「互動」區的線上拍立得列、訊息頁下面的「線上拍立得」區。只有接後端才有（測試資料沒有線上拍立得）。
+const ONLINE_CHEKI_LABEL = '線上拍立得';
+/** 還沒交付的線上拍立得：總覽待辦裡 kind＝item、名稱是「線上拍立得」的列（一張一列，id 是道具編號） */
+const pendingChekis = () => (LIVE ? (LMx()?.todos?.services || []).filter(x => x.kind === 'item' && x.label === ONLINE_CHEKI_LABEL) : []);
+/** 已交付的線上拍立得（後端總覽的 chekiDeliveries，新的在前；舊後端沒有這個欄位就是空的） */
+const deliveredChekis = () => (LIVE ? (LMx()?.chekiDeliveries || []) : []);
+function chekiDeliveryCardHTML() {
+  const pend = pendingChekis(), done = deliveredChekis();
+  if (!pend.length && !done.length) return '';
+  const now = nowMs();
+  const pendRows = pend.map(x => `<div class="row" id="cheki-pending-${esc(x.id)}"><span style="color:var(--pink-deep)">${icon('camera', 20)}</span><span class="grow stack" style="gap:1px;text-align:left"><b>${esc(x.name || '')}</b><span class="cap soft">${esc(timeText(Date.parse(x.at) || now))} 購買・等你交付</span></span><button class="cbtn"${act('openChekiDeliver', x.id)}${busyAttr()}>交付照片</button></div>`);
+  const doneRows = done.map(x => `<div class="stack" id="cheki-done-${esc(x.chekiItemId)}" style="gap:4px"><div class="row"><b class="grow" style="text-align:left">已交付・${esc(x.name || '')}</b><span class="cap soft">${esc(timeText(Date.parse(x.at) || now))}</span></div>${x.text ? `<div class="sub soft">${esc(x.text)}</div>` : ''}${x.media?.kind === 'image' ? `<a href="${esc(x.media.url)}" target="_blank" rel="noopener"><img src="${esc(x.media.url)}" alt="交付的照片" style="max-width:160px;border-radius:12px"></a>` : ''}</div>`);
+  return card(stitle('線上拍立得', pend.length) + (pend.length ? '' : `<div class="sub soft">沒有等交付的線上拍立得</div>`) + [...pendRows, ...doneRows].join(HR), 'cheki-deliveries')
+    + `<div class="cap soft">交付不用等客人先傳訊息；一張線上拍立得傳一張照片，送出後這一張就核銷，不能換照片。</div>`;
+}
+function sheetChekiDeliver(sh) {
+  const x = pendingChekis().find(v => v.id === sh.id);
+  if (!x) return sheetFrame({ title: '交付線上拍立得', left: tb('返回', 'closeSheet'), cls: 'short', body: empty('circle-check', '這一張已經交付了') });
+  const attach = sh.attach || null, len = (sh.text || '').trim().length;
+  const canSend = !maidBusy() && !sh.attachBusy && !!attach && len <= 70;
+  const body = card(`<b>${esc(x.name || '')}</b><div class="cap soft">把拍好的照片傳給這位來賓。不用等客人先傳訊息；一張線上拍立得傳一張照片，送出後這一張就核銷，不能換照片。</div>`)
+    + card((attach ? `<div class="stack g8"><img src="${esc(attach.preview)}" alt="要交付的照片" id="cheki-preview" style="max-width:100%;max-height:320px;object-fit:contain;border-radius:12px"><div class="row"><button class="cbtn ghost"${act('chekiAttachClear')}${busyAttr()}>換一張</button></div></div>` : '')
+      + (sh.attachBusy ? '<div class="cap soft">照片上傳中…</div>' : '')
+      + (attach ? '' : `<div class="row g8 wrap"><label class="cbtn filebtn">${icon('camera', 16)}拍照<input type="file" accept="image/*" capture="user" data-photos="chekiPhoto"></label><label class="cbtn ghost filebtn">${icon('image', 16)}從相簿選<input type="file" accept="image/*" data-photos="chekiPhoto"></label></div>`)
+      + `<div class="field"><label for="f-sheet-text">附一句話（可不填，最多 70 字）</label>${inp('sheet.text', { ph: '想跟來賓說的話' })}</div><div class="mcomposer-count${len > 70 ? ' over' : ''}">${len}/70</div>`)
+    + `<button class="btn primary" id="cheki-send"${act('chekiDeliverAsk')}${canSend ? '' : ' disabled'}>${icon('send', 18, 2.4)}<span>${maidBusy() ? '交付中…' : '交付這張照片'}</span></button>`;
+  return sheetFrame({ title: '交付線上拍立得', left: tb('取消', 'closeSheet'), body, cls: 'short' });
 }
 
 /** M07 限動發布 */
@@ -6788,6 +6825,7 @@ function viewSheet() {
     case 'rankTable': return sheetRankTable();
     case 'maidLetter': return sheetMsLetter(sh);
     case 'maidMsg': return sheetMsMsg(sh);
+    case 'chekiDeliver': return sheetChekiDeliver(sh);
     case 'guestInfo': return sheetGuestInfo(sh);
     case 'addonConfirm': return sheetAddonConfirm(sh);
     case 'claimForm': return sheetClaimForm(sh);
@@ -6851,15 +6889,24 @@ function sheetSeat(sh) {
     body += `<div class="stack g8">${[['addOn', '加購', 'shopping-bag'], ['statement', '明細', 'file-text'], ...(ss.memberID ? [['guest', '客人資訊', 'user-round']] : []), ['extend', '續座', 'history'], ...(ss.memberID ? [] : [['bind', '綁定會員', 'user-plus']]), ...((ss.openFee ?? 0) >= 520 ? [['plan520', '520 套餐綁定女僕', 'users']] : []), ['checkout', '結帳', 'circle-check']].map(([k, t, ic]) => btn(t, k === 'checkout' ? 'seatAskCheckout' : k === 'bind' ? 'seatOpenBind' : 'seatStep', k, { kind: 'secondary', ic, cls: `seat-act-${k}`, style: '--b:var(--pink-deep)' })).join('')}</div>` + (LIVE ? '' : tools); // 接資料庫時不顯示測試工具
   } else if (sh.step === 'addOn') {
     // 跟 Coser 記帳畫面一樣：一位女僕一個資料夾，點開是色塊格子；點格子 +1，下方「已加購」清單用 －／＋ 調整
-    const folders = maidFolders();
-    body += folders.length ? `<div class="folders">${folders.map(f => maidFolder(f, ss, folders.length === 1, sh)).join('')}</div>` : card(`<div id="seat-items-pending">${empty('package', '還沒有可以加購的品項')}</div>`);
+    // 2026-12-11 修復（第二輪 R2-B7 的鏡像這一面）：後端現在會擋「幫不在班的女僕登記加購」（409）。
+    // 接後端時，資料夾只列現在在班的女僕（今天已報到、還沒下班——跟原生端加購畫面、核銷選人同一個判斷），
+    // 不會選了才被擋。沒接後端（測試資料）照舊列全部。
+    const allFolders = maidFolders();
+    const dutyIDs = LIVE ? new Set(onDutyMaidsForRedeem().map(m => m.id)) : null;
+    const folders = dutyIDs ? allFolders.filter(f => dutyIDs.has(f.maid.id)) : allFolders;
+    body += folders.length ? `<div class="folders">${folders.map(f => maidFolder(f, ss, folders.length === 1, sh)).join('')}</div>` : card(`<div id="seat-items-pending">${empty(allFolders.length ? 'user-round' : 'package', allFolders.length ? '目前沒有正在上班的女僕' : '還沒有可以加購的品項')}</div>`);
     // S03（2026-11-13）：點格子就直接加在這桌（沒有另外的送單），點錯用 － 減回來；接資料庫時顯示有沒有存好
     body += `<div class="cap soft" id="addon-hint">點品項會先跳確認（品項／數量／金額），確認後才加在這桌；已成立的加購請到「明細」看。</div>`;
     if (seatSyncNote(ss)) body += card(seatSyncNote(ss));
   } else if (sh.step === 'plan520') {
     // 520 套餐綁定女僕（2026-12-10 裁示第 2 項）：選一位，套餐三項服務的待辦與女僕份 200 歸她；2026-12-11 裁示第 9 項：綁定後不能改綁
     const maids = seatBoard().maids.filter(m => m.active !== false);
-    body += card(stitle('520 套餐綁定女僕') + (ss.plan520MaidID ? `<div class="cap soft">這桌已經綁定套餐女僕了，綁定後不能更改。</div>` + `<div class="row" style="width:100%;min-height:50px"><i class="dot" style="background:#${(maids.find(m => m.id === ss.plan520MaidID)?.colorHex) || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(ss.plan520MaidName || ss.plan520MaidID)}</b><span class="pill" style="background:var(--green-pale);color:var(--green-deep)">已綁定</span></div>` : `<div class="cap soft">選一位女僕，套餐的拍立得、畫盤、施魔法由她服務，待辦和業績都歸她。綁定後不能更改，請先跟客人確認好再綁。</div>` + (maids.length ? maids.map(m => `<button class="row" style="width:100%;min-height:50px" id="plan520-${esc(m.id)}"${act('seatPlan520Bind', m.id)}><i class="dot" style="background:#${m.colorHex || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(m.name)}</b>${icon('chevron-right', 16, 3)}</button>`).join('') : empty('user-round', '目前沒有女僕名冊'))));
+    // 2026-12-11 修復（終審 F-N2）：接後端時，這台不知道這一桌綁了沒有（綁定記在後端）。原本一律列出全部女僕，
+    // 已經綁定的座位要點下去才被後端擋。現在進這一頁會先向後端問（A.seatStep → loadSeatPlan520），已綁定就只顯示綁給誰。
+    const boundID = ss.plan520MaidID || (sh.plan520?.bound ? (sh.plan520.maidId || '?') : '');
+    const boundName = ss.plan520MaidName || (sh.plan520?.bound ? (sh.plan520.maidName || sh.plan520.maidId || '一位女僕') : '');
+    body += card(stitle('520 套餐綁定女僕') + (boundID ? `<div class="cap soft">這桌已經綁定套餐女僕了，綁定後不能更改。</div>` + `<div class="row" id="plan520-bound" style="width:100%;min-height:50px"><i class="dot" style="background:#${(maids.find(m => m.id === boundID)?.colorHex) || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(boundName || boundID)}</b><span class="pill" style="background:var(--green-pale);color:var(--green-deep)">已綁定</span></div>` : `<div class="cap soft">選一位女僕，套餐的拍立得、畫盤、施魔法由她服務，待辦和業績都歸她。綁定後不能更改，請先跟客人確認好再綁。</div>` + (maids.length ? maids.map(m => `<button class="row" style="width:100%;min-height:50px" id="plan520-${esc(m.id)}"${act('seatPlan520Bind', m.id)}><i class="dot" style="background:#${m.colorHex || 'CCCCCC'}"></i><b class="grow" style="text-align:left">${esc(m.name)}</b>${icon('chevron-right', 16, 3)}</button>`).join('') : empty('user-round', '目前沒有女僕名冊'))));
   } else if (sh.step === 'statement') {
     body += seatStatementHTML(sh, ss);
   } else if (sh.step === 'guest') {
@@ -6869,6 +6916,23 @@ function sheetSeat(sh) {
   }
   body += backBtn;
   return sheetFrame({ title: `座位 ${sh.id}`, left: back, right: inMenu ? '' : tb('關閉', 'closeSheet'), cls: 'short seat-sheet', body });
+}
+
+/** 這一桌是不是 520 套餐（跟選單要不要出現「520 套餐綁定女僕」同一個判斷） */
+const seatIs520 = ss => (ss?.openFee ?? 0) >= 520;
+/**
+ * 向後端問這一桌 520 套餐的綁定狀態（2026-12-11 修復・終審 F-X2、F-N2），結果放在 sh.plan520：
+ * { bound: true／false／null, maidId, maidName }。bound 是 null＝後端讀不到綁定資料；整個是 undefined＝還沒問到或問失敗。
+ * 只有接後端才問；fresh＝就算剛問過也重問一次（結帳前用）。
+ */
+async function loadSeatPlan520(sh, fresh = false) {
+  if (!LIVE?.token || !sh || sh.type !== 'seat') return;
+  const ss = seatSession(sh.id); if (!ss || !seatIs520(ss)) return;
+  if (sh.plan520Loading && !fresh) return;
+  sh.plan520Loading = true;
+  try { const d = await liveFetch(`/link/shop/seat-statement?seatRecordId=${encodeURIComponent(ss.id)}`); sh.plan520 = d?.plan520 || undefined; }
+  catch (e) { if (fresh) sh.plan520 = undefined; } // 結帳前問不到：不拿舊答案擋人，交給後端寫入時把關
+  finally { sh.plan520Loading = false; if (U.sheet === sh) render(); }
 }
 
 /** 座位的「會員」輸入欄（結帳、開桌共用）：輸入電話或會員編號，一支電話好幾位時列出來選；required 時標必填（綁定會員用） */
@@ -8324,30 +8388,38 @@ const A = {
       .catch(e => { sh.last = { ok: false, message: liveMessage(e) }; })
       .finally(() => { sh.busy = false; render(); });
   },
-  seatStep(step) { if (U.sheet?.type === 'seat') { U.sheet.step = step; U.sheet.pay = null; } },
+  seatStep(step) { if (U.sheet?.type === 'seat') { U.sheet.step = step; U.sheet.pay = null; if (step === 'plan520') loadSeatPlan520(U.sheet); } },
+  // 2026-12-11 修復（終審 F-N2）：綁定後不能更改，所以點女僕名字先跳確認，確定才綁（原本點一下就生效）
   seatPlan520Bind(maidID) {
     const sh = U.sheet; if (!sh || sh.type !== 'seat') return;
     const ss = seatSession(sh.id); if (!ss) return;
-    if (LIVE) {
-      liveFetch('/link/shop/plan520-bind', { seatRecordId: ss.id, maidId: maidID })
-        .then(() => { show('success', '已綁定套餐女僕'); sh.step = 'menu'; render(); })
-        .catch(e => { show('error', liveMessage(e)); });
-    } else {
-      ss.plan520MaidID = maidID;
-      const m = seatBoard().maids.find(x => x.id === maidID); ss.plan520MaidName = m ? m.name : maidID;
-      show('success', '已綁定套餐女僕'); sh.step = 'menu'; render();
-    }
+    const m = seatBoard().maids.find(x => x.id === maidID), name = m ? m.name : maidID;
+    ask(`要綁定給${name}嗎？`, `${sh.id} 的 520 套餐（拍立得、畫盤、施魔法）會由${name}服務，待辦和業績都歸她。綁定後不能更改。`, [{ label: '確定綁定', run: () => {
+      if (LIVE) {
+        liveFetch('/link/shop/plan520-bind', { seatRecordId: ss.id, maidId: maidID })
+          .then(() => { sh.plan520 = { bound: true, maidId: maidID, maidName: name }; show('success', '已綁定套餐女僕'); sh.step = 'menu'; render(); })
+          .catch(e => { show('error', liveMessage(e)); loadSeatPlan520(sh); }); // 被擋（例如別台先綁了）：重問一次狀態
+      } else {
+        ss.plan520MaidID = maidID; ss.plan520MaidName = name;
+        show('success', '已綁定套餐女僕'); sh.step = 'menu'; render();
+      }
+    } }], '取消');
   },
   seatExtend(m) { const id = U.sheet.id; if (perform(() => seatExtend(id, +m, U.user), `${id} 已續座 ${extLabel(+m)}（${money(SEAT_FEE_EXT[+m])}）`)) U.sheet.step = 'menu'; },
   seatAddItem(itemID) { perform(() => seatAddOn(U.sheet.id, itemID, U.user)); },
   seatRemoveItem(itemID) { perform(() => seatRemoveAddOn(U.sheet.id, itemID, U.user)); },
   seatMaidFolder(maidID, only) { const o = (U.sheet.openMaids ||= {}); o[maidID] = !(o[maidID] ?? only === '1'); },
   // 結帳防呆：先問一次，確定才開收款畫面（2026-11-03）
+  // 2026-12-11 修復（終審 F-X2，Yume 裁示：未綁定 520 不得結帳）：這一桌是 520 套餐、還沒綁定女僕時，
+  // 不開確認視窗，改提醒先去綁定。接後端時綁定記在後端，先向後端問（問不到就不在這裡擋，後端寫入時還會再擋一次）；
+  // 沒接後端（測試資料）看這台自己記的綁定。店家和女僕結帳都走這裡，兩邊一起擋。
   seatAskCheckout() {
     const sh = U.sheet, id = sh.id;
+    const askBindFirst = () => ask('這桌的 520 套餐還沒綁定女僕', `${id} 是 520 套餐，要先綁定一位女僕才能結帳。綁定之後，套餐的拍立得、畫盤、施魔法由她服務，待辦和業績都歸她。`, [{ label: '去綁定', run: () => { if (U.sheet === sh) { sh.step = 'plan520'; loadSeatPlan520(sh); } } }], '取消');
     const confirmPay = () => {
       const ss = seatSession(id);
       if (!ss) return; // 這一桌已經不在使用中（別處結帳了）：視窗會顯示空位，liveRefresh 也提示過了
+      if (seatIs520(ss) && !ss.plan520MaidID && (LIVE ? sh.plan520?.bound === false : true)) { askBindFirst(); return; }
       const fee = seatFee(ss), add = seatAddOnTotal(ss);
       ask('你確定要結帳嗎><', `${id}・座位費 ${money(fee)}${add ? `＋加購 ${money(add)}` : ''}＝合計 ${money(fee + add)}`, [{ label: '確定結帳', run: () => { U.sheet = { type: 'seatPay', id, payment: 'cash', cashGiven: '', debtor: '', carrier: '', member: seatSession(id)?.memberID || '', memberPick: null, finished: null }; } }], '取消');
     };
@@ -8357,7 +8429,10 @@ const A = {
     if (LIVE?.token) {
       if (sh.checking) return;
       sh.checking = true; show('info', '確認最新金額中…');
-      liveFreshen().catch(() => false).then(ok => {
+      liveFreshen().catch(() => false).then(async ok => {
+        // 520 套餐：再向後端問一次綁定狀態（問不到時 sh.plan520 留著舊值或空的，confirmPay 不會擋）
+        const cur = seatSession(id);
+        if (cur && seatIs520(cur)) await loadSeatPlan520(sh, true);
         sh.checking = false;
         if (U.sheet !== sh) return; // 等的時候視窗被關掉或換掉了
         if (!ok) show('info', '暫時拿不到後端最新的資料，下面的金額是這台目前的紀錄，請再跟客人核對一次。');
@@ -8986,13 +9061,29 @@ const LIVE_MAID_ACTIONS = {
   },
   maidInteractDone(id) { liveMaidCall('/link/maid/interact-done', { orderId: id }, '專屬互動已完成'); },
   maidBasicDone(id) { liveMaidCall('/link/maid/basic-done', { orderId: id }, '基礎互動已完成'); },
-  maidBasicCancel(id) { liveMaidCall('/link/shop/basic-cancel', { orderId: id }, '已取消登記', () => liveMaidLoad()); },
+  // 2026-12-11 修復（終審 F-N2）：取消後不能復原，先跳確認，確定才取消（原本點一下就生效）
+  maidBasicCancel(id) {
+    const x = (LMx()?.todos?.services || []).find(v => v.id === id);
+    ask('要取消這筆登記嗎？', `${x ? `${x.label}${x.qty > 1 ? ` ×${x.qty}` : ''}・${x.name || ''}${x.seat ? `・座位 ${x.seat}` : ''}。` : ''}取消後這筆不會算進結帳金額，也不能復原；客人想再點，要重新登記一次。`, [{ label: '取消登記', run: () => { liveMaidCall('/link/shop/basic-cancel', { orderId: id }, '已取消登記', () => liveMaidLoad()); } }], '先不要');
+  },
   maidUnfinishedDone(kind, id) { if (kind === 'basic') liveMaidCall('/link/maid/basic-done', { orderId: id }, '已補做完成'); else if (kind === 'interact') liveMaidCall('/link/maid/interact-done', { orderId: id }, '已補做完成'); else liveMaidCall('/link/maid/addon-done', { detailId: id }, '已補做完成'); },
   maidAddonDone(id) { liveMaidCall('/link/maid/addon-done', { detailId: id }, '加購已完成'); },
   maidLetterDone(id) { liveMaidCall('/link/maid/letter-reply', { letterId: id }, () => `已回信，蓋${stampText(msLetter(id)?.stamp ?? 0)}`, () => { U.sheet = null; }); },
   openMaidMsg(id) { U.sheet = { type: 'maidMsg', id, reply: '' }; if (!msMsg(id)?.read) liveMaidCall('/link/maid/messages-read', {}); },
   maidMsgReply(id) { const sh = U.sheet; const body = { messageId: id, text: sh?.reply || '' }; if (sh?.attach?.mediaId) body.mediaId = sh.attach.mediaId; liveMaidCall('/link/maid/message-reply', body, '已送出回覆', () => { U.sheet = null; }); },
   maidMsgAttachClear() { const sh = U.sheet; if (sh?.attach) { if (String(sh.attach.preview || '').startsWith('blob:')) URL.revokeObjectURL(sh.attach.preview); sh.attach = null; } },
+  // 線上拍立得交付（2026-12-11 修復・終審 F-X3）
+  openChekiDeliver(itemId) { if (!LIVE) return; U.sheet = { type: 'chekiDeliver', id: itemId, text: '', attach: null, attachBusy: false }; },
+  chekiAttachClear() { const sh = U.sheet; if (sh?.type === 'chekiDeliver') sh.attach = null; },
+  chekiDeliverAsk() {
+    const sh = U.sheet; if (sh?.type !== 'chekiDeliver' || !sh.attach?.mediaId || LIVE.maidBusy) return;
+    const text = (sh.text || '').trim(); if (text.length > 70) return;
+    const x = pendingChekis().find(v => v.id === sh.id), name = x?.name || '這位來賓';
+    ask('要交付這張照片嗎？', `送出後${name}會馬上收到，這一張線上拍立得就核銷了，不能換照片。`, [{ label: '交付', run: () => {
+      const body = { chekiItemId: sh.id, mediaId: sh.attach.mediaId }; if (text) body.text = text;
+      liveMaidCall('/link/maid/cheki-deliver', body, `已交付給${name}`, () => { if (U.sheet === sh) U.sheet = null; });
+    } }], '取消');
+  },
   maidMsgRecStart() { startMsgRecording(); },
   maidMsgRecStop() { stopMsgRecording(); },
   maidMsgMute(id) { const x = msMsg(id); if (!x) return; const cur = liveG(x.memberID)?.muted === true; liveMaidCall('/link/maid/conversation-mute', { memberCode: x.memberID, muted: !cur }, cur ? '已取消靜音' : '已靜音這個對話', () => { const g = (LMx()?.guests || []).find(g => g.memberCode === x.memberID); if (g) g.muted = !cur; }); },
@@ -9279,6 +9370,13 @@ document.addEventListener('change', async e => {
       catch (err) { show('failure', liveMessage(err)); }
       sh.attachBusy = false;
     }
+  } else if (target === 'chekiPhoto' && U.sheet?.type === 'chekiDeliver') {
+    // 線上拍立得交付的照片（2026-12-11 修復・終審 F-X3）：跟回覆附圖走同一支上傳，拿到編號後交付時帶上
+    const sh = U.sheet;
+    sh.attachBusy = true; render();
+    try { const up = await liveFetch('/link/maid/message-media', { dataUrl: srcs[0] }); if (U.sheet === sh) sh.attach = { mediaId: up.mediaId, preview: srcs[0] }; }
+    catch (err) { show('failure', liveMessage(err)); }
+    sh.attachBusy = false;
   } else if (target === 'maidPhoto' && U.sheet?.type === 'maidForm') {
     const sh = U.sheet, f = sh.form;
     if (!LIVE) f.photo = srcs[0];
@@ -9386,7 +9484,7 @@ function shopTodosPanelHTML() {
     }
     // 未綁定 520 座位（2026-12-11 Yume 裁示・做法 B）：520 套餐還沒綁定女僕，三項套餐服務不能完成（後端 shop/todos 的 unbound520）；點該桌去座位面板綁定，綁好自動出列
     if (d.unbound520?.length) {
-      inner += `<div class="row g8" style="margin-top:12px"><b class="grow">未綁定 520 座位</b><span class="cap soft">${d.unbound520.length} 桌</span></div><div class="cap soft">520 套餐還沒綁定女僕，三項套餐服務不能完成；點座位去綁定一位女僕。</div>`;
+      inner += `<div class="row g8" style="margin-top:12px"><b class="grow">未綁定 520 座位</b><span class="cap soft">${d.unbound520.length} 桌</span></div><div class="cap soft">520 套餐還沒綁定女僕，三項套餐服務不能完成，也不能結帳；點座位去綁定一位女僕。</div>`;
       inner += d.unbound520.map(u => `<div class="row todo-row"${u.seat ? act('tapSeat', u.seat) : ''}><span class="grow stack" style="gap:1px;text-align:left;min-width:0"><span class="row g8" style="flex-wrap:wrap">${u.seat ? `<span class="seat-badge">${esc(u.seat)}</span>` : ''}<b>520 套餐・未綁定</b></span><span class="cap soft">${esc(u.name || '')}・${esc(timeText(Date.parse(u.at) || nowMs()))} 入座</span></span></div>`).join('');
     }
     if (!d.groups.length && !d.unbound520?.length) inner += empty('circle-check', '目前沒有待辦');
@@ -9631,7 +9729,11 @@ async function claimReviewPost(id, body, okMsg) {
 Object.assign(A, {
   shopTodosRetry() { loadShopTodos(); },
   shopTodoDone(kind, id) { if (kind === 'addon') shopTodoPost('/link/shop/addon-done', { detailId: id }); else shopTodoPost(kind === 'basic' ? '/link/shop/basic-done' : '/link/shop/interact-done', { orderId: id }); },
-  shopTodoCancelBasic(id) { shopTodoPost('/link/shop/basic-cancel', { orderId: id }, '已取消登記'); },
+  // 2026-12-11 修復（終審 F-N2）：取消後不能復原，先跳確認，確定才取消（原本點一下就生效）
+  shopTodoCancelBasic(id) {
+    const x = (SHOP_TODOS.data?.groups || []).flatMap(g => g.services).find(v => v.id === id);
+    ask('要取消這筆登記嗎？', `${x ? `${x.seat ? `${x.seat}・` : ''}${x.label}${x.qty > 1 ? ` ×${x.qty}` : ''}・${x.name || ''}。` : ''}取消後這筆不會算進結帳金額，也不能復原；客人想再點，要重新登記一次。`, [{ label: '取消登記', run: () => { shopTodoPost('/link/shop/basic-cancel', { orderId: id }, '已取消登記'); } }], '先不要');
+  },
   shopTodoUnfinishedDone(kind, id) { if (kind === 'basic') shopTodoPost('/link/shop/basic-done', { orderId: id }); else if (kind === 'interact') shopTodoPost('/link/shop/interact-done', { orderId: id }); else shopTodoPost('/link/shop/addon-done', { detailId: id }); },
   shopTodoRedeem(itemId, maidId) { U.sheet = null; U.redeem ||= { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null }; doRedeemItem(itemId, maidId); setTimeout(() => loadShopTodos(), 1500); },
   shopTodoRedeemPick(itemId) { U.sheet = { type: 'todoRedeemPick', itemId }; },
