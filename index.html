@@ -3101,7 +3101,7 @@ const fromNotion = {
     reason: r['原因'] || '', coserID: r['CoserID'] || '', byAccount: r['操作帳號'] || '' })
 };
 // 店鋪會員（2026-11-10）：Coser 帳號從後端只拿到會員編號，其他欄位是空的
-fromNotion.shopMember = r => ({ id: normalizeMemberNo(r['會員編號']), name: r['稱呼'] || '', birthday: r['生日'] || null, phone: r['電話'] || null,
+fromNotion.shopMember = r => ({ id: memberCodeFromDb(r['會員編號']), name: r['稱呼'] || '', birthday: r['生日'] || null, phone: r['電話'] || null,
   registeredAt: parseTime(r['登記時間'] ?? null), registeredBy: r['登記帳號'] || null, note: trimOrNull(r['備註']) });
 /** 店鋪會員 → Notion「店鋪會員」（照 ShopMembers.swift 的 exportShopMembers） */
 const shopMembersToNotion = () => shopMembers().slice().sort((a, b) => (a.registeredAt ?? 0) - (b.registeredAt ?? 0) || cmp(a.id, b.id))
@@ -3174,7 +3174,7 @@ function shopFromNotion(T) {
       // 自助買單（2b）的收款方式（儲值餘額／Apple Pay／Google Pay）對不到 PAY：原文留 paidVia，寫回不洗掉（2026-12-04）
       paidVia: payKey(r['收款方式']) ? null : trimOrNull(r['收款方式']), debtor: trimOrNull(r['賒帳客人']),
       overtimeSeconds: r['超時秒數'] ?? 0, closedBy: r['結帳帳號'] || null, departedAt: parseTime(r['離店時間']), settledAt: parseTime(r['已收時間']), settledPayment: payKey(r['收回方式']), settledBy: r['登記已收帳號'] || null,
-      memberID: normalizeMemberNo(r['會員編號']) || null, carrier: trimOrNull(r['載具']) });
+      memberID: memberCodeFromDb(r['會員編號']) || null, carrier: trimOrNull(r['載具']) });
   }
   history.sort((a, b) => a.closedAt - b.closedAt);
   // 待離店磚重建（2026-12-04，2b 銜接修復）：客人 App 自助買單後店員端 reload，照今天的結帳紀錄補回磚（規則同原生 SeatBoard.rebuildLeaving）
@@ -3765,6 +3765,12 @@ function normalizeMemberNo(s) { return String(s ?? '').replace(/\D/g, ''); }
 function normalizeMemberInput(raw) {
   const t = String(raw ?? '').trim().toUpperCase();
   return /^L\d*$/.test(t) ? t : t.replace(/\D/g, '');
+}
+/** 資料庫存的會員編號讀進來（2026-12-12 最終審查）：L＋7 碼（LINE 註冊會員）原樣保留，其他照舊只留數字。
+ *  原本「店鋪會員」與「座位紀錄」讀進來一律削成數字：L0000001 變 0000001，座位會員欄打 L 碼永遠對不到這位會員 */
+function memberCodeFromDb(raw) {
+  const t = String(raw ?? '').trim().toUpperCase();
+  return /^L\d{7}$/.test(t) ? t : normalizeMemberNo(t);
 }
 /** 0301 089 1 */
 const memberNoText = id => id && /^L\d{7}$/.test(id) ? id : id && id.length === 8 ? `${id.slice(0, 4)} ${id.slice(4, 7)} ${id.slice(7)}` : (id || '');
