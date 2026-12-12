@@ -6557,7 +6557,7 @@ function viewMsSchedule() {
     const list = myShifts(m.id).filter(x => x.day >= t && ['已排班', '已確認出勤', '已報到', '請假'].includes(x.status)).slice(0, 8);
     const actions = x => {
       const st = shiftStart(x.day, x.period), en = shiftEnd(x.day, x.period), b = [];
-      if (x.status === '已排班' && now < en) b.push(`<button class="cbtn green" id="shift-confirm-${esc(x.id)}"${act('shiftConfirmAsk', x.id, '確定出席')}>確定出席</button>`);
+      if (x.status === '已排班' && now < en) b.push(`<button class="cbtn green" id="shift-confirm-${esc(x.id)}"${act('shiftConfirmAsk', x.id, '確認出勤')}>確認出勤</button>`);
       /* 打卡（報到／下班）不在個人帳號做（2026-12-09 Yume 定案）：一律在店家 iPad 座位表點名＋輸生日；後端也擋。這裡只顯示狀態 */
       return b.length ? `<div class="row g8 wrap" style="justify-content:flex-end">${b.join('')}</div>` : '';
     };
