@@ -4732,7 +4732,6 @@ function viewLiveLogin() {
   return `<main class="page" style="max-width:560px;padding-top:calc(28px + env(safe-area-inset-top,0px))">
     <div style="text-align:center;display:flex;flex-direction:column;gap:6px"><div style="font-size:40px;font-weight:900;color:var(--pink);line-height:1.1">Yumeverse</div><div class="t-title">夢次元APP</div></div>
     ${pending ? `<div class="live-bar live-warn" id="login-pending">${icon('triangle-alert', 16, 2.4)}<span class="grow">這台還有 ${pending} 筆沒上傳到 Notion，用記帳的那個帳號登入就會自動補送。</span></div>` : ''}
-    ${IN_APP ? '' : `<div class="cap soft" id="live-backend" style="text-align:center">後端：${esc(liveApiHostText(LIVE.api))}${LIVE.notionLabel ? `（${esc(LIVE.notionLabel)}）` : ''}</div>`}
     ${liveApiNoteHTML()}
     ${liveQuickCard()}
     ${card(`<b style="font-size:17px">${IN_APP ? '輸入帳號密碼' : '登入'}</b>
@@ -7812,7 +7811,7 @@ const LIVE = (() => {
     if (api) { lsSet(LIVE_KEY.api, api); note = null; }
   }
   if (note) lsSet(LIVE_API_NOTE_KEY, note);
-  return api ? { api, gen: 0, token: null, outbox: [], rejected: [], sending: false, lastError: null, notionLabel: '', refreshedAt: null, serverSync: null, refreshing: false, stale: false, mustChange: false } : null;
+  return api ? { api, gen: 0, token: null, outbox: [], rejected: [], sending: false, lastError: null, refreshedAt: null, serverSync: null, refreshing: false, stale: false, mustChange: false } : null;
 })();
 /** 登入頁要顯示的後端說明（網址被擋、後端沒換…）：存在這台瀏覽器，外框頁擋下的也能在裡面的 App 畫面看到；登入成功就清掉 */
 let LIVE_API_NOTE = lsGet(LIVE_API_NOTE_KEY);
@@ -8040,7 +8039,7 @@ function liveBoot() {
     liveFetch('/auth/me').then(r => { if (r && typeof r.mustChange === 'boolean' && r.mustChange !== LIVE.mustChange) { LIVE.mustChange = r.mustChange; if (!r.mustChange) { liveFlush(); liveRefresh(false); } render(); } }).catch(() => {});
     if (!LIVE.mustChange) liveFlush().then(() => liveRefresh(false));
   } else liveApply({});
-  liveFetch('/').then(r => { LIVE.notionLabel = r?.notion || ''; render(); }).catch(() => {});
+  // 2026-12-12：登入頁不再顯示後端／Notion 組別標籤（Yume 裁示），原本只為該標籤抓後端組別的請求已一併移除
   setInterval(liveFlush, 15000);
   setInterval(liveStatus, 60000);
   // 每 5 分鐘自動拿最新的價格、商品（有開著的視窗就不換，等下次）
