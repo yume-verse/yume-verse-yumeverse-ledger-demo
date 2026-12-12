@@ -531,6 +531,9 @@ body.host{background:#E9DFD0}
   .claim-thumb{position:relative;display:inline-block}
   .claim-thumb img{width:64px;height:64px;object-fit:cover;border-radius:10px;display:block}
   .claim-del{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--danger);color:#fff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  #ledger-ota{width:min(420px,calc(100% - 40px));border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--ink);padding:24px;box-shadow:0 12px 38px var(--shadow);overflow-wrap:anywhere}
+  #ledger-ota::backdrop{background:var(--scrim)}
+  #ledger-ota progress{width:100%;accent-color:var(--pink)}
 </style>
 </head>
 <body>
@@ -7826,7 +7829,15 @@ function liveMessage(e) {
   if (e && e.status) return e.message;
   return '連不上後端，請檢查網路。';
 }
-async function liveFetch(path, body) {
+// 只在 OTA 啟用時追蹤未完成的寫入，原請求仍立即送出。
+let ledgerPendingWrites = 0;
+function liveFetch(path, body) {
+  const request = sendLiveRequest(path, body);
+  if (!LEDGER_OTA_ENABLED || !IN_APP || !body) return request;
+  ledgerPendingWrites++;
+  return request.finally(() => { ledgerPendingWrites--; });
+}
+async function sendLiveRequest(path, body) {
   const headers = { 'Content-Type': 'application/json' };
   if (LIVE.token) headers.Authorization = 'Bearer ' + LIVE.token;
   const res = await fetch(LIVE.api + path, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
@@ -9965,6 +9976,226 @@ Object.assign(A, {
 });
 liveWrapActions(); // 2026-12-10 修復：上面這一批動作是在第一次包裝之後才加進 A 的（含加購確認 seatAddConfirm），補包一次，寫入才會送到後端
 
+// 記帳端 OTA。只在新的原生包正式開通時改這一個開關，勿由網址或 localStorage 開啟。
+const LEDGER_OTA_ENABLED = false;
+const LEDGER_OTA_FEED = 'https://sci-maid.moe/ota/ledger/updates.json';
+
+async function ledgerOtaReady() {
+  try {
+    const cap = window.Capacitor;
+    if (!['android', 'ios'].includes(cap?.getPlatform?.()) || !APP.firstElementChild) return;
+    const updater = cap.Plugins?.CapacitorUpdater;
+    if (typeof updater?.notifyAppReady !== 'function') return;
+
+    // 原生本機確認與連線開關分離。只在 POS 初始化及首次 render 成功後送出，不等業務 API。
+    // 不從 async 函式回傳 updater 本身，避免 Capacitor Proxy 被當成 thenable。
+    const gen = window.__CAPGO_READY_GEN;
+    await updater.notifyAppReady(Number.isInteger(gen) ? { loadGeneration: gen } : {});
+    if (!LEDGER_OTA_ENABLED || !LEDGER_OTA_FEED) return;
+    const feed = new URL(LEDGER_OTA_FEED);
+    if (feed.protocol !== 'https:' || feed.username || feed.password || feed.search || feed.hash ||
+        feed.pathname !== '/ota/ledger/updates.json') return;
+    installLedgerOtaGate(updater, feed);
+  } catch { /* 舊殼、缺外掛或設定錯誤均不阻擋收銀。 */ }
+}
+
+function installLedgerOtaGate(updater, feed) {
+  const CALL_MS = 15_000, STALL_MS = (120 + 30) * 1000, DEDUPE_MS = 30_000;
+  const failedKey = 'yv-ledger-ota-failed';
+  let failedVersion = lsGet(failedKey);
+  let lastCheck = -Infinity, checking = false, currentRun = null;
+  let lastInput = -Infinity, paused = false;
+  const touch = () => { lastInput = Date.now(); };
+  for (const event of ['pointerdown', 'pointerup', 'keydown', 'input']) APP.addEventListener(event, touch, true);
+
+  // 換桌等直接 POST 在拖曳結束後仍可能進行中。只允許空閒的頂層畫面。
+  function idle(allowRefresh = false) {
+    return !paused && !document.hidden && !composing && !seatDrag && !ledgerPendingWrites &&
+      !U.sheet && !U.confirm && !U.toast && !U.stack.length && !U.cart.length &&
+      !U.cartMember && !U.cartMemberPick && !U.cartDebtor && !U.maidStoryDraft &&
+      !U.login.busy && !U.login.forgot && !U.login.password && !U.redeem?.busy && !U.redeem?.scanning && !U.redeem?.redeemingID &&
+      !LIVE?.sending && (allowRefresh || !LIVE?.refreshing) && !LIVE?.outbox.length && !LIVE?.mustChange &&
+      !LIVE?.maidBusy && !MAID_PENDING_DONE.size && !SHOP_TODOS.busy &&
+      (!U.user || ['home', 'more', 'seats', 'mHome'].includes(U.section)) &&
+      !document.activeElement?.matches('input, textarea, select, [contenteditable]') &&
+      Date.now() - lastInput >= 5000;
+  }
+
+  function deadline(promise) {
+    let timer;
+    const expiry = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), CALL_MS); });
+    return Promise.race([promise, expiry]).finally(() => clearTimeout(timer));
+  }
+
+  // 外殼可用 1.2，發佈一律使用三段數字。拒絕同版、降版和無法比較的版號。
+  function newer(version, base) {
+    const valid = v => typeof v === 'string' && /^(0|[1-9]\d{0,8})(\.(0|[1-9]\d{0,8})){1,2}$/.test(v);
+    if (!valid(version) || version.split('.').length !== 3 || !valid(base)) return false;
+    const a = version.split('.').map(Number), b = base.split('.').map(Number);
+    const i = a.findIndex((n, i) => n !== (b[i] ?? 0));
+    return i !== -1 && a[i] > (b[i] ?? 0);
+  }
+
+  async function check() {
+    if (checking || currentRun || paused || document.hidden || navigator.onLine === false ||
+        Date.now() - lastCheck < DEDUPE_MS) return;
+    checking = true;
+    lastCheck = Date.now();
+    try {
+      const failed = (await deadline(updater.getFailedUpdate()))?.bundle?.version;
+      if (failed) { failedVersion = failed; lsSet(failedKey, failed); }
+      // 原生預設三個 URL 全空。只在開關打開後指定本次使用的 feed，不跨啟動保存。
+      if (paused || document.hidden) return;
+      await deadline(updater.setUpdateUrl({ url: feed.href }));
+      if (paused || document.hidden) return;
+      const [latest, cur] = await Promise.all([deadline(updater.getLatest()), deadline(updater.current())]);
+      const base = cur?.bundle?.version === 'builtin' ? cur.native : cur?.bundle?.version;
+      if (!latest || latest.kind || latest.error || latest.manifest || latest.sessionKey ||
+          !newer(latest.version, base) || latest.version === failedVersion ||
+          typeof latest.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(latest.checksum) ||
+          latest.url !== new URL('ledger-' + latest.version + '.zip', feed).href) return;
+      // 開機時的業務同步可能比 feed 慢。僅等這次背景讀取，店員一操作就放棄這次提示。
+      const inputAtCheck = lastInput;
+      for (let i = 0; i < 20 && LIVE?.refreshing; i++) {
+        if (!idle(true) || inputAtCheck !== lastInput) return;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      if (idle() && inputAtCheck === lastInput) offer(latest);
+    } catch { /* 離線、無更新、逾時或格式有誤時維持現版。 */ }
+    finally { checking = false; }
+  }
+
+  function offer(latest) {
+    const dialog = document.createElement('dialog');
+    if (typeof dialog.showModal !== 'function') return;
+    dialog.id = 'ledger-ota';
+    dialog.setAttribute('aria-labelledby', 'ledger-ota-title');
+    dialog.innerHTML = `
+      <div class="stack" style="gap:16px">
+        <div class="cap bold" style="color:var(--pink-deep)">夢次元記帳 · v${latest.version}</div>
+        <h2 id="ledger-ota-title">有新版本可以更新</h2>
+        <div class="soft" role="status">更新完成會重新載入畫面。現在方便更新嗎？</div>
+        <progress aria-label="下載進度" max="100" value="0" hidden></progress>
+        <button type="button" class="btn secondary" autofocus>稍後</button>
+        <button type="button" class="btn primary">現在更新</button>
+      </div>`;
+    const title = dialog.querySelector('h2'), message = dialog.querySelector('[role=status]');
+    const progress = dialog.querySelector('progress');
+    const [later, install] = dialog.querySelectorAll('button');
+    if (typeof latest.comment === 'string' && latest.comment.trim()) {
+      message.textContent = latest.comment.slice(0, 240) + '　' + message.textContent;
+    }
+    // 獨立於 POS 的 morphdom 根節點。原生 dialog 使底下的櫃檯控制項暫時不能操作。
+    document.body.append(dialog);
+    try { dialog.showModal(); } catch { dialog.remove(); return; }
+    const run = currentRun = { applying: false, cancel: null, close };
+    function close() {
+      if (currentRun !== run || run.applying) return;
+      currentRun = null;
+      run.cancel?.();
+      dialog.close();
+      dialog.remove();
+    }
+    dialog.oncancel = e => { e.preventDefault(); close(); };
+    later.onclick = close;
+    install.onclick = async () => {
+      if (currentRun !== run || install.disabled) return;
+      if (!idle()) return close();
+      install.disabled = true;
+      install.style.display = 'none';
+      title.textContent = '正在下載更新';
+      message.textContent = '等待下載進度…';
+      progress.hidden = false;
+      progress.value = 0;
+      later.textContent = '稍後再更新';
+      let listener, timer, armStall, active = true;
+      const remove = handle => {
+        try { Promise.resolve(handle?.remove()).catch(() => {}); } catch { /* 原生橋已關閉 */ }
+      };
+      try {
+        const subscription = Promise.resolve(updater.addListener('download', event => {
+          if (!active || currentRun !== run || run.applying || event?.bundle?.version !== latest.version ||
+              !Number.isFinite(event.percent)) return;
+          const value = Math.min(100, Math.floor(event.percent));
+          if (value <= progress.value) return;
+          progress.value = value;
+          message.textContent = '已下載 ' + value + '%';
+          armStall?.();
+        }));
+        // 若註冊逾時，稍晚才傳回的監聽器也要清掉。
+        subscription.then(handle => { if (!active) remove(handle); }, () => {});
+        listener = await deadline(subscription);
+        if (currentRun !== run || !idle()) return close();
+        const { url, version, checksum } = latest;
+        const bundle = await new Promise((resolve, reject) => {
+          run.cancel = () => reject(new Error('deferred'));
+          armStall = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => reject(new Error('stalled')), STALL_MS);
+          };
+          armStall();
+          Promise.resolve(updater.download({ url, version, checksum })).then(resolve, reject);
+        });
+        clearTimeout(timer);
+        if (currentRun !== run || !idle()) return close();
+        if (typeof bundle?.id !== 'string' || !bundle.id || bundle.id === 'builtin' || bundle.version !== version || bundle.checksum !== checksum)
+          throw new Error('bundle mismatch');
+        progress.value = 100;
+        run.applying = true;
+        later.style.display = 'none';
+        title.textContent = '正在套用更新';
+        message.textContent = '下載完成，畫面即將重新載入。';
+        // 8.54.3 Android / iOS 的 set() 內建 reload 和 ready 逾時回退。勿用 next() 在背景換版。
+        await deadline(updater.set({ id: bundle.id }));
+        run.applying = false;
+        close();
+      } catch {
+        if (currentRun !== run) return;
+        const applying = run.applying;
+        run.applying = false;
+        if (!idle()) return close();
+        title.textContent = '更新未完成';
+        message.textContent = applying ? '無法確認是否已切換版本，請重新開啟記帳端確認。' : '這次未套用更新。可以重試，或繼續使用目前版本。';
+        progress.hidden = true;
+        later.style.display = '';
+        later.textContent = '關閉';
+        if (!applying) {
+          install.disabled = false;
+          install.style.display = '';
+          install.textContent = '重試';
+          later.textContent = '繼續使用目前版本';
+        }
+      } finally {
+        active = false;
+        clearTimeout(timer);
+        run.cancel = null;
+        remove(listener);
+      }
+    };
+  }
+
+  // 同一次前景轉換可能收到多個事件，check 共用去重窗。背景即撤回未送出的套用授權。
+  function state(active) {
+    paused = !active;
+    if (paused) currentRun?.close();
+    else void check();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) currentRun?.close();
+    else void check();
+  });
+  window.addEventListener('pagehide', () => currentRun?.close());
+  const app = window.Capacitor.Plugins.App;
+  function listen(name, callback) {
+    try { Promise.resolve(app?.addListener(name, callback)).catch(() => {}); }
+    catch { /* 缺原生事件時仍有 visibilitychange。 */ }
+  }
+  listen('appStateChange', e => state(e.isActive));
+  listen('pause', () => state(false));
+  listen('resume', () => state(true));
+  void check();
+}
+
 if (HOST_MODE) bootHost();
 else {
 if (LIVE) liveBoot();
@@ -9980,7 +10211,10 @@ if (IN_FRAME) {
   });
   window.parent.postMessage({ type: 'yv-hello' }, '*');
   setTimeout(start, 400);
-} else render();
+} else {
+  render();
+  if (IN_APP) requestAnimationFrame(() => requestAnimationFrame(() => { void ledgerOtaReady(); }));
+}
 
 // 意見回饋：有共用資料庫時才出現
 (async () => {
