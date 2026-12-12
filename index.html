@@ -4116,6 +4116,7 @@ const checkMaidManager = u => { if (u?.role !== 'maidManager') fail('只有女�
 const scDay = r => dayKey(new Date(r.closedAt));
 const scItems = r => r.addOns.reduce((n, a) => n + a.quantity, 0);
 const scOutstanding = r => r.payment === 'credit' && !r.settledAt;
+const scPaymentLabel = r => r.paidVia || PAY[r.payment]?.label || (r.total === 0 ? '不用收錢' : UNRECORDED.label);
 const shopCheckoutsOn = day => seatBoard().history.filter(r => scDay(r) === day).sort((a, b) => b.closedAt - a.closedAt);
 const shopOutstanding = () => seatBoard().history.filter(scOutstanding).sort((a, b) => a.closedAt - b.closedAt);
 function shopSummary(day) {
@@ -5502,7 +5503,7 @@ function viewShopMemberDetail(id) {
     ${info('稱呼', m.name || '（沒有）')}${info('生日', birthdayText(m.birthday))}${info('電話', m.phone || '')}${info('登記', m.registeredAt ? `${dayText(dayKey(new Date(m.registeredAt)))}・${m.registeredBy || ''}` : '')}
     ${info('店內累積消費', money(shopMemberSpend(id)))}${info('來店次數', `${v.length} 次`)}${m.note ? info('備註', m.note) : ''}
     ${btn('編輯資料', 'openShopMember', m.id, { kind: 'secondary', ic: 'pencil' })}`);
-  const rows = v.length ? v.map(r => `<div class="row" style="padding:8px 0"><div class="grow"><div class="bold sub">${esc(dayText(scDay(r)))} ${esc(clockText(r.closedAt))}・座位 ${esc(r.seatID)}</div><div class="cap soft">${r.payment ? esc(PAY[r.payment].label) : '不用收錢'}${r.payment === 'credit' ? (r.settledAt ? '・已收' : '・待收') : ''}</div></div><b class="num">${money(r.total)}</b></div>`).join(HR) : empty('inbox', '還沒有店內消費紀錄');
+  const rows = v.length ? v.map(r => `<div class="row" style="padding:8px 0"><div class="grow"><div class="bold sub">${esc(dayText(scDay(r)))} ${esc(clockText(r.closedAt))}・座位 ${esc(r.seatID)}</div><div class="cap soft">${esc(scPaymentLabel(r))}${r.payment === 'credit' ? (r.settledAt ? '・已收' : '・待收') : ''}</div></div><b class="num">${money(r.total)}</b></div>`).join(HR) : empty('inbox', '還沒有店內消費紀錄');
   return { title: '會員', cls: 'narrowcol', html: head + card(stitle('店內消費紀錄', v.length) + rows) };
 }
 function sheetShopMember(sh) {
@@ -5683,7 +5684,7 @@ document.addEventListener('pointercancel', () => seatDragFinish(false, 0, 0));
 document.addEventListener('click', e => { if (Date.now() - seatDragMovedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 // ================= 女僕管理帳號：營業額、收銀對帳、女僕名冊（2026-11-05） =================
-const scPayText = r => !r.payment ? '不用收錢' : r.payment === 'credit' ? (r.settledPayment ? `賒帳（已收：${PAY[r.settledPayment].label}）` : '賒帳（未收）') : PAY[r.payment].label;
+const scPayText = r => r.payment === 'credit' ? (r.settledPayment ? `賒帳（已收：${PAY[r.settledPayment].label}）` : '賒帳（未收）') : scPaymentLabel(r);
 const scItemsText = r => [...(r.seatFee ? [`座位費 ${money(r.seatFee)}`] : []), ...r.addOns.map(a => `${a.maidName}・${a.name}${a.quantity > 1 ? ` ×${a.quantity}` : ''}`)].join('、') || '沒有加購';
 const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${clockText(r.closedAt)}・${esc(scPayText(r))}${r.debtor ? `・${esc(r.debtor)}` : ''}</span></div><b class="num">${money(r.total)}</b></div>`;
 function viewMaidHome() {
