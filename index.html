@@ -7004,7 +7004,8 @@ function seatMemberField(sh, pickAction, required = false) {
 // 電話／會員編號打字欄保留作無 App 客人的備援（接後端時以 memberCode 送出）；會員 QR 的掃描入口只留在綁定會員視窗。
 function sheetSeatOpen(sh) {
   if (seatSession(sh.id)) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short', body: empty('armchair', `${sh.id} 已經有人入座`) });
-  const bad = !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
+  // 2026-12-13 Yume 核准放寬：核銷碼欄有值時以核銷碼為準，不受會員欄查詢狀態阻擋（會員欄殘字忽略）；核銷碼為空才照舊把關備援打字路徑。
+  const bad = !(sh.redeemCode || '').trim() && !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
   const plan = SEAT_PLANS.find(p => p.id === String(sh.plan || '200')) || SEAT_PLANS[0];
   const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}" style="--fg:var(--pink-deep)"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
   const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}${info('續座', `90 分鐘 ${money(SEAT_FEE_EXT[90])}`)}`)
