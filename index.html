@@ -241,6 +241,11 @@ textarea.input{padding:12px 14px;min-height:84px;resize:vertical}
 .row:has(>.seat-redeem-open){flex-wrap:wrap}
 .row:has(>.seat-redeem-open) .stitle>span:first-child{white-space:nowrap}
 @media (max-width:460px){.row:has(>.seat-redeem-open) #seat-summary{order:3;flex-basis:100%}}
+.seat-item-redeem-open{width:auto;flex:none}
+.row:has(>.seat-item-redeem-open){flex-wrap:wrap}
+.row:has(>.seat-item-redeem-open) .stitle>span:first-child{white-space:nowrap}
+.row:has(>.seat-item-redeem-open) #seat-summary{white-space:nowrap}
+@media (max-width:460px){.row:has(>.seat-item-redeem-open) #seat-summary{order:3;flex-basis:100%}}
 .redeem-item-btn{width:auto;flex:none}
 @media (min-width:768px){.sheet.seat-sheet{max-width:420px}}
 .sc-seat{width:44px;height:44px;border-radius:12px;background:var(--pink-pale);color:var(--pink-deep);font-weight:900;display:grid;place-items:center;flex:none}
@@ -5326,7 +5331,7 @@ function memberNoHint(raw, showName) {
 }
 const maskPhone = p => p && p.length > 6 ? `${p.slice(0, 4)}••${p.slice(-3)}` : (p || '');
 // ================= 客人 App 連動：兌換道具、客人預約（2026-11-13；店鋪管理、女僕管理、女僕個人） =================
-const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>${esc(what)}要接後端才能用</b><span class="cap soft">資料在希恩絲學院 App 那邊，網址加上 ?api= 接後端再試。</span></div>`, 'p24'), cls: 'narrowcol' });
+const liveOnly = (title, what) => ({ title, html: card(`<div class="stack center" style="gap:10px"><span style="color:var(--pink)">${icon('info', 36)}</span><b>${esc(what)}要接後端才能用</b><span class="cap soft">資料在希恩絲學院 App 那邊；本機測試模式（網址帶 ?api=off）下不能用，拿掉參數重開就會連上後端。</span></div>`, 'p24'), cls: 'narrowcol' });
 function viewRedeem() {
   if (!LIVE) return liveOnly('兌換道具', '兌換');
   const r = U.redeem || (U.redeem = { code: '', busy: false, last: null, scanning: false, list: null, listBusy: false, listError: null, redeemingID: null });
@@ -5411,13 +5416,20 @@ async function liveGuestBookings() {
   catch (e) { g.error = liveMessage(e); }
   g.busy = false; render();
 }
+// 掃描開相機（2026-12-14，桌面相容）：先試後鏡頭；桌面機沒有後鏡頭或 constraints 被拒（OverconstrainedError／NotFoundError）時退回任一可用攝影機。
+// 權限被拒（NotAllowedError）不退回、直接往外丟，由各掃描的 catch 用 scanFailText 給明確提示＋手打備援。
+async function openScanCamera() {
+  try { return await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+  catch (e) { if (e && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) return navigator.mediaDevices.getUserMedia({ video: true }); throw e; }
+}
+const scanFailText = (e, manual) => e && e.name === 'NotAllowedError' ? `相機權限被拒絕了：請點瀏覽器網址列旁的相機圖示，允許這個網站使用相機，再按一次掃描；也可以${manual}` : `打不開相機，${manual}`;
 let redeemStream = null;
 function stopRedeemScan() { if (redeemStream) { redeemStream.getTracks().forEach(t => t.stop()); redeemStream = null; } if (U.redeem) U.redeem.scanning = false; }
 async function startRedeemScan() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入兌換碼。'); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code', 'code_128'] });
-    redeemStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    redeemStream = await openScanCamera();
     U.redeem.scanning = true; render();
     const tick = async () => {
       const v = document.getElementById('redeem-video'); if (!redeemStream) return;
@@ -5430,7 +5442,7 @@ async function startRedeemScan() {
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopRedeemScan(); show('failure', '打不開相機，請直接輸入兌換碼。'); render(); }
+  } catch (e) { stopRedeemScan(); show('failure', scanFailText(e, '直接輸入兌換碼。')); render(); }
 }
 
 // ----- 櫃檯 QR 儲值（2026-12-10 Yume 定案；只有店鋪管理帳號看得到這頁，後端也只放行店鋪管理帳號） -----
@@ -5443,7 +5455,7 @@ async function startQrTopupScan() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請把客人 QR 裡的碼貼到輸入框。'); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code'] });
-    qrTopupStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    qrTopupStream = await openScanCamera();
     r.scanning = true; render();
     const tick = async () => {
       if (!qrTopupStream) return;
@@ -5458,7 +5470,7 @@ async function startQrTopupScan() {
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopQrTopupScan(); show('failure', '打不開相機，請把客人 QR 裡的碼貼到輸入框。'); render(); }
+  } catch (e) { stopQrTopupScan(); show('failure', scanFailText(e, '把客人 QR 裡的碼貼到輸入框。')); render(); }
 }
 function viewQrTopup() {
   if (!LIVE) return liveOnly('儲值', '儲值');
@@ -7085,7 +7097,7 @@ async function startSeatRedeemScan() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入核銷碼。'); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code', 'code_128'] });
-    seatRedeemStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    seatRedeemStream = await openScanCamera();
     sh.scanning = true; render();
     const tick = async () => {
       if (!seatRedeemStream) return;
@@ -7100,7 +7112,7 @@ async function startSeatRedeemScan() {
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopSeatRedeemScan(); show('failure', '打不開相機，請直接輸入核銷碼。'); render(); }
+  } catch (e) { stopSeatRedeemScan(); show('failure', scanFailText(e, '直接輸入核銷碼。')); render(); }
 }
 
 // 會員 QR 掃描（開桌／綁定共用，2026-12-04）：客人 App 會員 QR 內容 YUME-MEMBER|<會員編號>，掃到把編號帶進會員欄。
@@ -7126,7 +7138,7 @@ async function startSeatMemberScan() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', `這個瀏覽器不能掃描，${manualHint}`); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code'] });
-    seatMemberStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    seatMemberStream = await openScanCamera();
     sh.memberScan = true; sh.memberScanWarned = false; render();
     const tick = async () => {
       if (!seatMemberStream) return;
@@ -7150,7 +7162,7 @@ async function startSeatMemberScan() {
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopSeatMemberScan(); show('failure', `打不開相機，${manualHint}`); render(); }
+  } catch (e) { stopSeatMemberScan(); show('failure', scanFailText(e, manualHint)); render(); }
 }
 const memberScanBlock = sh => `<div class="row g8 wrap"><button class="cbtn ghost seat-member-scan"${act('seatMemberScan')}>${icon('camera', 16)}${sh.memberScan ? '停止掃描' : '掃會員 QR'}</button></div>${sh.memberScan ? '<video id="seat-member-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`;
 
@@ -7162,7 +7174,7 @@ async function startLineTempScan() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入臨時編號。'); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code'] });
-    lineTempStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    lineTempStream = await openScanCamera();
     sh.lineTempScan = true; render();
     const tick = async () => {
       if (!lineTempStream) return;
@@ -7177,7 +7189,7 @@ async function startLineTempScan() {
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopLineTempScan(); show('failure', '打不開相機，請直接輸入臨時編號。'); render(); }
+  } catch (e) { stopLineTempScan(); show('failure', scanFailText(e, '直接輸入臨時編號。')); render(); }
 }
 // 登記完成後把 LINE 臨時編號綁到正式編號（後端 POST /line-bind）；失敗只提示，會員登記本身已完成。
 async function bindLineTempAfterRegister(tempCode, memberCode) {
@@ -7194,7 +7206,7 @@ async function startSeatCarrierScan() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入載具。'); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['code_39', 'qr_code'] });
-    seatCarrierStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    seatCarrierStream = await openScanCamera();
     sh.carrierScan = true; render();
     const tick = async () => {
       if (!seatCarrierStream) return;
@@ -7209,7 +7221,7 @@ async function startSeatCarrierScan() {
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopSeatCarrierScan(); show('failure', '打不開相機，請直接輸入載具。'); render(); }
+  } catch (e) { stopSeatCarrierScan(); show('failure', scanFailText(e, '直接輸入載具。')); render(); }
 }
 
 // ----- 店鋪座位：綁定會員（2026-12-04，進店流程 (1a)(i)／(2)(i)） -----
@@ -7240,7 +7252,7 @@ async function startTopupScan() {
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', '這個瀏覽器不能掃描，請直接輸入電話或會員編號。'); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code'] });
-    topupStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    topupStream = await openScanCamera();
     sh.scan = true; render();
     const tick = async () => {
       if (!topupStream) return;
@@ -7255,7 +7267,7 @@ async function startTopupScan() {
       setTimeout(tick, 300);
     };
     tick();
-  } catch (e) { stopTopupScan(); show('failure', '打不開相機，請直接輸入電話或會員編號。'); render(); }
+  } catch (e) { stopTopupScan(); show('failure', scanFailText(e, '直接輸入電話或會員編號。')); render(); }
 }
 const topupAmountOf = sh => (sh.amount ? parseInt(sh.amount, 10) : (sh.quick || null));
 function sheetShopTopup(sh) {
@@ -7745,7 +7757,7 @@ function openProductForm(pid, tid, cat) {
 }
 
 // ================= 接資料庫（2026-11-06）：登入、讀 Notion、結帳寫回 Notion =================
-// 網址加 ?api=後端網址 一次就會記住（?api=off 取消）。沒設定時照舊是測試版（資料只存在這個瀏覽器）。
+// 網址加 ?api=後端網址 一次就會記住（?api=off 改回本機測試版）。沒帶參數時預設連正式後端（2026-12-14 定案）；本機測試版只剩 ?api=off（資料只存在這個瀏覽器）。
 // 寫入先放在這台的「待上傳」清單，一筆一筆送到後端；後端收到就先存起來，再依序寫進 Notion。
 // 網路斷掉時資料留在這台，連上網路會自動補送；同一筆重送後端只會寫一次。
 const LIVE_KEY = { api: 'yv-api', session: 'yv-live-session', data: 'yv-live-data', outbox: 'yv-live-outbox', rejected: 'yv-live-rejected' };
@@ -7813,9 +7825,11 @@ const LIVE = (() => {
       else note = `這個連結要求換後端，沒有換；現在接的還是 ${liveApiHostText(api)}。`;
     }
   }
-  if (!api && IN_APP && q !== 'off') {
-    // App 裡沒有 ?api 的概念（2026-12-11 選項 A）：預設接正式後端（走同一個白名單檢查）並記住，
-    // 之後一律走 LIVE；已存的後端（含測試後端）優先，不覆蓋。瀏覽器沒有 window.Capacitor，不受影響。
+  if (!api && q !== 'off' && !note) {
+    // 預設接正式後端（走同一個白名單檢查）並記住，之後一律走 LIVE；已存的後端（含測試後端）優先，不覆蓋。
+    // App 裡沒有 ?api 的概念（2026-12-11 選項 A）；網頁版 2026-12-14 Yume 定案比照：裸網址（沒帶參數、沒存過設定、
+    // 也沒有後端指定被擋下）預設就連正式後端，本機測試模式只剩 ?api=off 一條路。
+    // note 非空＝剛有後端指定不在名單內被擋下，照審查 M-03 原設計停在本機模式並顯示說明，不自動改連。
     api = liveApiAllowed('https://yumeverse-api.yume-verse-studio.workers.dev');
     if (api) { lsSet(LIVE_KEY.api, api); note = null; }
   }
