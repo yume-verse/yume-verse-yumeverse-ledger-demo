@@ -8055,6 +8055,14 @@ function liveBoot() {
   setInterval(liveStatus, 60000);
   // 每 5 分鐘自動拿最新的價格、商品（有開著的視窗就不換，等下次）
   setInterval(() => { if (U.user && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 5 * 60000);
+  // 2026-12-13（Yume 核准）：營業時間（台北 13:00–22:00）每 60 秒再自動更新一次，讓在班名單（報到／下班）不用重開畫面就跟上。
+  // 安全邊界比照上面每 5 分鐘那支、再多擋一項：有開著的視窗、確認框、購物車有東西、或正在欄位裡打字時，這次跳過、下分鐘再試；營業時間外不跑。
+  setInterval(() => {
+    if (!U.user || U.sheet || U.confirm || U.cart.length || document.activeElement?.dataset?.bind) return;
+    const tp = new Date(nowMs() + 8 * 3600 * 1000); // 台北＝UTC+8、無夏令時間
+    const mins = tp.getUTCHours() * 60 + tp.getUTCMinutes();
+    if (mins >= 13 * 60 && mins < 22 * 60) liveRefresh(false);
+  }, 60000);
   // 2026-11-12：客人 App 選完方案會自動安排座位 → 店鋪管理開著座位圖時每 20 秒更新一次，客人入座很快就出現
   // 2026-12-10 修復（審查 X-06）：女僕個人帳號開著的是同一張座位圖（還能加購、結帳），原本不會自動更新，一併比照
   setInterval(() => { if (!document.hidden && (U.user?.role === 'shopManager' || isMaidUser()) && seatMapOpen() && !U.sheet && !U.confirm && !U.cart.length) liveRefresh(false); }, 20000);
