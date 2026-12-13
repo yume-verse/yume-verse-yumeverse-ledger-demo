@@ -2860,7 +2860,7 @@ const ICONS={"house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" />
 // 本來會誤觸外框頁＋本機測試模式。偵測到 window.Capacitor 就視同 device=full 直接進 App 本體；
 // 瀏覽器開啟時沒有 window.Capacitor，這段行為完全不變。
 const IN_APP = !!window.Capacitor;
-const DEVICE = new URLSearchParams(location.search).get('device') || (IN_APP ? 'full' : null);
+const DEVICE = 'full'; // KIOSK（櫃檯 iPad 專用頁，2026-12-14 Yume 指示）：固定全螢幕，不進裝置／方向選擇外框（HOST_MODE 恆 false）
 const HOST_MODE = !DEVICE;
 
 // ================= 共用小工具 =================
@@ -4757,7 +4757,6 @@ function viewLiveLogin() {
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
       ${L.error ? `<div class="row g8 bold sub" style="color:var(--danger)" id="login-error">${icon('circle-x', 18)}${esc(L.error)}</div>` : ''}
       ${btn(L.busy ? '登入中…' : '登入', 'doLogin', null, { dis: L.busy })}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div>`)}
-    ${IN_APP ? '' : `<div style="text-align:center"><a class="link" id="live-off" href="?api=off">改回本機版（不接資料庫）</a></div>`}
   </main>`;
 }
 
@@ -7816,7 +7815,7 @@ function liveApiAllowed(raw) {
 /** 給人看的主機名（網址讀不懂就截前 60 個字） */
 const liveApiHostText = raw => { try { return new URL(String(raw ?? '').trim()).host || String(raw).slice(0, 60); } catch (e) { return String(raw ?? '').slice(0, 60); } };
 const LIVE = (() => {
-  const q = new URLSearchParams(location.search).get('api');
+  const q = null; // KIOSK（櫃檯 iPad 專用頁）：不接受網址參數切換後端（含 ?api=off 切回本機版），固定連正式環境；已存的後端設定照舊優先
   const stored = lsGet(LIVE_KEY.api);
   let api = stored ? liveApiAllowed(stored) : null, note = null;
   if (stored && !api) {
