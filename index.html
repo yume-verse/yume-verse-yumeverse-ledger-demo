@@ -5561,7 +5561,7 @@ function viewSeats() {
   const legend = `<div class="seat-legend">${[['empty', '空位'], ['plenty', '30 分鐘以上'], ['half', '30 分鐘內'], ['low', '5 分鐘內／超時']].map(([k, t]) => `<span><i class="lv-${k}"></i>${t}</span>`).join('')}</div>`;
   // 門口投放區（2026-12-04）：平常低調，拖東西靠近時亮起來（.hot 由拖放程式切換）
   const door = `<div class="seat-door" id="seat-door">${icon('log-out', 20)}<div class="grow" style="text-align:left"><b>門口</b><div class="cap">結帳後把座位拖到這裡離店</div></div></div>`;
-  const html = card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('核銷打卡', 'openSeatRedeem', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-redeem-open' })}</div><div class="seat-map">${colHeads}${rows}</div>${door}${legend}`);
+  const html = card(`${blackboard}<div class="row"><span class="grow">${stitle('座位圖', all)}</span><span class="cap bold soft" id="seat-summary">使用中 ${used}${leavingN ? `・待離店 ${leavingN}` : ''}・空位 ${all - used - leavingN}</span>${btn('掃碼兌換道具', 'openItemRedeemScan', null, { kind: 'secondary', ic: 'qr-code', cls: 'seat-item-redeem-open' })}</div><div class="seat-map">${colHeads}${rows}</div>${door}${legend}`);
   // 隱形第 13 座 T1（裁示第 16 項）：只有真的有 T1 入座、且是管理帳號才顯示；一般帳號看不到
   const t1html = t1Used && ['shopManager', 'maidManager', 'company'].includes(role()) ? card(`<div class="row"><span class="grow">${stitle('測試座')}</span><span class="cap bold soft">不占對外座位</span></div><div class="seat-row">${seatTile('T1', now)}</div>`) : '';
   if (LIVE && (role() === 'shopManager' || role() === 'maidManager')) {
@@ -7000,6 +7000,8 @@ function seatMemberField(sh, pickAction, required = false) {
 
 // ----- 店鋪座位：開桌（2026-11-11：90 分鐘；可以帶客人的會員，客人 App 會看到自己的座位） -----
 // 套餐（2026-12-04 定案）：開桌當下選 200 一般座位／520 女僕套餐，座位費照套餐；熟客走綁定流程（2)(i) 也共用這個選擇
+// 2026-12-13 Yume 定案：店家開桌比照女僕版——不掃會員 QR，改先選套餐、再掃一次性核銷碼綁定（送出走 /link/shop/seat-open）；
+// 電話／會員編號打字欄保留作無 App 客人的備援（接後端時以 memberCode 送出）；會員 QR 的掃描入口只留在綁定會員視窗。
 function sheetSeatOpen(sh) {
   if (seatSession(sh.id)) return sheetFrame({ title: `座位 ${sh.id}`, left: tb('返回', 'closeSheet'), cls: 'short', body: empty('armchair', `${sh.id} 已經有人入座`) });
   const bad = !['none', 'ok'].includes(seatMemberLookup(sh.member, sh.memberPick).st);
@@ -7007,8 +7009,10 @@ function sheetSeatOpen(sh) {
   const planBtns = `<div class="stack g8"><b class="sub">套餐</b>${SEAT_PLANS.map(p => `<button class="paybtn${plan.id === p.id ? ' on' : ''}" id="seat-plan-${p.id}" style="--fg:var(--pink-deep)"${act('seatPlanPick', p.id)} aria-pressed="${plan.id === p.id}"><span class="stack" style="gap:2px;text-align:left"><b>${p.label}・${money(p.fee)}</b><span class="cap soft">${p.detail}</span></span></button>`).join('')}</div>`;
   const body = card(`<div class="row g8"><b style="font-size:22px">${sh.id}</b><span class="seat-pill lv-plenty">空位</span></div>${info('開桌', `90 分鐘・${money(plan.fee)}`)}${info('續座', `90 分鐘 ${money(SEAT_FEE_EXT[90])}`)}`)
     + planBtns
+    + `<div class="stack g8"><b class="sub">一次性核銷碼（選填，有客人 App 的會員才有，掃了就綁定）</b><span class="cap soft">新客沒有核銷碼，選完套餐直接入座就好。</span>${inp('sheet.redeemCode', { ph: '或輸入客人畫面上的核銷碼', upper: true })}</div>`
+    + `<div class="row g8 wrap"><button class="cbtn ghost seat-member-scan"${act('seatMemberScan')}>${icon('camera', 16)}${sh.memberScan ? '停止掃描' : '掃核銷碼'}</button></div>${sh.memberScan ? '<video id="seat-member-video" playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#000"></video>' : ''}`
     + seatMemberField(sh, 'seatOpenMemberPick')
-    + memberScanBlock(sh)
+    + (sh.error ? `<div class="cap" style="color:var(--danger)">${esc(sh.error)}</div>` : '')
    
     + btn(`入座，開始計時 90 分鐘（${plan.label} ${money(plan.fee)}）`, 'seatDoOpen', null, { ic: 'check', dis: bad, cls: 'seat-open-confirm' });
   return sheetFrame({ title: `${sh.id} 開始入座`, left: tb('取消', 'closeSheet'), cls: 'short seat-sheet', body });
@@ -7117,7 +7121,7 @@ let seatMemberStream = null;
 function stopSeatMemberScan() { if (seatMemberStream) { seatMemberStream.getTracks().forEach(t => t.stop()); seatMemberStream = null; } if (U.sheet && 'memberScan' in U.sheet) U.sheet.memberScan = false; }
 async function startSeatMemberScan() {
   const sh = U.sheet; if (!sh || !['seatOpen', 'seatBind', 'maidSeatOpen'].includes(sh.type)) return;
-  const manualHint = sh.type === 'maidSeatOpen' ? '請直接輸入核銷碼。' : '請直接輸入電話或會員編號。';
+  const manualHint = sh.type === 'seatBind' ? '請直接輸入電話或會員編號。' : '請直接輸入核銷碼。';
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { show('info', `這個瀏覽器不能掃描，${manualHint}`); render(); return; }
   try {
     const det = new BarcodeDetector({ formats: ['qr_code'] });
@@ -7131,11 +7135,12 @@ async function startSeatMemberScan() {
       try {
         const found = v && v.readyState >= 2 ? await det.detect(v) : [];
         // 2026-12-12：女僕開桌改掃客人 App 入座畫面的一次性核銷碼（原文帶進欄位，格式由後端把關並回白話訊息）
-        const code = sh.type === 'maidSeatOpen' ? found.map(x => String(x.rawValue || '').trim()).find(t => /[A-Za-z0-9]{6,}/.test(t)) : found.map(x => memberCodeFromQR(x.rawValue)).find(Boolean);
+        // 2026-12-13：店家開桌（seatOpen）比照辦理，一樣掃核銷碼帶進 redeemCode；只有綁定會員（seatBind）還掃會員 QR。
+        const code = sh.type === 'seatBind' ? found.map(x => memberCodeFromQR(x.rawValue)).find(Boolean) : found.map(x => String(x.rawValue || '').trim()).find(t => /[A-Za-z0-9]{6,}/.test(t));
         if (code) {
           stopSeatMemberScan();
-          if (sh.type === 'maidSeatOpen') { sh.redeemCode = code; sh.error = null; }
-          else { sh.member = code; sh.memberPick = null; }
+          if (sh.type === 'seatBind') { sh.member = code; sh.memberPick = null; }
+          else { sh.redeemCode = code; sh.error = null; }
           render(); return;
         }
         // 有掃到 QR 但不是會員 QR：提示一次，不要默默沒反應（同一次掃描只提示一次，免得反覆洗版）
@@ -8394,13 +8399,28 @@ const A = {
     // 已結帳、還沒離店（2026-12-04）：點了問要不要離店清除（也可以直接拖到門口）
     const lv = seatLeaving(id);
     if (lv) { ask(`${id} 已結帳（${money(lv.total)}）`, '離店後把這個座位從座位圖清掉，也可以直接拖到門口。', [{ label: '離店（從座位圖清除）', run: () => perform(() => seatLeave(id, U.user), '已離店') }], '取消'); return; }
-    U.sheet = { type: 'seatOpen', id, member: '', memberPick: null, plan: '200' };
+    U.sheet = { type: 'seatOpen', id, member: '', memberPick: null, plan: '200', redeemCode: '', error: null };
   },
   // 2026-11-11：開桌（90 分鐘）＋客人的會員（選填）
   seatOpenMemberPick(id) { U.sheet.memberPick = id; },
   seatPlanPick(id) { U.sheet.plan = id; },
-  seatDoOpen() {
-    const sh = U.sheet, look = seatMemberLookup(sh.member, sh.memberPick);
+  // 2026-12-13 Yume 定案：店家開桌改走女僕版同一條路——接後端直接打 /link/shop/seat-open
+  // （有核銷碼用核銷碼綁定；沒碼但打字選到會員就帶 memberCode；都沒有就只開桌不綁定），
+  // 錯誤（方案不符／掃到會員 QR 等）照女僕版留在視窗內顯示；本機模式維持原本機開桌（核銷碼不生效，與女僕版本機代行一致）。
+  async seatDoOpen() {
+    const sh = U.sheet; if (!sh || sh.type !== 'seatOpen' || sh.busy) return;
+    const look = seatMemberLookup(sh.member, sh.memberPick);
+    const code = (sh.redeemCode || '').trim();
+    if (LIVE?.token) {
+      stopSeatMemberScan();
+      sh.busy = true; sh.error = null; render();
+      try {
+        const r = await liveFetch('/link/shop/seat-open', { seatId: sh.id, plan: sh.plan || '200', ...(code ? { redeemCode: code } : (look.id ? { memberCode: look.id } : {})), submissionId: `shop-seat-${nowMs().toString(36)}${rid()}` });
+        show('success', r.memberCode ? `${r.seat.seatId} 已入座並綁定會員，開始計時 90 分鐘` : `${r.seat.seatId} 已入座，開始計時 90 分鐘`);
+        U.sheet = null; await liveRefresh(true);
+      } catch (e) { sh.error = liveMessage(e); sh.busy = false; render(); }
+      return;
+    }
     const ss = perform(() => seatOpen(sh.id, U.user, undefined, look.id || '', sh.plan || '200'), r => `${r.seatID} 已入座，開始計時 90 分鐘・${seatPlanOf(r.openFee).label} ${money(r.openFee)}${r.memberID ? `・會員 ${memberNoText(r.memberID)}` : ''}`);
     if (ss) U.sheet = null;
   },
