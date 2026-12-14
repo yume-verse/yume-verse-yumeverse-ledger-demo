@@ -2958,10 +2958,10 @@ function checkNotionRow(db, row) {
 // 帳號密碼不在 Notion（正式版由後端處理）；email＝Notion「Coser 名冊 › 登入帳號」，登入時用帳號代號或 email 都可以
 const ACCOUNTS = [
   // Coser 管理帳號：原「公司管理員」，2026-11-02 改名（帳號代號仍是 company，功能不變）
-  { id: 'company', displayName: 'Coser 管理帳號', role: 'company', coserID: null, email: null, password: 'yume2026', hint: '依日期看帳、名冊，查看服裝狀態與預約紀錄' },
+  { id: 'company', displayName: 'Coser 管理帳號', role: 'company', coserID: null, email: null, password: '', hint: '依日期看帳、名冊，查看服裝狀態與預約紀錄' },
   // 2026-11-02 新增：女僕管理帳號（功能待補充）、店鋪管理帳號（先只有座位圖）
-  { id: 'maid', displayName: '女僕管理帳號', role: 'maidManager', coserID: null, email: null, password: 'yume2026', hint: '店裡營業額、收銀對帳、女僕名冊' },
-  { id: 'shop', displayName: '店鋪管理帳號', role: 'shopManager', coserID: null, email: null, password: 'yume2026', hint: '店鋪座位圖：入座計時、加購、續座、結帳' },
+  { id: 'maid', displayName: '女僕管理帳號', role: 'maidManager', coserID: null, email: null, password: '', hint: '店裡營業額、收銀對帳、女僕名冊' },
+  { id: 'shop', displayName: '店鋪管理帳號', role: 'shopManager', coserID: null, email: null, password: '', hint: '店鋪座位圖：入座計時、加購、續座、結帳' },
 ];
 const NOTION_SEED = {
   // 本機模式假資料已清除（2026-12-07，Yume 指示）：只留結構（空陣列），打開本機模式顯示空狀態；真資料走 LIVE 連線（?api=）從後端來，這裡不再寫死任何示範內容。
@@ -4666,7 +4666,7 @@ function viewLogin() {
       <div class="field"><label for="f-login-account" class="cap soft">帳號</label>${inp('login.account', { ph: '例如 company', enter: 'doLogin' })}</div>
       <div class="field"><label for="f-login-password" class="cap soft">密碼</label>${inp('login.password', { ph: '輸入密碼', type: 'password', enter: 'doLogin' })}</div>
       ${L.error ? `<div class="row g8 bold sub" style="color:var(--danger)">${icon('circle-x', 18)}${esc(L.error)}</div>` : ''}
-      ${btn('登入', 'doLogin')}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div><div class="cap soft">登入密碼：Coser 管理／女僕管理／店鋪管理 yume2026</div>`)}
+      ${btn('登入', 'doLogin')}<div style="text-align:center"><button class="link" id="forgot-open"${act('forgotOpen')}>忘記密碼？</button></div><div class="cap soft">登入密碼：Coser 管理／女僕管理／店鋪管理（密碼已停用）</div>`)}
     <div style="text-align:center"><button class="link" id="login-reset"${act('askReset')}>重設資料</button></div>
   </main>`;
 }
