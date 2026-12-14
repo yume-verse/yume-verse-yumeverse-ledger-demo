@@ -79,6 +79,11 @@ body{overscroll-behavior-y:none}
 .stack.g8{gap:8px}.stack.g16{gap:16px}.stack.g20{gap:20px}
 .row{display:flex;align-items:center;gap:12px;min-width:0}
 .row.g8{gap:8px}.row.top{align-items:flex-start}
+/* 女僕明細逐日列（2026-12-14 版面修正）：左日期固定寬兩行完整詞／中當日加購總額獨立位置／右提成三行靠右，窄版不相撞不逐字折行 */
+.day-date{display:flex;flex-direction:column;gap:1px;flex:none;text-align:left;white-space:nowrap}
+.day-gross{flex:none;white-space:nowrap}
+.day-share{display:flex;flex-direction:column;gap:1px;flex:none;margin-left:auto;text-align:right;white-space:nowrap}
+.day-share b{font-size:14px}
 .grow{flex:1;min-width:0}
 .wrap{flex-wrap:wrap}
 .hscroll{display:flex;gap:8px;overflow-x:auto;padding:2px;margin:-2px;scrollbar-width:none}
@@ -2879,6 +2884,9 @@ const addDays = (k, n) => { const d = dayDate(k); d.setDate(d.getDate() + n); re
 const diffDays = (a, b) => { const p = a.split('-').map(Number), q = b.split('-').map(Number); return Math.round((Date.UTC(q[0], q[1] - 1, q[2]) - Date.UTC(p[0], p[1] - 1, p[2])) / 864e5); };
 const WEEK = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 const dayText = k => { const d = dayDate(k); return `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`; };
+// 逐日業績列版面（2026-12-14 Yume 修法規格）：日期拆「M月d日」與「（週X）」兩行完整詞，讓日期欄固定寬、不逐字折行
+const dayDateText = k => { const d = dayDate(k); return `${d.getMonth() + 1}月${d.getDate()}日`; };
+const dayWeekText = k => `（${WEEK[dayDate(k).getDay()]}）`;
 const timeText = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const clockText = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const clock = h => `${pad(h)}:00`;
@@ -5977,7 +5985,7 @@ function viewShopMaidStats() {
       const mAddonGross = stats.days.reduce((n, d) => n + statsDayAddonGross(d), 0);
       html += card(`${stitle(`${stats.name}・${monthLabel(mk)} 總覽`)}${info('業績總額', money(mAddonGross))}${info('座位提成', money(mSeatShare))}${info('加購提成', money(stats.share - mSeatShare))}${info('提成總額', money(stats.share))}${settled ? info('結算狀態', '已結算') + info('結算時間', esc(String(settled.at).slice(0, 16).replace('T', ' '))) + info('結算操作帳號', esc(settled.by)) + (settled.payrollStatus ? info('發薪狀態', esc(settled.payrollStatus)) : '') : ''}`);
       if (!settled) html += btn('立即結算', 'statsSettleAsk', st.maidID, { ic: 'lock', cls: 'maid-settle' });
-      html += card(stitle('逐日業績', stats.days.length) + (stats.days.length ? joinRows(stats.days, d => `<button class="row" style="width:100%;min-height:50px" id="stats-day-${d.day}"${act('statsDay', d.day)}><b class="grow" style="text-align:left">${esc(dayText(d.day))}</b><b class="num">${money(statsDayAddonGross(d))}</b><span class="cap soft">提成 ${money(d.share)}（座位 ${money(statsDaySeatShare(d))}・加購 ${money(statsDayAddonShare(d))}）</span>${icon(st.day === d.day ? 'chevron-up' : 'chevron-down', 16, 3)}</button>${st.day === d.day ? statsDayBreakdown(d) : ''}`) : empty('calendar', '這個月還沒有業績')));
+      html += card(stitle('逐日業績', stats.days.length) + (stats.days.length ? joinRows(stats.days, d => `<button class="row g8" style="width:100%;min-height:50px" id="stats-day-${d.day}"${act('statsDay', d.day)}><span class="day-date"><b>${esc(dayDateText(d.day))}</b><span class="cap soft">${esc(dayWeekText(d.day))}</span></span><b class="num day-gross">${money(statsDayAddonGross(d))}</b><span class="day-share"><b>提成 ${money(d.share)}</b><span class="cap soft">座位 ${money(statsDaySeatShare(d))}</span><span class="cap soft">加購 ${money(statsDayAddonShare(d))}</span></span>${icon(st.day === d.day ? 'chevron-up' : 'chevron-down', 16, 3)}</button>${st.day === d.day ? statsDayBreakdown(d) : ''}`) : empty('calendar', '這個月還沒有業績')));
     }
     html += btn('回排名', 'statsBack', null, { ic: 'chevron-left' });
     return { title: stats?.name || '女僕業績', cls: 'narrowcol', html: html + testNotice() };
