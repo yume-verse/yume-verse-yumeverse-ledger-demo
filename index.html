@@ -4776,13 +4776,21 @@ function tabbar() {
 }
 function sidebar() {
   const secs = sectionsFor().filter(s => s !== 'claims' || claimsEntryVisible()); const groups = unique(secs.map(s => SEC_GROUP[s])); const u = U.user;
+  // 錨點入口（2026-12-14 Yume 定案）：店鋪管理／女僕管理的座位頁下方嵌著待辦事項／快捷打卡／帳務明細三個區塊，
+  // 側欄放同名入口跳過去捲到區塊（待辦事項在店鋪區最下、快捷打卡在女僕班表下、帳務明細在帳號區最下），不是獨立頁。
+  // 本機模式的座位頁沒有這些區塊（打卡／待辦要接後端），不放入口
+  const seatJumps = LIVE && (role() === 'shopManager' || role() === 'maidManager');
+  const jumpItem = (anchor, ic, label, b = 0) => `<button class="side-item"${act('seatJump', anchor)}><span style="color:var(--pink)">${icon(ic, 22)}</span>${label}${b ? `<span class="bdg">${b}</span>` : ''}</button>`;
   let h = `<aside class="sidebar"><div class="brand">Yumeverse<small>${LIVE ? '夢次元記帳' : '夢次元記帳・網頁版'}</small></div>`;
   for (const g of groups) {
     h += `<div class="side-group">${g}</div>`;
     for (const s of secs.filter(x => SEC_GROUP[x] === g)) {
       const b = s === 'checkout' ? cartCount() : maidBadge(s);
       h += `<button class="side-item${U.section === s ? ' on' : ''}"${act('tab', s)}><span style="color:var(--pink)">${icon(SEC_ICON[s], 22)}</span>${esc(secTitle(s))}${b ? `<span class="bdg">${b}</span>` : ''}</button>`;
+      if (seatJumps && s === 'schedule') h += jumpItem('seat-block-checkin', 'calendar-clock', '快捷打卡');
     }
+    if (seatJumps && g === '店鋪') { const d = SHOP_TODOS.data; h += jumpItem('seat-block-todos', 'clipboard-list', '待辦事項', d ? d.groups.reduce((n, x) => n + x.services.length, 0) : 0); }
+    if (seatJumps && g === '帳號') h += jumpItem('seat-block-ledger', 'file-text', '帳務明細');
   }
   const mm = maidOf(u), initial = mm ? mm.name[0] : (isCoserUser() ? (coser(u.coserID)?.initial ?? 'C') : ROLE[u.role].initial);
   h += `<div class="side-foot"><span class="avatar" style="width:38px;height:38px;border-radius:12px;background:var(--pink);color:#fff;font-size:17px">${esc(initial)}</span><div class="grow"><div class="heavy sub ellip">${esc(u.displayName)}</div><div class="cap soft">${maidIdentityLabel(u) ?? (ROLE[u.role].label + '帳號')}</div></div></div></aside>`;
@@ -5614,7 +5622,9 @@ function viewSeats() {
   const t1html = t1Used && ['shopManager', 'maidManager', 'company'].includes(role()) ? card(`<div class="row"><span class="grow">${stitle('測試座')}</span><span class="cap bold soft">不占對外座位</span></div><div class="seat-row">${seatTile('T1', now)}</div>`) : '';
   if (LIVE && (role() === 'shopManager' || role() === 'maidManager')) {
     if (!SHOP_TODOS.data && !SHOP_TODOS.loading && nowMs() - SHOP_TODOS.lastTry > 4000) loadShopTodos();
-    return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + t1html + shopQuickCheckInHTML() + shopTodosPanelHTML() };
+    // 2026-12-14 Yume 定案（雙路徑同一份內容）：快捷打卡／待辦事項／帳務明細三個區塊本體都嵌在座位頁下方，
+    // 側欄的同名入口只是跳到座位頁捲到對應區塊（錨點 id），不是獨立頁面、不是另一份內容
+    return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + t1html + `<div id="seat-block-checkin">${shopQuickCheckInHTML()}</div><div id="seat-block-todos">${shopTodosPanelHTML()}</div><div id="seat-block-ledger">${seatLedgerDetailHTML()}</div>` };
   }
   return { title: '座位圖', cls: 'narrowcol', html: offlineBanner() + html + t1html };
 }
@@ -5740,6 +5750,14 @@ const scItemsText = r => [...(r.seatFee ? [`座位費 ${money(r.seatFee)}${r.ext
 // 完整欄位（2026-12-14）：入座／結帳時間、收款方式、賒帳客人、會員編號、經手帳號、載具（有值才列）
 const scMetaText = r => [`入座 ${clockText(r.startedAt)}`, `結帳 ${clockText(r.closedAt)}`, scPayText(r), ...(r.debtor ? [r.debtor] : []), ...(r.memberID ? [`會員 ${r.memberID}`] : []), ...(r.closedBy ? [`經手 ${r.closedBy}`] : []), ...(r.carrier ? [`載具 ${r.carrier}`] : [])].join('・');
 const scRow = r => `<div class="row" id="seat-record-${esc(r.id)}" style="align-items:flex-start;padding:6px 0"><span class="sc-seat">${esc(r.seatID)}</span><div class="grow stack" style="gap:2px;min-width:0"><b class="sub">${esc(scItemsText(r))}</b><span class="cap" style="color:${scOutstanding(r) ? 'var(--orange-deep)' : 'var(--ink-soft)'}">${esc(scMetaText(r))}</span></div><b class="num">${money(r.total)}</b></div>`;
+/** 座位結帳清單的列組裝（營業額頁「最近座位結帳」與座位頁「帳務明細」區塊共用同一份，不要分家） */
+const scListHTML = (list, emptyText) => list.length ? list.map(scRow).join(HR) : empty('armchair', emptyText);
+/** 座位頁下方「帳務明細」區塊（2026-12-14 Yume 定案）：帳務明細＝今天的最近座位結帳（消費）紀錄，全部完整紀錄；
+ * 側欄「帳務明細」點了是捲到這個區塊（雙路徑同一份內容） */
+function seatLedgerDetailHTML() {
+  const list = shopCheckoutsOn(today());
+  return card(stitle('帳務明細', list.length) + scListHTML(list, '今天還沒有座位結帳'));
+}
 function viewMaidHome() {
   const day = selDay(), s = shopSummary(day), ex = dayExtrasOf(day);
   // 道具核銷＝書信＋客人道具核銷（核銷時才計入）；線上服務＝付費訊息（線上拍立得尚未上架，上架後同列；座位加購「拍立得（數位）」是現場品項、算基礎加購）
@@ -5749,7 +5767,7 @@ function viewMaidHome() {
   html += card(stitle(isToday() ? '各女僕今天業績' : '各女僕當天業績', s.maids.length) + (s.maids.length ? joinRows(s.maids, r => `<div class="row" id="maid-row-${esc(r.maidID)}" style="min-height:52px"><i class="dot" style="background:#${r.colorHex}"></i><div class="grow stack" style="gap:2px"><span class="row g8"><b>${esc(r.name)}</b>${creditPill(maidCoserOf(r.maidID))}</span><span class="cap soft">${SHOP_KINDS.map(([k, l]) => `${l} ${r.q[k] || 0}`).join('・')}</span></div><b class="num">${money(r.amount)}</b></div>`) : empty('user-round', '這天還沒有加購')));
   // 2026-12-05：原「收款方式」卡併入上方總覽（已收款底下三列）；原「待處理／待收款項」卡隨賒帳廢除移除
   // 2026-12-14 Yume 指示：最近座位結帳顯示全部完整紀錄，不再只列前 5 筆
-  html += card(stitle('最近座位結帳', s.list.length) + (s.list.length ? s.list.map(scRow).join(HR) : empty('armchair', '這天還沒有座位結帳')));
+  html += card(stitle('最近座位結帳', s.list.length) + scListHTML(s.list, '這天還沒有座位結帳'));
   return { title: '營業額', cls: 'narrowcol', html: html + testNotice() };
 }
 function viewShopReconcile() {
@@ -7775,6 +7793,7 @@ function bootHost() {
 function goSection(s) { if (s !== 'redeem') stopRedeemScan(); U.section = s; U.stack = []; U.rosterMaid = null; U.sideCollapsed = s === 'checkout'; scrollTop(); }
 function push(entry) { U.stack.push(entry); scrollTop(); }
 let wantScrollTop = false;
+let scrollAnchorID = null; // 側欄錨點跳轉（2026-12-14）：點側欄的待辦事項／快捷打卡／帳務明細 → 到座位頁後捲到該區塊，render 完才捲
 function scrollTop() { wantScrollTop = true; }
 function signIn(acc) {
   lsSet(LAST_ACCOUNT_KEY, acc.id); // 快速登入：記住上次帳號
@@ -8826,6 +8845,9 @@ const A = {
     if (before && before.startsWith('filter:')) U.costumeFilter = before.slice(7);
     if (isWide() || tabsFor().includes(s)) goSection(s); else push({ type: 'section', section: s });
   },
+  // 側欄錨點入口（2026-12-14 Yume 定案）：待辦事項／快捷打卡／帳務明細不是獨立頁，是座位頁裡的區塊；
+  // 去座位頁（已經在座位頁就原地）後，render 完捲到對應區塊
+  seatJump(anchor) { if (U.section !== 'seats' || U.stack.length) goSection('seats'); scrollAnchorID = anchor; },
   pushSection(s) { push({ type: 'section', section: s }); },
   pushCostume(id) { push({ type: 'costume', id }); },
   pushLoan(id) { push({ type: 'loan', id }); },
@@ -9528,6 +9550,7 @@ function render() {
   document.body.classList.toggle('lock', !!(U.sheet || U.confirm));
   if (wantScrollTop) { wantScrollTop = false; window.scrollTo(0, 0); }
   if (focusAfter) { const el = document.getElementById(focusAfter); focusAfter = null; if (el) el.focus(); }
+  if (scrollAnchorID) { const el = document.getElementById(scrollAnchorID); scrollAnchorID = null; if (el) el.scrollIntoView({ block: 'start' }); }
 }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
