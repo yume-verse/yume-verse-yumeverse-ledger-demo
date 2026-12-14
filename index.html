@@ -4446,7 +4446,7 @@ const qtyInCart = id => U.cart.find(i => i.productID === id)?.quantity ?? 0;
 function sectionsFor() {
   switch (role()) {
     case 'company': return ['home', 'cosers', 'records', 'costumes', 'memberSpend', 'coserStats', 'claims', 'more']; // 2026-12-07：更多加 Coser 業績排名
-    case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'redeem', 'guestBookings', 'more'];
+    case 'maidManager': return ['home', 'schedule', 'maids', 'maidStats', 'seats', 'redeem', 'guestBookings', 'more']; // 2026-12-14（Yume 指示）：女僕管理加「座位圖」，跟店鋪管理同一個 viewSeats（同版面、同功能、同一份資料）；後端未放行 maidManager 的座位操作照原樣保留、被擋項目另行回報，不降級唯讀
     case 'shopManager': return ['seats', 'shopMembers', 'schedule', 'redeem', 'guestBookings', 'qrTopup', 'reconcile', 'more']; // 2026-12-05 22:39：會員管理與收銀對帳再對調（換回來）；2026-12-10 加櫃檯 QR 儲值
     default: return isMaidUser() ? MAID_LAYOUT : ['home', 'checkout', 'inventory', 'bookings', 'mySales', 'reconcile', ...(memberCardOn() ? ['members'] : []), 'claims', 'more'];
   }
@@ -5953,7 +5953,18 @@ function viewMaidRoster() {
       + card(`<div class="row g8"><span class="swatch" style="background:#${prof.colorHex};width:44px;height:44px;border-radius:10px"></span><div class="grow stack" style="gap:3px"><span class="row g8"><b style="font-size:18px">${esc(prof.name)}</b>${prof.active === false ? '<span class="pill-off">停用</span>' : ''}${prof.rank ? pill(prof.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(prof.coserID)}</span><span class="cap soft">${prof.studentNo ? `學號 ${esc(prof.studentNo)}・` : ''}${prof.coserID ? `登入帳號：${esc(maidLoginAccount(prof))}` : '還沒連女僕帳號（不能排班）'}</span></div></div><div class="row g8" style="margin-top:12px">${btn('編輯資料', 'openMaidForm', prof.id, { kind: 'secondary', ic: 'pencil', cls: 'maid-profile-edit' })}${btn('看個人業績', 'rosterMaidStats', prof.id, { ic: 'chart-column', cls: 'maid-profile-stats' })}</div>`);
     return { title: prof.name, cls: 'narrowcol', html: html + testNotice() };
   }
-  const maids = seatBoard().maids;
+  // 名冊照本月營業額由高到低（2026-12-14 Yume 指示）：數字直接用業績排名同一套 statsRankRows
+  // （LIVE＝後端 /link/shop/maid-stats 本月 gross、跟排名頁共用 statsLive 快取與 300 秒時效；
+  // 本機模式＝localMaidMonthStats 同口徑），不在名冊另算一套。LIVE 排名還沒抓到（null）先照
+  // 名冊原順序，抓到會自動重畫改排。同額照名冊原順序（穩定排序，跟後端排名本身的同額口徑一致）；
+  // 不在排名回應裡的女僕（停用且本月無業績）以 0 計、排在同額群的原位。
+  const rankRows = statsRankRows(today().slice(0, 7));
+  const grossOf = rankRows ? new Map(rankRows.map(r => [r.maidID, r.gross])) : null;
+  const maids = grossOf
+    ? seatBoard().maids.map((m, i) => [m, i])
+        .sort((a, b) => ((grossOf.get(b[0].id) ?? 0) - (grossOf.get(a[0].id) ?? 0)) || a[1] - b[1])
+        .map(x => x[0])
+    : seatBoard().maids;
   let html = ''; // 2026-12-05：不在 App 裡新增女僕（名冊由後台直接維護）
   html += card(joinRows(maids, m => { return `<button class="row" id="maid-${esc(m.id)}" style="width:100%;min-height:60px;opacity:${m.active === false ? .6 : 1}"${act('openRosterMaid', m.id)}><span class="swatch" style="background:#${m.colorHex}"></span><div class="grow stack" style="gap:3px;text-align:left"><span class="row g8"><b>${esc(m.name)}</b>${m.active === false ? '<span class="pill-off">停用</span>' : ''}${m.rank ? pill(m.rank, 'var(--green-deep)', 'var(--green-pale)') : ''}${creditPill(m.coserID)}</span><span class="cap soft">${m.studentNo ? `學號 ${esc(m.studentNo)}・` : ''}${m.coserID ? `登入帳號：${esc(maidLoginAccount(m))}` : '還沒連女僕帳號（不能排班）'}</span></div>${icon('chevron-right', 18, 3)}</button>`; }), 'p12');  return { title: '女僕名冊', cls: 'narrowcol', html: html + testNotice() };
 }
