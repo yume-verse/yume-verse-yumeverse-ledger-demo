@@ -4123,7 +4123,7 @@ function seatTestSetRemaining(id, seconds, user, now = nowMs()) {
   ss.endsAt = now + seconds * 1000; return ss;
 }
 // ===== 女僕管理帳號：營業額、收銀對帳、女僕名冊（照 ShopSeats.swift，2026-11-05） =====
-// 比照 Coser 管理帳號：只看帳和對帳、維護女僕名冊，不操作座位。營業額＝座位結帳的加購，依結帳時間那天算。
+// 比照 Coser 管理帳號：只看帳和對帳、維護女僕名冊，不操作座位。營業額 2026-12-14 起照訂單成立日認列（開座／續座／加購當下，不等結帳）；收款事實維持結帳口徑。
 // 錢箱：店裡整天一個；應有現金＝起始現金＋當天現金收款＋當天用現金收回的賒帳。女僕抽成先不算。
 const checkMaidManager = u => { if (u?.role !== 'maidManager') fail('只有女僕管理帳號可以做這件事。'); };
 const scDay = r => dayKey(new Date(r.closedAt));
@@ -4135,14 +4135,11 @@ const shopOutstanding = () => seatBoard().history.filter(scOutstanding).sort((a,
 function shopSummary(day) {
   const list = shopCheckoutsOn(day), b = seatBoard(), rows = new Map();
   for (const m of b.maids) rows.set(m.id, null);
-  for (const a of list.flatMap(r => r.addOns)) {
-    const m = b.maids.find(x => x.id === a.maidID);
-    const r = rows.get(a.maidID) || { maidID: a.maidID, name: m?.name || a.maidName, colorHex: m?.colorHex || '9A918A', q: {}, amount: 0 };
-    r.q[a.kind] = (r.q[a.kind] || 0) + a.quantity; r.amount += a.unitPrice * a.quantity; rows.set(a.maidID, r);
-  }
-  const total = list.reduce((n, r) => n + r.total, 0), receivable = list.filter(r => r.payment === 'credit').reduce((n, r) => n + r.total, 0);
-  const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
-  const seatFees = list.reduce((n, r) => n + (r.seatFee ?? 0), 0);
+  // 2026-12-14 Yume 定案：營業額改「訂單成立當下」認列，不用等結帳（不可能賒帳）——與原生 Swift summary(day:) 同口徑。
+  // 座位費照開座日（開桌費）＋每次續座的成立日分別歸日；加購照加購時間歸日（缺加購時間的舊紀錄退回結帳日／入座日，
+  // 與後端 soldItemsByDay 同口徑）。資料照目前入座（sessions）＋結帳紀錄（history）的現況組裝：同一筆座位只會出現在
+  // 其中一邊，結帳前後金額不變、不重複計算；被刪掉的紀錄不在清單裡、自然不計。
+  // 收款事實維持結帳口徑不動：paid／receivable／received／payments／list（結帳清單）本身。
   // 加購分類（與後端 link.ts incomeCategoryOf 同一份規則）：
   // 2026-12-10 修復（審查 X-04）：後端 2026-12-07 定案把畫盤（舊名送餐儀式）改歸基礎加購、女僕抽 50%，個人互動只剩專屬互動
   // （走客人錢包，不在座位加購裡）。這裡原本還把畫盤、送餐儀式算在「個人互動」，跟後端和既定規則（基礎加購 50%）對不上。
@@ -4150,11 +4147,30 @@ function shopSummary(day) {
   // 線上服務（付費訊息＋線上拍立得）與書信、道具核銷都不在座位加購裡，由 dayExtrasOf(day) 彙總後在畫面併入。
   // 座位加購「拍立得（數位）」是現場品項、不是線上拍立得（線上拍立得是獨立品項、尚未上架），算基礎加購。
   const PERSONAL_ADDON_NAMES = [];
-  const allAddOns = list.flatMap(r => r.addOns);
-  const personalAddOns = allAddOns.filter(a => PERSONAL_ADDON_NAMES.includes(a.name)).reduce((n, a) => n + a.unitPrice * a.quantity, 0);
+  let seatFees = 0, basicAddOns = 0, personalAddOns = 0, items = 0;
+  const countAddOn = a => {
+    const m = b.maids.find(x => x.id === a.maidID);
+    const r = rows.get(a.maidID) || { maidID: a.maidID, name: m?.name || a.maidName, colorHex: m?.colorHex || '9A918A', q: {}, amount: 0 };
+    r.q[a.kind] = (r.q[a.kind] || 0) + a.quantity; r.amount += a.unitPrice * a.quantity; rows.set(a.maidID, r);
+    items += a.quantity;
+    if (PERSONAL_ADDON_NAMES.includes(a.name)) personalAddOns += a.unitPrice * a.quantity; else basicAddOns += a.unitPrice * a.quantity;
+  };
+  const countSeat = (startedAt, openFee, extensions, addOns, fallbackDay) => {
+    if (dayKey(new Date(startedAt)) === day) seatFees += openFee || 0;
+    for (const e of extensions || []) if (dayKey(new Date(e.at)) === day) seatFees += e.price || 0;
+    for (const a of addOns || []) {
+      const d = a.addedAt > 0 ? dayKey(new Date(a.addedAt)) : fallbackDay;
+      if (d === day) countAddOn(a);
+    }
+  };
+  for (const ss of Object.values(b.sessions)) countSeat(ss.startedAt, ss.openFee, ss.extensions, ss.addOns, dayKey(new Date(ss.startedAt)));
+  for (const r of b.history) countSeat(r.startedAt, r.openFee, r.extensions, r.addOns, scDay(r));
+  const total = seatFees + basicAddOns + personalAddOns;
+  const receivable = list.filter(r => r.payment === 'credit').reduce((n, r) => n + r.total, 0);
+  const payments = SEAT_PAY.map(k => { const hit = list.filter(r => r.payment === k); return hit.length ? { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) } : null; }).filter(Boolean);
   // 已收款照方式拆（固定四列）：結帳方式是四種的照方式算全額；賒帳後來收到的照實際收到方式算（歸結帳日）；自助買單（儲值餘額等）不進四列
   const received = ['cash', 'transfer', 'linePay', 'jkoPay'].map(k => { const hit = list.filter(r => r.payment === k || (r.payment === 'credit' && r.settledPayment === k)); return { payment: k, count: hit.length, amount: hit.reduce((n, r) => n + r.total, 0) }; });
-  return { day, list, total, seatFees, addOnTotal: total - seatFees, basicAddOns: total - seatFees - personalAddOns, personalAddOns, received, paid: total - receivable, receivable, items: list.reduce((n, r) => n + scItems(r), 0), maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
+  return { day, list, total, seatFees, addOnTotal: basicAddOns + personalAddOns, basicAddOns, personalAddOns, received, paid: list.reduce((n, r) => n + r.total, 0) - receivable, receivable, items, maids: [...rows.values()].filter(Boolean).sort((a, b) => b.amount - a.amount), payments };
 }
 const shopCashBox = day => (seatBoard().cashBoxes ||= {})[day] || { day, opening: null, actual: null };
 // 營業分類（與後端 link.ts 的 INCOME_CATEGORY_OF 同一份規則）：信紙・告白信紙→道具核銷；付費訊息・線上拍立得→線上服務；專屬互動→個人互動；其餘→現場
