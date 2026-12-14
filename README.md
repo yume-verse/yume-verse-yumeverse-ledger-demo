@@ -16,8 +16,8 @@ Yumeverse 夢次元記帳 iOS App（`new-ui` 版）的**網頁測試版**，畫�
 | Coser 管理帳號（原「公司管理員」） | `company` | `已停用` |
 | 女僕管理帳號（店裡營業額） | `maid` | `已停用` |
 | 店鋪管理帳號 | `shop` | `已停用` |
-| Coser・ここあ | `cocoa` | `demo2026` |
-| Coser・小桃（測試） | `momo` | `demo2026` |
+| Coser・ここあ | `cocoa` | `已停用` |
+| Coser・小桃（測試） | `momo` | `已停用` |
 
 登入頁也可以直接點測試帳號登入。
 
